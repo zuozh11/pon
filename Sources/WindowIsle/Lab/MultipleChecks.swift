@@ -57,6 +57,18 @@
             placement.undo()
             check(await within { matches(originals) }, "one undo restores all four")
             prepare()
+            let disambiguated = await within(1200) {
+                let titles = NSApp.windows.filter { $0.isVisible }.flatMap { window in
+                    window.contentView?.subviews.compactMap { view -> String? in
+                        guard let button = view as? NSButton,
+                            [Int(c.number), Int(d.number)].contains(button.tag)
+                        else { return nil }
+                        return button.toolTip
+                    } ?? []
+                }
+                return titles.count == 6 && Set(titles).count == 2 && titles.allSatisfy { $0.contains("IsleNotes") }
+            }
+            check(disambiguated, "two same-app titles remain distinct in all three slots without thumbnails")
             let reverse = picker.handle(code: 48, shift: true)
             let change = picker.handle(code: 125, shift: false)
             let submit = picker.handle(code: 36, shift: false)

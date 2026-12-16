@@ -15,6 +15,53 @@ private final class ChoicePanel: NSPanel {
     override func cancelOperation(_ sender: Any?) { dismiss?() }
     override func mouseDown(with event: NSEvent) { dismiss?() }
 }
+/// The hint stays legible over both bright and dark material, and never
+/// competes with the preview cards for keyboard focus.
+private final class ChoiceHint: NSView {
+    init(several: Bool, dark: Bool) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 14
+        layer?.backgroundColor = NSColor(white: dark ? 0.08 : 0.98, alpha: 0.84).cgColor
+        layer?.borderColor = NSColor(white: dark ? 1 : 0, alpha: 0.1).cgColor
+        layer?.borderWidth = 0.5
+        var parts = [("Tab", "选窗")]
+        if several { parts.append(("↑ ↓", "换格")) }
+        parts += [("↩", "放入"), ("esc", "结束")]
+        var x: CGFloat = 10
+        let ink = NSColor(white: dark ? 0.96 : 0.12, alpha: 1)
+        for (key, action) in parts {
+            let cap = NSTextField(labelWithString: key)
+            cap.font = .systemFont(ofSize: key == "↩" ? 13 : 11.5, weight: .semibold)
+            cap.textColor = ink
+            cap.alignment = .center
+            cap.sizeToFit()
+            let width = max(22, ceil(cap.frame.width) + 6)
+            let plate = NSView(frame: .init(x: x, y: 5, width: width, height: 18))
+            plate.wantsLayer = true
+            plate.layer?.cornerRadius = 4.5
+            plate.layer?.backgroundColor = NSColor(white: dark ? 1 : 0, alpha: dark ? 0.13 : 0.075).cgColor
+            plate.layer?.borderColor = NSColor(white: dark ? 1 : 0, alpha: 0.16).cgColor
+            plate.layer?.borderWidth = 0.5
+            cap.frame = CGRect(x: 0, y: floor((18 - cap.frame.height) / 2), width: width, height: cap.frame.height)
+            plate.addSubview(cap)
+            addSubview(plate)
+            x += width + 3
+            let label = NSTextField(labelWithString: action)
+            label.font = .systemFont(ofSize: 12, weight: .medium)
+            label.textColor = ink
+            label.sizeToFit()
+            label.setFrameOrigin(.init(x: x, y: floor((28 - label.frame.height) / 2)))
+            addSubview(label)
+            x += ceil(label.frame.width) + 11
+        }
+        setFrameSize(.init(width: x - 1, height: 28))
+    }
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+    override var allowsVibrancy: Bool { false }
+}
+
 private final class Card: NSButton {
     override var isFlipped: Bool { false }
     private let picture = NSImageView()
@@ -53,6 +100,12 @@ private final class Card: NSButton {
         picture.image = icon
         addSubview(picture)
         addSubview(caption)
+    }
+    func identify(_ label: String) {
+        caption.stringValue = label
+        caption.lineBreakMode = .byTruncatingMiddle
+        toolTip = label
+        setAccessibilityLabel(label)
     }
     func showPreview(_ image: NSImage) {
         hasPreview = true
@@ -123,6 +176,7 @@ final class Companion {
         if let dismiss { dismiss() } else { close() }
     }
     private var thumbnails: Task<Void, Never>?
+    private var titles: Task<Void, Never>?
     var visible: Bool { panels.contains { $0.isVisible } }
     func handle(code: UInt16, shift: Bool) -> Bool {
         if code == 53 && active {
@@ -169,6 +223,8 @@ final class Companion {
         focus = nil
         thumbnails?.cancel()
         thumbnails = nil
+        titles?.cancel()
+        titles = nil
         for panel in panels {
             panel.selectionRetry?.cancel()
             panel.orderOut(nil)
@@ -304,7 +360,9 @@ final class Companion {
         let authorized = CGPreflightScreenCaptureAccess()
         canPreview = authorized && options.thumbnails
         if #available(macOS 14, *), canPreview && automaticChoice == nil { loadPreviews() }
+        let groups = Dictionary(grouping: choices.map(\.target), by: \.pid)
         for p in panels {
+            p.appearance = options.appearance.value
             let rect = p.frame
             p.dismiss = { [weak self] in self?.cancel() }
             p.isOpaque = false
@@ -313,7 +371,8 @@ final class Companion {
             p.hidesOnDeactivate = false
             p.animationBehavior = .none
             let bg = NSVisualEffectView(frame: CGRect(origin: .zero, size: rect.size))
-            bg.material = .hudWindow
+            let dark = p.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            bg.material = dark ? .hudWindow : .popover
             bg.state = .active
             bg.blendingMode = .behindWindow
             bg.wantsLayer = true
@@ -329,16 +388,12 @@ final class Companion {
                 bg.addSubview(button)
                 p.reservedHeight = 80
             }
-            let hint = NSTextField(labelWithString: "Tab 选窗    ↑ ↓ 换格    ↩ 放入    Esc 结束")
-            hint.stringValue = panels.count > 1 ? hint.stringValue : "Tab 选窗    ↩ 放入    Esc 结束"
-            hint.font = .systemFont(ofSize: 12, weight: .medium)
-            hint.textColor = .secondaryLabelColor
-            hint.sizeToFit()
+            let hint = ChoiceHint(several: panels.count > 1, dark: dark)
             if rect.width > hint.frame.width + 24, rect.height > 250 {
-                hint.setFrameOrigin(
-                    CGPoint(x: floor((rect.width - hint.frame.width) / 2), y: p.reservedHeight > 0 ? 55 : 19))
+                let bottom: CGFloat = p.reservedHeight > 0 ? 55 : 14
+                hint.setFrameOrigin(.init(x: floor((rect.width - hint.frame.width) / 2), y: bottom))
                 bg.addSubview(hint)
-                p.reservedHeight = max(p.reservedHeight, 42)
+                p.reservedHeight = bottom + hint.frame.height + 4
             }
             var counters: [pid_t: Int] = [:]
             for c in choices {
@@ -348,7 +403,7 @@ final class Companion {
                 card.tag = Int(c.target.number)
                 card.accent = options.tint.color
                 var label = c.owner.localizedName ?? "窗口"
-                if choices.filter({ $0.target.pid == c.target.pid }).count > 1 {
+                if (groups[c.target.pid]?.count ?? 0) > 1 {
                     counters[c.target.pid, default: 0] += 1
                     label += " · " + String(counters[c.target.pid] ?? 1)
                 }
@@ -356,6 +411,48 @@ final class Companion {
                 bg.addSubview(card)
             }
             layoutCards(in: p)
+        }
+        loadTitles(for: groups)
+    }
+
+    /// Only disambiguate multiple windows of the same app. Query each owner
+    /// once, away from the event tap. The ordinal stays when titles coincide.
+    private func loadTitles(for groups: [pid_t: [WindowTarget]]) {
+        let duplicates = groups.filter { $0.value.count > 1 }
+        guard !duplicates.isEmpty, SystemWindow.supportsNumbers else { return }
+        titles = Task.detached(priority: .userInitiated) { [weak self] in
+            for (pid, targets) in duplicates {
+                guard !Task.isCancelled else { return }
+                let app = SystemWindow.application(pid, timeout: 0.035)
+                guard let windows = attribute(app, kAXWindowsAttribute) as? [AXUIElement] else { continue }
+                var labels: [WindowTarget: String] = [:]
+                let allowed = Set(targets)
+                for window in windows {
+                    guard !Task.isCancelled else { return }
+                    guard let target = WindowTarget(window), allowed.contains(target) else { continue }
+                    AXUIElementSetMessagingTimeout(window, 0.035)
+                    guard let title = attribute(window, kAXTitleAttribute) as? String else { continue }
+                    let clean = title.split(whereSeparator: { $0.isNewline }).joined(separator: " ")
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !clean.isEmpty { labels[target] = clean }
+                }
+                await self?.applyTitles(labels)
+            }
+        }
+    }
+
+    private func applyTitles(_ names: [WindowTarget: String]) {
+        guard !Task.isCancelled else { return }
+        let count = Dictionary(grouping: names.values, by: { $0 }).mapValues(\.count)
+        for (target, name) in names where count[name] == 1 {
+            guard let candidate = choices.first(where: { $0.target == target }),
+                let app = candidate.owner.localizedName, name != app
+            else { continue }
+            let caption = name.hasPrefix(app + " ") ? name : app + " · " + name
+            for panel in panels {
+                let card = panel.contentView?.viewWithTag(Int(target.number)) as? Card
+                card?.identify(caption)
+            }
         }
     }
 
