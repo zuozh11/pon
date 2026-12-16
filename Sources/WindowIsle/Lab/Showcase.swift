@@ -241,7 +241,7 @@
                 grid.frame = CGRect(origin: .zero, size: source.size)
                 group {
                     canvas.translateBy(x: source.minX, y: source.minY)
-                    grid.draw(grid.bounds)
+                    grid.renderExample(in: canvas)
                 }
             }
             if t >= 2.0 && t < 4.96 {
@@ -325,7 +325,7 @@
                 grid.frame = CGRect(origin: .zero, size: current.size)
                 group {
                     canvas.translateBy(x: current.minX, y: current.minY)
-                    grid.draw(grid.bounds)
+                    grid.renderExample(in: canvas)
                 }
             }
             if t >= 1.3 && t <= 6.90 {

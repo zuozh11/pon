@@ -5,6 +5,52 @@ import XCTest
 final class DragGeometryTests: XCTestCase {
     private let screen = CGRect(x: 0, y: 30, width: 1000, height: 800)
 
+    func testFeedbackCoversEveryHandleWithoutMovingTheAnchoredEdges() {
+        let start = CGRect(x: -1023, y: -375, width: 487, height: 324)
+        for x in [193, 0, -191] {
+            for y in [140, 0, -143] {
+                let target = ResizeTarget.from(
+                    point: CGPoint(x: start.midX + CGFloat(x), y: start.midY + CGFloat(y)), frame: start)
+                var prior: CGRect?
+                for offset in [0, 11, -31, 85, 160, -78, 342, -123] {
+                    let delta = CGFloat(offset)
+                    let frame = target.anchored(
+                        size: CGSize(
+                            width: start.width + (target.column == .middle ? 0 : delta),
+                            height: start.height + (target.row == .middle ? 0 : delta)), in: start)
+                    let canvas = target.feedbackCanvas(for: frame, keeping: prior)
+                    XCTAssertTrue(canvas.contains(frame))
+                    XCTAssertEqual(target.anchored(size: canvas.size, in: frame), canvas)
+                    if target.column == .middle { XCTAssertEqual(canvas.width, frame.width) }
+                    if target.row == .middle { XCTAssertEqual(canvas.height, frame.height) }
+                    if let prior, prior.contains(frame) { XCTAssertEqual(canvas, prior) }
+                    let local = frame.offsetBy(dx: -canvas.minX, dy: -canvas.minY)
+                    XCTAssertEqual(
+                        target.region(in: local).offsetBy(dx: canvas.minX, dy: canvas.minY),
+                        target.region(in: frame))
+                    prior = canvas
+                }
+            }
+        }
+        let moved = start.offsetBy(dx: 326, dy: -140)
+        XCTAssertEqual(ResizeTarget.move.feedbackCanvas(for: moved, keeping: start), moved)
+    }
+
+    func testReversingCornerResizeDoesNotAllocateForEachSize() {
+        let target = ResizeTarget(column: .start, row: .start)
+        let start = CGRect(x: 90, y: 120, width: 480, height: 320)
+        var last: CGRect?
+        var changes = 0
+        for index in 0..<180 {
+            let delta: CGFloat = [41.0, -53.0, 0][index % 3]
+            let frame = target.anchored(size: CGSize(width: 480 - delta, height: 320 - delta), in: start)
+            let current = target.feedbackCanvas(for: frame, keeping: last)
+            if current != last { changes += 1 }
+            last = current
+        }
+        XCTAssertLessThanOrEqual(changes, 3)
+    }
+
     func testGridAndHitTestingAgreeOnAllNineHandles() {
         let start = screen.insetBy(dx: 50, dy: 50)
         for x in [100, 500, 900] {

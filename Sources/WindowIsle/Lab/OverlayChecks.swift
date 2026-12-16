@@ -31,6 +31,29 @@
             _ = hub.drag.escape()
             send(.leftMouseUp, point)
             _ = await within { first.frame == start && a.currentFrame == start }
+            let corner = CGPoint(x: start.minX + 26, y: start.minY + 26)
+            let expanded = CGPoint(x: corner.x - 37, y: corner.y - 45)
+            let contracted = CGPoint(x: corner.x + 72, y: corner.y + 62)
+            send(.leftMouseDown, corner)
+            send(.leftMouseDragged, expanded)
+            await pause(105)
+            send(.leftMouseDragged, contracted)
+            await pause(145)
+            let expected = CGRect(
+                x: start.minX + 72, y: start.minY + 62, width: start.width - 72, height: start.height - 62)
+            try await save("grid-reversal") { window in
+                guard let v = window.contentView as? ResizeRegionPreviewView, let region = v.windowRegion else {
+                    return false
+                }
+                let canvas = flip(window.frame)
+                return window.ignoresMouseEvents && first.frame == expected
+                    && region.offsetBy(dx: canvas.minX, dy: canvas.minY) == expected && v.target.column == .start
+                    && v.target.row == .start
+            }
+            _ = hub.drag.escape()
+            send(.leftMouseUp, contracted)
+            check(
+                await within { first.frame == start && a.currentFrame == start }, "Escape restores reversed corner")
             if #available(macOS 14, *), CommandLine.arguments.contains("--preview-fixtures") {
                 settings.options.thumbnails = CGPreflightScreenCaptureAccess()
             }
