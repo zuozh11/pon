@@ -373,6 +373,9 @@
                 observed(.leftMouseDown, bar)
                 first.apply(left.offsetBy(dx: over.x - bar.x, dy: 0))
                 observed(.leftMouseDragged, over)
+                // A listen-only move can outrun the AppKit monitor's queued up.
+                // The system button is already up when these callbacks arrive.
+                hub.tiling.pointerMoved()
                 observed(.leftMouseUp, over)
                 observed(.mouseMoved, over)
                 check(
@@ -380,7 +383,7 @@
                         first.frame == right && second.frame == left && a.currentFrame == right
                             && b.currentFrame == left
                     },
-                    "queued passive drag retains mouse-down geometry and swaps after release")
+                    "queued passive drag survives pointer motion delivered before its mouse-up")
                 hub.tiling.placement.undo()
                 check(
                     await within { first.frame == left && second.frame == right },

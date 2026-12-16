@@ -232,9 +232,10 @@ func observe(folder: URL) throws {
         forKey: "WindowIsle.preferences.v1")
     {
         try require(
-            ["controlDrag", "controlSnap", "island", "quickIsland", "edge", "divider", "commandTab"].allSatisfy {
-                prefs[$0] as? Bool != false
-            } && (prefs["gap"] as? Double ?? 10) == 10 && (prefs["holdDelay"] as? Double ?? 0.18) > 0.09,
+            ["controlDrag", "controlSnap", "island", "quickIsland", "edge", "divider", "commandTab", "partnerTab"]
+                .allSatisfy {
+                    prefs[$0] as? Bool != false
+                } && (prefs["gap"] as? Double ?? 10) == 10 && (prefs["holdDelay"] as? Double ?? 0.18) > 0.09,
             "requires default drag, island, snap, gap and Command-Tab settings")
     }
     print("installed app pid=\(app.processIdentifier) release observer")
@@ -354,6 +355,7 @@ func observe(folder: URL) throws {
     input.mouse(.leftMouseDragged, c)
     try awaitState("confirmed drag before space") { notes.frame == initial }
     try checkActive()
+    let beforeIsland = try Usage(app)
     input.key(49)
     run(0.24)
     func overlays(minWidth: CGFloat = 100) -> [CGRect] {
@@ -367,7 +369,7 @@ func observe(folder: URL) throws {
             return box
         }
     }
-    try Usage(app).report("quick island", since: beforeMotion)
+    try Usage(app).report("quick island", since: beforeIsland)
     let picker = overlays()
     print("Space overlay", picker)
     try require(
@@ -382,7 +384,29 @@ func observe(folder: URL) throws {
     try require(canvas.frame == original, "peer moved")
     print("OK Space near pointer, Esc restores exact source without moving peer")
     let edge = CGPoint(x: 1, y: q.y)
+    // Make the peer the most recently focused candidate. Preview only. Pull
+    // back to the safe interior before releasing even if cancellation failed.
+    try canvas.focus()
+    try notes.focus()
     try input.begin(notes, q)
+    input.mouse(.leftMouseDragged, edge)
+    run(0.14)
+    try checkActive()
+    let single = overlays().filter { $0.width > 400 && $0.height > 320 }
+    let beforePartner = try Usage(app)
+    input.key(48)
+    run(0.55)
+    let double = overlays().filter { $0.width > 400 && $0.height > 320 }
+    let stayed = notes.app.isActive && canvas.frame == original
+    if notes.app.isActive && !IsSecureEventInputEnabled() { input.key(53) }
+    input.mouse(.leftMouseDragged, q)
+    input.end()
+    try Usage(app).report("Tab preview and cancel", since: beforePartner)
+    try require(single.count == 1 && double.count == 2 && stayed, "preview or focus changed before drop")
+    try awaitState("partner cancellation") { notes.frame == b && canvas.frame == original && overlays().isEmpty }
+    print("OK two preview surfaces, focus and candidate geometry preserved, cancellation restored source")
+    try input.begin(notes, q)
+    let beforePreview = try Usage(app)
     input.mouse(.leftMouseDragged, edge)
     run(0.24)
     try checkActive()
@@ -391,17 +415,19 @@ func observe(folder: URL) throws {
         height: main.visibleFrame.height)
     let left = CGRect(
         x: area.minX + 10, y: area.minY + 10, width: floor(area.width / 2) - 15, height: area.height - 20)
-    try Usage(app).report("snap preview", since: beforeMotion)
+    try Usage(app).report("snap preview", since: beforePreview)
     try require(overlays().contains { $0.width > 650 && $0.height > 650 }, "edge preview missing")
+    let beforeRelease = try Usage(app)
     input.mouse(.leftMouseUp, edge)
     let snap = try awaitState("solo edge snap") { notes.frame == left }
     input.end()
     try awaitState("solo overlay dismissal") { overlays().isEmpty }
     try require(canvas.frame == original && notes.frame == left, "unexpected companion on solo snap")
     print(String(format: "OK edge solo releaseToAX=%.2f ms", snap))
-    try Usage(app).report("snap release", since: beforeMotion)
+    try Usage(app).report("snap release", since: beforeRelease)
     try canvas.focus()
     try notes.focus()
+    let beforeFocus = try Usage(app)
     var times: [Double] = []
     for i in 0..<18 {
         let active = i % 2 == 0 ? notes : canvas
@@ -418,7 +444,7 @@ func observe(folder: URL) throws {
         times.append((now() - t) * 1000)
         run(0.12)
     }
-    try Usage(app).report("tab exercise", since: beforeMotion)
+    try Usage(app).report("tab exercise", since: beforeFocus)
     metric("shortTabAppActive", times)
     try require(!app.isTerminated && canvas.frame == original && notes.frame == left, "unexpected release or frame")
     // Test a manually aligned seam. Write only the fixture's own AX window.
@@ -441,6 +467,7 @@ func observe(folder: URL) throws {
     func gripPresent() -> Bool {
         overlays(minWidth: 10).contains { $0.width == 28 && $0.height == 84 && $0.contains(joint) }
     }
+    let beforeSeam = try Usage(app)
     var grips: [Double] = []
     for idx in 0..<8 {
         try checkActive()
@@ -482,6 +509,7 @@ func observe(folder: URL) throws {
     run(0.15)
     try require(notes.frame == expanded && canvas.frame == narrowed, "release followed later pointer motion")
     print("OK 8 handle hover cycles, linked resize by 72 points and immediate pointer departure")
+    try Usage(app).report("seam exercise", since: beforeSeam)
     try Usage(app).report("all measured activity", since: beforeMotion)
     print("PASS signed app external checks")
 }

@@ -83,13 +83,18 @@ final class TilingEngine {
         sync()
     }
 
+    // A passive movement notification can reach the main run loop before the
+    // earlier mouse-up in the AppKit monitor. Give the queued release priority.
+    // Every new press cancels this timer, including during the async AX lookup.
     func health() {
-        guard let move, !move.controlled, releaseRecheck == nil,
+        guard releaseRecheck == nil, move?.controlled != true,
+            move != nil || pending != nil, pending?.release == nil,
             !CGEventSource.buttonState(.combinedSessionState, button: .left)
         else { return }
-        releaseRecheck = MainLoop.timer(0.055) { [weak self, weak move] _ in
+        releaseRecheck = MainLoop.timer(0.055) { [weak self] _ in
             self?.releaseRecheck = nil
-            guard let self, let move, self.move === move,
+            guard let self, self.move?.controlled != true,
+                self.pending?.release == nil, self.move != nil || self.pending != nil,
                 !CGEventSource.buttonState(.combinedSessionState, button: .left)
             else { return }
             self.cancelMove()
@@ -178,10 +183,8 @@ final class TilingEngine {
 
     func pointerMoved() {
         guard settings.running, move?.controlled != true else { return }
-        if pending?.release == nil && (move != nil || pending != nil) && NSEvent.pressedMouseButtons & 1 == 0 {
-            cancelMove()
-        }
-        if options.divider && move == nil && pending == nil && !companion.active { divider.moved() }
+        if move != nil || pending != nil { return health() }
+        if options.divider && !companion.active { divider.moved() }
     }
 
     /// Ordinary mouse events are observed after delivery. No click or text

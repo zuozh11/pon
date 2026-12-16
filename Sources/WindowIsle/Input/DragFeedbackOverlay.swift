@@ -109,9 +109,9 @@ final class ResizeRegionPreviewView: NSView {
         grid.borderWidth = 1
         outline.cornerRadius = 10
         outline.borderWidth = 2
-        for bar in dark {bar.backgroundColor = NSColor.black.withAlphaComponent(0.14).cgColor}
-        for bar in light {bar.backgroundColor = NSColor.white.withAlphaComponent(0.67).cgColor}
-        for part in [column,row,fill] + dark + light + [outline] { grid.addSublayer(part) }
+        for bar in dark { bar.backgroundColor = NSColor.black.withAlphaComponent(0.14).cgColor }
+        for bar in light { bar.backgroundColor = NSColor.white.withAlphaComponent(0.67).cgColor }
+        for part in [column, row, fill] + dark + light + [outline] { grid.addSublayer(part) }
     }
 
     @available(*, unavailable)
@@ -120,15 +120,15 @@ final class ResizeRegionPreviewView: NSView {
     override func updateLayer() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        defer {CATransaction.commit()}
+        defer { CATransaction.commit() }
         let region = windowRegion ?? bounds
         grid.frame = region
         let area = CGRect(origin: .zero, size: region.size)
         let center = ResizeTarget.move.region(in: area, center: centerFraction)
-        column.frame = CGRect(x:center.minX, y:0, width:center.width, height:area.height)
-        row.frame = CGRect(x:0, y:center.minY, width:area.width, height:center.height)
+        column.frame = CGRect(x: center.minX, y: 0, width: center.width, height: area.height)
+        row.frame = CGRect(x: 0, y: center.minY, width: area.width, height: center.height)
         fill.frame = target.region(in: area, center: centerFraction)
-        outline.frame = fill.frame.insetBy(dx:0.5, dy:0.5)
+        outline.frame = fill.frame.insetBy(dx: 0.5, dy: 0.5)
 
         grid.borderColor = accent.withAlphaComponent(0.80).cgColor
         let wash = accent.withAlphaComponent(0.052).cgColor
@@ -136,20 +136,20 @@ final class ResizeRegionPreviewView: NSView {
         column.backgroundColor = wash
         fill.backgroundColor = accent.withAlphaComponent(0.15).cgColor
         outline.borderColor = accent.withAlphaComponent(0.85).cgColor
-        for (lines,width) in [(dark,CGFloat(1.8)),(light,CGFloat(0.9))] {
+        for (lines, width) in [(dark, CGFloat(1.8)), (light, CGFloat(0.9))] {
             for i in 0...1 {
-                let x = (i == 0 ? center.minX : center.maxX) - width/2
-                let y = (i == 0 ? center.minY : center.maxY) - width/2
-                lines[i].frame = CGRect(x:x,y:0,width:width,height:area.height)
-                lines[i+2].frame = CGRect(x:0,y:y,width:area.width,height:width)
+                let x = (i == 0 ? center.minX : center.maxX) - width / 2
+                let y = (i == 0 ? center.minY : center.maxY) - width / 2
+                lines[i].frame = CGRect(x: x, y: 0, width: width, height: area.height)
+                lines[i + 2].frame = CGRect(x: 0, y: y, width: area.width, height: width)
             }
         }
     }
 
     #if DEBUG || ISLE_LAB
-    func renderExample(in context: CGContext) {
-        updateLayer()
-        grid.render(in: context)
-    }
+        func renderExample(in context: CGContext) {
+            updateLayer()
+            grid.render(in: context)
+        }
     #endif
 }

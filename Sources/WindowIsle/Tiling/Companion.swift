@@ -1,6 +1,19 @@
 import Cocoa
 @preconcurrency import ScreenCaptureKit
 
+enum CandidateLabels {
+    /// Reserve the ordinal fallback for every sibling. Prepending the app's
+    /// name can turn otherwise distinct titles into the same displayed text.
+    static func distinct(_ names: [WindowTarget: String], app: String, total: Int) -> [WindowTarget: String] {
+        let values = names.filter { !$0.value.isEmpty && $0.value != app }.mapValues {
+            $0.hasPrefix(app + " ") ? $0 : app + " · " + $0
+        }
+        let counts = Dictionary(grouping: values.values, by: { $0 }).mapValues(\.count)
+        let reserved = Set((0..<total).map { app + " · " + String($0 + 1) })
+        return values.filter { counts[$0.value] == 1 && !reserved.contains($0.value) }
+    }
+}
+
 private struct Candidate {
     let owner: NSRunningApplication
     let target: WindowTarget
@@ -436,19 +449,17 @@ final class Companion {
                         .trimmingCharacters(in: .whitespacesAndNewlines)
                     if !clean.isEmpty { labels[target] = clean }
                 }
-                await self?.applyTitles(labels)
+                await self?.applyTitles(labels, groupSize: targets.count)
             }
         }
     }
 
-    private func applyTitles(_ names: [WindowTarget: String]) {
-        guard !Task.isCancelled else { return }
-        let count = Dictionary(grouping: names.values, by: { $0 }).mapValues(\.count)
-        for (target, name) in names where count[name] == 1 {
-            guard let candidate = choices.first(where: { $0.target == target }),
-                let app = candidate.owner.localizedName, name != app
-            else { continue }
-            let caption = name.hasPrefix(app + " ") ? name : app + " · " + name
+    private func applyTitles(_ names: [WindowTarget: String], groupSize: Int) {
+        guard !Task.isCancelled, let pid = names.keys.first?.pid,
+            let app = choices.first(where: { $0.target.pid == pid })?.owner.localizedName
+        else { return }
+        for (target, caption) in CandidateLabels.distinct(names, app: app, total: groupSize)
+        where choices.contains(where: { $0.target == target }) {
             for panel in panels {
                 let card = panel.contentView?.viewWithTag(Int(target.number)) as? Card
                 card?.identify(caption)

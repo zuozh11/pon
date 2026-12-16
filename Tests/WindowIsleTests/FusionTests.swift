@@ -9,6 +9,17 @@ final class FusionTests: XCTestCase {
     let second = WindowTarget(pid: 111, number: 24)
     let third = WindowTarget(pid: 333, number: 25)
 
+    func testDuplicateCaptionsUseOrdinalsAfterAddingApplicationName() {
+        let raw = [origin: "文档", second: "编辑器 · 文档"]
+        XCTAssertTrue(CandidateLabels.distinct(raw, app: "编辑器", total: 2).isEmpty)
+        let multiple = [origin: "2", second: "日记"]
+        XCTAssertEqual(CandidateLabels.distinct(multiple, app: "编辑器", total: 2), [second: "编辑器 · 日记"])
+        XCTAssertTrue(CandidateLabels.distinct([origin: "编辑器", second: ""], app: "编辑器", total: 2).isEmpty)
+        XCTAssertEqual(
+            CandidateLabels.distinct([origin: "编辑器 2", second: "首页"], app: "编辑器", total: 2),
+            [origin: "编辑器 2", second: "编辑器 · 首页"])
+    }
+
     func testAlternateGapsPreserveEveryTileAndSeam() {
         for display in [main, builtIn, CGRect(x: -1512, y: -900, width: 1512, height: 860)] {
             for value in stride(from: 4, through: 24, by: 2) {
