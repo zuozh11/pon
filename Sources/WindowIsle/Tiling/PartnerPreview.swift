@@ -42,7 +42,7 @@ struct PartnerCycle {
 /// changes its size or records it as focused until the button is released.
 @MainActor
 final class PartnerPreview {
-    private let background = NSVisualEffectView()
+    private let background = LandingSurface(frame: .zero)
     private let card = NSView()
     private let title = NSTextField(labelWithString: "")
     private let hint = NSTextField(labelWithString: "")
@@ -53,13 +53,6 @@ final class PartnerPreview {
     private(set) var selected: WindowTarget?
 
     init() {
-        background.material = .hudWindow
-        background.blendingMode = .behindWindow
-        background.state = .active
-        background.wantsLayer = true
-        background.layer?.cornerRadius = 19
-        background.layer?.masksToBounds = true
-        background.layer?.borderWidth = 1.5
         image.imageScaling = .scaleProportionallyUpOrDown
         title.font = .systemFont(ofSize: 18, weight: .semibold)
         hint.font = .systemFont(ofSize: 13, weight: .medium)
@@ -72,7 +65,7 @@ final class PartnerPreview {
         card.layer?.cornerCurve = .continuous
         card.layer?.borderWidth = 0.8
         card.layer?.borderColor = NSColor(white: 1, alpha: 0.17).cgColor
-        card.layer?.backgroundColor = NSColor(white: 0.05, alpha: 0.58).cgColor
+        card.layer?.backgroundColor = NSColor(white: 0.05, alpha: 0.82).cgColor
         title.textColor = .white
         hint.textColor = NSColor(white: 1, alpha: 0.78)
         image.wantsLayer = true
@@ -121,7 +114,7 @@ final class PartnerPreview {
         generation &+= 1
         let ticket = generation
         selected = target
-        background.layer?.borderColor = options.tint.color.withAlphaComponent(0.70).cgColor
+        background.tint = options.tint.color
         let index = (cycle.items.firstIndex(of: target) ?? 0) + 1
         title.stringValue = (app.localizedName ?? "窗口") + "    \(index) / \(cycle.items.count)"
         hint.stringValue = cycle.items.count > 1 ? "Tab 换一个    松手一起放入" : "松手一起放入"

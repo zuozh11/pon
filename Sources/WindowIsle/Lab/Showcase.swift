@@ -15,6 +15,7 @@
         private let tint = Tint.sea.color
         private let grid = ResizeRegionPreviewView()
         private let picker = PickerView()
+        private let landing = LandingSurface(frame: .zero)
         private lazy var favorites = Gallery.sampleScenes(in: area)
         private lazy var island = Island.near(.init(x: 447, y: 108), in: area, favorites: 3)
         private let frameRate = 60
@@ -39,6 +40,7 @@
                 try FileManager.default.createDirectory(at: proof!, withIntermediateDirectories: true)
             }
             grid.accent = tint
+            landing.tint = tint
             picker.tint = tint
             for frame in 0..<(frameRate * 24) {
                 try autoreleasepool {
@@ -219,8 +221,12 @@
 
         private func region(_ rect: CGRect) {
             guard rect.width > 4 && rect.height > 4 else { return }
-            chip(rect, 14, color: NSColor(white: 1, alpha: 0.30), stroke: NSColor.white.withAlphaComponent(0.85))
-            chip(rect.insetBy(dx: 1, dy: 1), 13, color: tint.withAlphaComponent(0.2))
+            landing.frame = CGRect(origin: .zero, size: rect.size)
+            group {
+                canvas.translateBy(x: rect.minX, y: rect.minY)
+                landing.updateLayer()
+                landing.layer?.render(in: canvas)
+            }
         }
         private func partner(_ t: Double) -> (String, String) {
             var left = Tile.left.frame(area)
@@ -253,7 +259,10 @@
                 let f = progress(t, 3.34, 0.18)
                 group {
                     canvas.setAlpha(f)
-                    chip(right, 14, color: NSColor(white: 0.10, alpha: 0.90), stroke: tint)
+                    region(right)
+                    chip(
+                        CGRect(x: right.midX - 158, y: right.midY - 130, width: 316, height: 272), 22,
+                        color: NSColor(white: 0.05, alpha: 0.82), stroke: NSColor.white.withAlphaComponent(0.17))
                     window(
                         CGRect(x: right.midX - 140 + 20 * (1 - f), y: right.midY - 112, width: 280, height: 170),
                         gallery: true)
@@ -346,7 +355,7 @@
                 group {
                     canvas.translateBy(x: island.frame.midX - bounds.width / 2, y: island.frame.minY)
                     canvas.setAlpha(min(1, f) * phase)
-                    picker.draw(bounds)
+                    picker.renderExample(in: canvas)
                 }
             }
             pointer(p, held: (0.32...6.57).contains(t))

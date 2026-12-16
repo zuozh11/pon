@@ -187,12 +187,13 @@ struct Usage {
     let t: Double
     let cpu: Double
     let physical: Double
+    let footprintPeak: Double
     init(_ app: NSRunningApplication) throws {
-        var info = rusage_info_v0()
+        var info = rusage_info_v4()
         var base = mach_timebase_info_data_t()
         let code = withUnsafeMutablePointer(to: &info) {
             $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
-                proc_pid_rusage(app.processIdentifier, RUSAGE_INFO_V0, $0)
+                proc_pid_rusage(app.processIdentifier, RUSAGE_INFO_V4, $0)
             }
         }
         guard code == 0, mach_timebase_info(&base) == KERN_SUCCESS else {
@@ -201,12 +202,14 @@ struct Usage {
         t = now()
         cpu = Double(info.ri_user_time + info.ri_system_time) * Double(base.numer) / Double(base.denom) * 1e-9
         physical = Double(info.ri_phys_footprint) / 1_048_576
+        footprintPeak = Double(info.ri_lifetime_max_phys_footprint) / 1_048_576
     }
     func report(_ label: String, since start: Self) {
         print(
             String(
-                format: "%@ %.2f seconds CPU %.2f%% physical %.2f -> %.2f MiB", label, t - start.t,
-                100 * (cpu - start.cpu) / (t - start.t), start.physical, physical))
+                format: "%@ %.2f seconds CPU %.2f%% physical %.2f -> %.2f MiB (process peak %.2f)", label,
+                t - start.t,
+                100 * (cpu - start.cpu) / (t - start.t), start.physical, physical, footprintPeak))
     }
 }
 
@@ -364,6 +367,7 @@ func observe(folder: URL) throws {
             return box
         }
     }
+    try Usage(app).report("quick island", since: beforeMotion)
     let picker = overlays()
     print("Space overlay", picker)
     try require(
@@ -387,6 +391,7 @@ func observe(folder: URL) throws {
         height: main.visibleFrame.height)
     let left = CGRect(
         x: area.minX + 10, y: area.minY + 10, width: floor(area.width / 2) - 15, height: area.height - 20)
+    try Usage(app).report("snap preview", since: beforeMotion)
     try require(overlays().contains { $0.width > 650 && $0.height > 650 }, "edge preview missing")
     input.mouse(.leftMouseUp, edge)
     let snap = try awaitState("solo edge snap") { notes.frame == left }
@@ -394,6 +399,7 @@ func observe(folder: URL) throws {
     try awaitState("solo overlay dismissal") { overlays().isEmpty }
     try require(canvas.frame == original && notes.frame == left, "unexpected companion on solo snap")
     print(String(format: "OK edge solo releaseToAX=%.2f ms", snap))
+    try Usage(app).report("snap release", since: beforeMotion)
     try canvas.focus()
     try notes.focus()
     var times: [Double] = []
@@ -412,6 +418,7 @@ func observe(folder: URL) throws {
         times.append((now() - t) * 1000)
         run(0.12)
     }
+    try Usage(app).report("tab exercise", since: beforeMotion)
     metric("shortTabAppActive", times)
     try require(!app.isTerminated && canvas.frame == original && notes.frame == left, "unexpected release or frame")
     // Test a manually aligned seam. Write only the fixture's own AX window.

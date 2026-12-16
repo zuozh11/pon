@@ -67,6 +67,7 @@
             try await save("partner") {
                 $0 is Overlay && $0.level.rawValue == NSWindow.Level.floating.rawValue + 1 && $0.ignoresMouseEvents
             }
+            try await save("edge") { $0 === self.hub.tiling.hud.preview && $0.ignoresMouseEvents }
             check(SystemWindow.frontmost() == a && second.frame == other, "partner did not activate")
             _ = hub.drag.escape()
             send(.leftMouseUp, edge)
