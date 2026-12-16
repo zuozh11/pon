@@ -147,6 +147,19 @@ final class FusionTests: XCTestCase {
         XCTAssertEqual(ledger.steps.count, 19)
     }
 
+    func testRecoveryRequiresBothCommandStatesToClear() {
+        for session in [CGEventFlags(), .maskCommand] {
+            for hardware in [CGEventFlags(), .maskCommand] {
+                let flags = SwitchGesture.recoveredFlags(session: session, hardware: hardware)
+                XCTAssertEqual(
+                    flags.contains(.maskCommand), session.contains(.maskCommand) || hardware.contains(.maskCommand))
+            }
+        }
+        XCTAssertEqual(
+            SwitchGesture.recoveredFlags(session: .maskShift, hardware: [.maskControl, .maskCommand]),
+            [.maskShift, .maskCommand])
+    }
+
     func testHoldBoundaryAndDelayedReleaseProcessing() {
         var tap = SwitchGesture(at: 10, delay: 0.18, reverse: false)
         tap.release(at: 10.179)

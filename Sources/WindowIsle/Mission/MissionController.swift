@@ -19,6 +19,8 @@ final class MissionController {
         var target: WindowTarget?
         var opened: CFTimeInterval?
         var landing: CFTimeInterval = 0
+        var settleDeadline: CFTimeInterval?
+        var badgesAfter: CFTimeInterval?
         var closing: CFTimeInterval?
         var engine: pid_t?
         var retried = false
@@ -428,6 +430,12 @@ final class MissionController {
             run.firstStep = run.gesture.steps
             run.ordered = []
             run.previous = []
+            run.lastHover = nil
+            run.resumeAnchor = nil
+            run.phase = .opening
+            run.selectionChanged = false
+            run.landing = now + 0.35
+            run.settleDeadline = now + options.openTimeout
         }
         if run.ordered.isEmpty || run.phase == .opening {
             let lookup = Dictionary(
@@ -445,7 +453,8 @@ final class MissionController {
                 run.base = run.recent.lazy.compactMap { run.ordered.firstIndex(of: $0) }.first ?? 0
             }
             let ready =
-                MissionGeometry.stable(run.previous, tiles) || now - (run.opened ?? now) >= options.openTimeout
+                MissionGeometry.stable(run.previous, tiles)
+                || now >= (run.settleDeadline ?? ((run.opened ?? now) + options.openTimeout))
             run.previous = tiles
             if ready || run.phase == .navigating {
                 run.phase = .navigating
@@ -463,7 +472,7 @@ final class MissionController {
         let chosen = run.ordered[index]
         run.target = chosen
         guard !run.gesture.released, let target = snapshot.item(chosen),
-            run.selectionChanged || (run.phase == .navigating && (now >= run.landing || target.landed)),
+            run.selectionChanged || (run.phase == .navigating && arrived(run, target, in: snapshot, now: now)),
             let point = MissionGeometry.exposedPoint(for: target.tile, among: tiles)
         else { return }
         let refresh = run.hoverRefresh.map { now >= $0 } ?? false
@@ -485,6 +494,13 @@ final class MissionController {
         }
     }
 
+    private func arrived(_ run: Run, _ target: OverviewItem, in snapshot: OverviewSnapshot, now: CFTimeInterval)
+        -> Bool
+    {
+        let originReady = !run.certain || run.source == nil || snapshot.item(run.source)?.landed == true
+        return now >= run.landing || (target.landed && originReady)
+    }
+
     private func canPair(_ run: Run, snapshot: OverviewSnapshot) -> Bool {
         guard options.arrowPair, run.gesture.pair != nil, run.certain, let source = snapshot.item(run.source),
             let target = snapshot.item(run.target), source.target != target.target,
@@ -502,21 +518,29 @@ final class MissionController {
         var origin: WindowTarget?
         var selection: WindowTarget?
         var pair: Direction?
+        var style = options
         if let run, !run.gesture.released, !run.gesture.cancelled {
             let time = CACurrentMediaTime()
             if run.certain, let item = snapshot.item(run.source), item.landed || time >= run.landing {
                 origin = item.target
             }
             if let item = snapshot.item(run.target),
-                item.landed || time >= run.landing || run.selectionChanged || run.mouse
+                arrived(run, item, in: snapshot, now: time) || run.selectionChanged || run.mouse
             {
                 selection = item.target
+            }
+            // Hold the first icon pass until the origin's short fade is complete.
+            if origin != nil && run.badgesAfter == nil {
+                run.badgesAfter = time + (options.originGlow && options.motion ? 0.12 : 0)
+            }
+            if run.phase == .opening || (run.certain && time < (run.badgesAfter ?? run.landing)) {
+                style.appIcons = false
             }
             if canPair(run, snapshot: snapshot) { pair = run.gesture.pair }
         }
         hud.render(
             snapshot, origin: origin, selection: selection, cross: actions.cross?.target, pair: pair,
-            options: options)
+            options: style)
     }
 
     private func clearVisuals() {
@@ -601,7 +625,9 @@ final class MissionController {
     private func finish(_ message: String, dropQueue: Bool = false) {
         if dropQueue { runs.removeAll() } else if !runs.isEmpty { runs.removeFirst() }
         settings.recentAction = message
+        let hadOverlay = showing
         clearVisuals()
+        if !hadOverlay { visibilityChanged?() }
         focus.resume()
         if !runs.isEmpty {
             wake()

@@ -54,6 +54,7 @@ struct Preferences: Equatable, Codable {
     var centerFraction = 0.25
     var controlSnap = true
     var quickIsland = true
+    var favoriteShelf = true
     var partnerTab = true
     var linkedControlResize = false
     var edge = true
@@ -88,7 +89,7 @@ struct Preferences: Equatable, Codable {
 
     func excludes(_ pid: pid_t) -> Bool {
         if pid == getpid() || pid < 1 { return true }
-        #if DEBUG
+        #if DEBUG || ISLE_LAB
             if CommandLine.arguments.contains("--verify-windows") {
                 guard let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier,
                     ["local.windowisle.fixture.notes", "local.windowisle.fixture.canvas"].contains(id)
@@ -130,6 +131,7 @@ struct Preferences: Equatable, Codable {
 final class Settings: ObservableObject {
     nonisolated static let key = "WindowIsle.preferences.v1"
     private let defaults: UserDefaults?
+    let library: LayoutLibrary
     @Published var options: Preferences {
         didSet {
             guard oldValue != options else { return }
@@ -155,12 +157,12 @@ final class Settings: ObservableObject {
     @Published var recentAction: String?
     @Published var undoTitle: String?
     var changed: ((Preferences) -> Void)?
-    var perform: ((Action) -> Void)?
     var requestAccess: (() -> Void)?
-    var openSettings: (() -> Void)?
+    var requestCapture: (() -> Void)?
 
     init(defaults: UserDefaults? = .standard) {
         self.defaults = defaults
+        library = LayoutLibrary(defaults: defaults)
         options = defaults.map(Preferences.load) ?? Preferences()
         syncLogin()
     }

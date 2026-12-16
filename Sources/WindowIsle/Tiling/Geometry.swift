@@ -93,15 +93,21 @@ struct Island {
     let screen: CGRect
     let notch: Bool
     var nearby: CGRect? = nil
-    var height: CGFloat { notch ? 180 : 158 }
+    var shelfCount = 0
+    var gridHeight: CGFloat { notch ? 180 : 158 }
+    var height: CGFloat { gridHeight + (shelfCount > 0 ? 61 : 0) }
     var scale: CGFloat { min(1, screen.width / 660) }
     var frame: CGRect {
         nearby ?? CGRect(x: screen.midX - 330 * scale, y: screen.minY, width: 660 * scale, height: height * scale)
     }
 
     // The pointer starts on the neutral lip so Space alone never chooses a tile.
-    static func near(_ p: CGPoint, in area: CGRect) -> Island {
+    static func near(_ p: CGPoint, in area: CGRect, favorites: Int = 0) -> Island {
         var model = Island(screen: area, notch: false)
+        // Keep a neutral landing strip on either side of the pointer. On a
+        // short display, omit the shelf instead of opening under the cursor.
+        let room = max(p.y - area.minY, area.maxY - p.y)
+        if room >= 219 * model.scale { model.shelfCount = min(3, max(0, favorites)) }
         let w = 660 * model.scale
         let h = model.height * model.scale
         let x = min(max(area.minX, p.x - w / 2), area.maxX - w)
@@ -109,12 +115,27 @@ struct Island {
         model.nearby = CGRect(x: x, y: max(area.minY, min(area.maxY - h, y)), width: w, height: h)
         return model
     }
+    var shelf: [CGRect] {
+        guard shelfCount > 0 else { return [] }
+        let width = (566 - 9 * CGFloat(shelfCount - 1)) / CGFloat(shelfCount)
+        return (0..<shelfCount).map { index in
+            CGRect(x: 47 + (width + 9) * CGFloat(index), y: gridHeight - 16, width: width, height: 48)
+        }
+    }
+    func favorite(at point: CGPoint) -> Int? {
+        guard shelfCount > 0 else { return nil }
+        let q = CGPoint(x: (point.x - frame.minX) / scale, y: (point.y - frame.minY) / scale)
+        return shelf.firstIndex { $0.contains(q) }
+    }
     func index(at point: CGPoint) -> Int? {
         let q = CGPoint(x: (point.x - frame.minX) / scale, y: (point.y - frame.minY) / scale)
         return cells.firstIndex { $0.rect.contains(q) }
     }
-    var cells: [(tile: Tile, rect: CGRect, layout: [Tile])] {
-        let y: CGFloat = notch ? 54 : 32
+    typealias Cell = (tile: Tile, rect: CGRect, layout: [Tile])
+    private static let flatCells = buildCells(y: 32)
+    private static let notchCells = buildCells(y: 54)
+    var cells: [Cell] { notch ? Self.notchCells : Self.flatCells }
+    private static func buildCells(y: CGFloat) -> [Cell] {
         return Self.layouts.enumerated().flatMap { index, layout in
             let x = 47 + 144 * CGFloat(index)
             return layout.map { tile in

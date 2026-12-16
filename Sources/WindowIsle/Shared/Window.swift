@@ -7,6 +7,10 @@ func attribute(_ e: AXUIElement, _ key: String) -> CFTypeRef? {
 }
 struct Window {
     let element: AXUIElement
+    // Capture identity while the window is responsive. Its app may defer AX
+    // reads while a sibling window is animating into the Dock.
+    private let initialTarget: WindowTarget?
+    var target: WindowTarget? { initialTarget ?? WindowTarget(element) }
     var frame: CGRect? { element.frame }
     // AX can lag the compositor while AppKit is in a title-bar tracking loop.
     func followsPointer(from initial: CGRect, down: CGPoint, to p: CGPoint) -> Bool {
@@ -74,6 +78,7 @@ struct Window {
     init?(element: AXUIElement) {
         self.element = element
         AXUIElementSetMessagingTimeout(element, 0.08)
+        self.initialTarget = WindowTarget(element)
         var writable: DarwinBoolean = false
         guard let values = element.attributes(["AXRole", "AXFullScreen", "AXModal", "AXMinimized", "AXSheets"]),
             values[0] as? String == "AXWindow", values[1] as? Bool != true,

@@ -2,15 +2,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:-release}"
-case "$mode" in debug|release) ;; *) echo "Usage: $0 [debug|release]" >&2; exit 2;; esac
+case "$mode" in
+    debug|release) flags=(-c "$mode") ;;
+    lab) flags=(-c release -Xswiftc -DISLE_LAB) ;;
+    *) echo "Usage: $0 [debug|release|lab]" >&2; exit 2;;
+esac
 identity="${WINDOWISLE_SIGN_IDENTITY:-EdgeIsland Local Signing}"
 bundle="${WINDOWISLE_BUNDLE_ID:-local.zuozhi.EdgeIsland}"
 if [[ "$identity" != "-" ]] && ! security find-identity -p codesigning | grep -Fq "\"$identity\""; then
     echo "未找到签名身份 $identity。可以用 WINDOWISLE_SIGN_IDENTITY 指定本机已有证书。" >&2
     exit 1
 fi
-swift build -c "$mode"
-dir="$(swift build -c "$mode" --show-bin-path)"
+swift build "${flags[@]}"
+dir="$(swift build "${flags[@]}" --show-bin-path)"
 app="$PWD/out/$mode/WindowIsle.app"
 mkdir -p "$PWD/out/$mode"
 stage="$(mktemp -d "$PWD/out/$mode/stage.XXXXXXXX")"

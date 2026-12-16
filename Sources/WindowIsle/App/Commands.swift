@@ -117,7 +117,11 @@ struct Shortcut: Codable, Hashable, Sendable {
         let main = flags.intersection([.maskCommand, .maskControl, .maskAlternate])
         guard !main.isEmpty, Self.names[code] != nil, code != 53 else { return false }
         if flags.contains(.maskCommand) && [12, 13, 48, 49, 50, 46, 4, 43].contains(code) { return false }
-        if flags == .maskControl && [123, 124, 125, 126, 49].contains(code) { return false }
+        // Keep system navigation and selection shortcuts out of a global filter.
+        if Direction(rawValue: code) != nil && main.rawValue.nonzeroBitCount < 2 { return false }
+        if flags == .maskControl && code == 49 { return false }
+        if main == .maskCommand && [6, 7, 8, 9, 0, 1, 51, 3].contains(code) { return false }
+        if flags == [.maskShift, .maskCommand] && [20, 21, 23, 22].contains(code) { return false }
         if flags == .maskCommand && [0, 6, 7, 8, 9, 1, 3, 15, 31, 45, 35, 17, 37].contains(code) { return false }
         return true
     }

@@ -168,7 +168,21 @@ private final class OverviewPanel: NSPanel {
         animated = motion
         for (slot, mark) in marks {
             if let view = views[slot] {
-                if view.mark != mark { view.update(mark) }
+                if view.mark != mark {
+                    if motion && slot == .selection, let old = view.mark,
+                        hypot(old.frame.midX - mark.frame.midX, old.frame.midY - mark.frame.midY) > 35
+                    {
+                        // Keep the native target exact. Blend its fill at the new
+                        // location without animating across unrelated windows.
+                        let fade = CABasicAnimation(keyPath: "opacity")
+                        fade.fromValue = 0.4
+                        fade.toValue = 1
+                        fade.duration = 0.115
+                        fade.timingFunction = .init(name: .easeOut)
+                        view.layer?.add(fade, forKey: "appear")
+                    }
+                    view.update(mark)
+                }
                 continue
             }
             let view = MarkView(frame: mark.frame)

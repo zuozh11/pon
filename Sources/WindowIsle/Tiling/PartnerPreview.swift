@@ -82,6 +82,7 @@ final class PartnerPreview {
 
     func show(_ target: WindowTarget, in rect: CGRect, cycle: PartnerCycle, options: Preferences) {
         guard let app = target.owner else { return hide() }
+        let oldIndex = selected.flatMap { cycle.items.firstIndex(of: $0) }
         capture?.cancel()
         generation &+= 1
         let ticket = generation
@@ -97,6 +98,28 @@ final class PartnerPreview {
         let size = min(height, rect.width - 24, 100)
         image.frame = CGRect(x: (rect.width - size) / 2, y: y + 65 + (height - size) / 2, width: size, height: size)
         image.image = app.icon
+        image.wantsLayer = true
+        if options.motion {
+            let offset: CGFloat = oldIndex.map { $0 < index - 1 ? 16 : -16 } ?? 0
+            let distance = CABasicAnimation(keyPath: "transform")
+            distance.fromValue =
+                image.layer?.presentation()?.transform
+                ?? CATransform3DTranslate(CATransform3DMakeScale(0.89, 0.89, 1), offset, 0, 0)
+            if image.layer?.animation(forKey: "card") == nil {
+                distance.fromValue = CATransform3DTranslate(CATransform3DMakeScale(0.91, 0.91, 1), offset, 0, 0)
+            }
+            distance.toValue = CATransform3DIdentity
+            distance.duration = 0.17
+            distance.timingFunction = .init(name: .easeOut)
+            image.layer?.add(distance, forKey: "card")
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 0.42
+            fade.toValue = 1
+            fade.duration = 0.12
+            image.layer?.add(fade, forKey: "cardFade")
+        } else {
+            image.layer?.removeAllAnimations()
+        }
         panel.setFrame(flip(rect), display: true)
         panel.alphaValue = 1
         panel.orderFrontRegardless()

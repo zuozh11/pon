@@ -68,15 +68,17 @@ private final class ResizeRegionPreviewView: NSView {
         super.draw(dirtyRect)
 
         let center = ResizeTarget.move.region(in: bounds, center: centerFraction)
-        accent.withAlphaComponent(0.07).setFill()
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10).addClip()
+        accent.withAlphaComponent(0.052).setFill()
         NSRect(x: center.minX, y: bounds.minY, width: center.width, height: bounds.height).fill()
         NSRect(x: bounds.minX, y: center.minY, width: bounds.width, height: center.height).fill()
 
-        accent.withAlphaComponent(0.20).setFill()
+        accent.withAlphaComponent(0.15).setFill()
         target.region(in: bounds, center: centerFraction).fill()
 
         let grid = NSBezierPath()
-        grid.lineWidth = 1
         for x in [center.minX, center.maxX] {
             grid.move(to: NSPoint(x: x, y: bounds.minY))
             grid.line(to: NSPoint(x: x, y: bounds.maxY))
@@ -85,7 +87,11 @@ private final class ResizeRegionPreviewView: NSView {
             grid.move(to: NSPoint(x: bounds.minX, y: y))
             grid.line(to: NSPoint(x: bounds.maxX, y: y))
         }
-        NSColor.white.withAlphaComponent(0.72).setStroke()
+        NSColor.black.withAlphaComponent(0.14).setStroke()
+        grid.lineWidth = 1.6
+        grid.stroke()
+        grid.lineWidth = 0.9
+        NSColor.white.withAlphaComponent(0.67).setStroke()
         grid.stroke()
 
         let active = target.region(in: bounds, center: centerFraction).insetBy(dx: 1.5, dy: 1.5)

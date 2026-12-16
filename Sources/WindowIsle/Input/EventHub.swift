@@ -55,8 +55,16 @@ final class EventHub {
         guard settings.running else { return stop() }
         if isStarted, lastOptions == options { return }
         if isStarted {
-            drag.end()
-            tiling.interrupt(immediate: true)
+            if lastOptions?.controlDrag != options.controlDrag || lastOptions?.ignored != options.ignored {
+                drag.end()
+            }
+            if lastOptions?.tileDrag != options.tileDrag || lastOptions?.island != options.island
+                || lastOptions?.companions != options.companions || lastOptions?.ignored != options.ignored
+                || lastOptions?.controlSnap != options.controlSnap || lastOptions?.gap != options.gap
+            {
+                tiling.interrupt(immediate: true)
+            }
+            if lastOptions?.divider != options.divider { tiling.divider.hide() }
             if lastOptions?.commandTab != options.commandTab || lastOptions?.hasOverview != options.hasOverview
                 || lastOptions?.ignored != options.ignored
             {
@@ -123,6 +131,12 @@ final class EventHub {
         lastOptions = nil
     }
 
+    private static func recoveredFlags() -> CGEventFlags {
+        let session = CGEventSource.flagsState(.combinedSessionState)
+        let hardware = CGEventSource.flagsState(.hidSystemState)
+        return SwitchGesture.recoveredFlags(session: session, hardware: hardware)
+    }
+
     func health() {
         guard settings.running, isStarted else { return }
         if let keyboard, !CFMachPortIsValid(keyboard) { self.keyboard = nil }
@@ -139,7 +153,7 @@ final class EventHub {
         }
         if let keyboard, !CGEvent.tapIsEnabled(tap: keyboard) {
             CGEvent.tapEnable(tap: keyboard, enable: true)
-            mission.released(CGEventSource.flagsState(.combinedSessionState), now: CACurrentMediaTime())
+            mission.released(Self.recoveredFlags(), now: CACurrentMediaTime())
         }
         if !drag.active {
             lastControl = DragGesture.controlOnly(CGEventSource.flagsState(.combinedSessionState))
@@ -184,7 +198,7 @@ final class EventHub {
     fileprivate func routeKey(_ type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let keyboard { CGEvent.tapEnable(tap: keyboard, enable: true) }
-            let flags = CGEventSource.flagsState(.combinedSessionState)
+            let flags = Self.recoveredFlags()
             mission.released(flags, now: CACurrentMediaTime())
             lastControl = DragGesture.controlOnly(flags)
             refreshMouse()
@@ -227,13 +241,10 @@ final class EventHub {
             }
             return false
         }
+        if code == 53, tiling.escape() { return true }
         if tiling.companion.visible, flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty,
             tiling.companion.handle(code: code, shift: flags.contains(.maskShift))
         {
-            return true
-        }
-        if code == 53, tiling.moving || tiling.companion.active {
-            tiling.interrupt()
             return true
         }
         if mission.key(code, flags: flags, repeated: repeated, now: now) { return true }

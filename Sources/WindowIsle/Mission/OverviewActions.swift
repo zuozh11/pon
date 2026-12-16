@@ -8,6 +8,7 @@ final class OverviewActions {
     private(set) var cross: OverviewItem?
     private var pressed: OverviewItem?
     private var pending: DispatchWorkItem?
+    private var recent: OverviewSnapshot?
     var needsMouseTap: Bool { cross != nil || pressed != nil }
     var changed: (() -> Void)?
 
@@ -16,6 +17,7 @@ final class OverviewActions {
     func clear() {
         pending?.cancel()
         pending = nil
+        recent = nil
         cross = nil
         // Keep a swallowed press through the matching release when the
         // thumbnail closes or the system overview exits underneath it.
@@ -28,6 +30,7 @@ final class OverviewActions {
     }
 
     func update(_ snapshot: OverviewSnapshot) {
+        recent = snapshot
         let old = needsMouseTap
         let target =
             settings.options.closeControls && !SystemWindow.secureInput
@@ -52,7 +55,7 @@ final class OverviewActions {
         guard type == .leftMouseDown else { return false }
         pressed = nil
         guard let cross, cross.containsCross(p), settings.options.closeControls,
-            !SystemWindow.secureInput, let snapshot = OverviewSnapshot.read(),
+            !SystemWindow.secureInput, let snapshot = recent,
             cross.matches(snapshot.cross(at: p, previous: cross))
         else { return false }
         pressed = cross
@@ -63,7 +66,9 @@ final class OverviewActions {
         guard code == 13 || code == 12, SwitchGesture.accepts(flags), !flags.contains(.maskShift),
             settings.options.hasOverview
         else { return false }
-        guard let snapshot = OverviewSnapshot.read() else { return knownVisible }
+        // The current overview already publishes a fresh snapshot every tick.
+        // Only look up the tree on demand before the first external tick.
+        guard let snapshot = recent ?? OverviewSnapshot.read() else { return knownVisible }
         // Absorb the chord over blank space instead of forwarding it to an
         // unrelated application behind the system overview.
         let enabled = code == 13 ? settings.options.closeControls : settings.options.quitShortcut

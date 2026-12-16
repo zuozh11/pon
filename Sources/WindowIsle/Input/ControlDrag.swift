@@ -9,6 +9,7 @@ final class ControlDrag {
     private let feedback = DragFeedbackOverlay()
     private var gesture = DragGesture.idle
     private var watch: Timer?
+    private var verifyRelease: Timer?
     private var linked = false
     var refreshTap: (() -> Void)?
     var active: Bool { gesture.isActive }
@@ -62,7 +63,23 @@ final class ControlDrag {
             gesture = .pressed(down, driver)
             watch = MainLoop.timer(0.30, repeats: true) { [weak self] _ in
                 guard let self else { return }
-                if !CGEventSource.buttonState(.combinedSessionState, button: .left) || !AXIsProcessTrusted() {
+                // The active tap consumes mouse-down before it reaches the session.
+                // Quartz HID still records the real button while the session reports up.
+                if !AXIsProcessTrusted() {
+                    self.end()
+                    self.refreshTap?()
+                    return
+                }
+                guard !CGEventSource.buttonState(.hidSystemState, button: .left),
+                    self.verifyRelease == nil
+                else { return }
+                // HID is updated before the corresponding up reaches the run loop.
+                // Give that event priority over lost-release recovery. clear() cancels
+                // this one-shot, including when another press starts immediately.
+                self.verifyRelease = MainLoop.timer(0.055) { [weak self] _ in
+                    guard let self else { return }
+                    self.verifyRelease = nil
+                    guard self.active, !CGEventSource.buttonState(.hidSystemState, button: .left) else { return }
                     self.end()
                     self.refreshTap?()
                 }
@@ -120,6 +137,8 @@ final class ControlDrag {
 
     private func clear() {
         linked = false
+        verifyRelease?.invalidate()
+        verifyRelease = nil
         watch?.invalidate()
         watch = nil
         gesture = .idle

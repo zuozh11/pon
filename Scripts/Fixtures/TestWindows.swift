@@ -34,7 +34,8 @@ final class TestWindow: NSWindow {
         text.drawsBackground = false
         text.font = .systemFont(ofSize: 16)
         text.textColor = .labelColor
-        text.string = notes
+        text.string =
+            notes
             ? "云影掠过蓝色海面。\n在这里拖动，选中一段文字。\n潮水漫过了第一行脚印。"
             : "橙色夕阳落在画布上。\n在这里拖动，选中一段文字。\n远处的岛屿只剩下轮廓。"
         text.alignment = .center
@@ -81,10 +82,11 @@ final class TestWindow: NSWindow {
     }
 
     func report(primaryTop: CGFloat) -> WindowReport {
-        WindowReport(id: windowNumber, title: title, key: isKeyWindow,
-                     x: frame.minX, y: primaryTop - frame.maxY,
-                     width: frame.width, height: frame.height,
-                     clicks: clicks, controlClicks: controlClicks)
+        WindowReport(
+            id: windowNumber, title: title, key: isKeyWindow,
+            x: frame.minX, y: primaryTop - frame.maxY,
+            width: frame.width, height: frame.height,
+            clicks: clicks, controlClicks: controlClicks)
     }
 }
 
@@ -92,6 +94,7 @@ final class TestWindow: NSWindow {
 final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var windows: [TestWindow] = []
     private var reportURL: URL?
+    private var parent: DispatchSourceProcess?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let arguments = CommandLine.arguments
@@ -100,9 +103,17 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return arguments.dropFirst(index + 1).first
         }
         guard let count = Int(option("--count") ?? "1"), count > 0,
-              let screen = NSScreen.main else {
+            let screen = NSScreen.main
+        else {
             fputs("Expected a positive window count and an available screen.\n", stderr)
             exit(2)
+        }
+        if let raw = option("--parent"), let pid = pid_t(raw), pid > 0 {
+            let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
+            source.setEventHandler { NSApp.terminate(nil) }
+            source.resume()
+            parent = source
+            if kill(pid, 0) != 0 { exit(1) }
         }
         if let path = option("--report") {
             reportURL = URL(fileURLWithPath: path)
@@ -123,12 +134,14 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let offset: CGFloat = name == "IsleNotes" ? -100 : 100
         for number in 1...count {
             let delta = (CGFloat(number) - (CGFloat(count) + 1) / 2) * 44
-            let frame = NSRect(x: (area.midX - 240 + offset + delta).rounded(),
-                               y: (area.midY - 160 - offset / 3 - delta).rounded(),
-                               width: 480, height: 320)
+            let frame = NSRect(
+                x: (area.midX - 240 + offset + delta).rounded(),
+                y: (area.midY - 160 - offset / 3 - delta).rounded(),
+                width: 480, height: 320)
             let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
-            let window = TestWindow(contentRect: NSWindow.contentRect(forFrameRect: frame, styleMask: style),
-                                    styleMask: style, backing: .buffered, defer: false)
+            let window = TestWindow(
+                contentRect: NSWindow.contentRect(forFrameRect: frame, styleMask: style),
+                styleMask: style, backing: .buffered, defer: false)
             window.configure(name: name, number: number)
             window.setFrame(window.constrainFrameRect(frame, to: screen), display: false)
             windows.append(window)
@@ -138,8 +151,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.onPress = { [weak self] in self?.publish() }
             window.makeKeyAndOrderFront(nil)
         }
-        if #available(macOS 14, *) { NSApp.activate() }
-        else { NSApp.activate(ignoringOtherApps: true) }
+        if #available(macOS 14, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
         publish()
     }
 

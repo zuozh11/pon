@@ -72,3 +72,9 @@ struct WindowRecents {
         }
     }
 }
+
+extension SwitchGesture {
+    static func recoveredFlags(session: CGEventFlags, hardware: CGEventFlags) -> CGEventFlags {
+        session.union(hardware.intersection(.maskCommand))
+    }
+}

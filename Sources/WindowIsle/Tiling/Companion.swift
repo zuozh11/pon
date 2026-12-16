@@ -101,15 +101,37 @@ final class Companion {
     private var unresolvedSource: pid_t?
     typealias Selection = (Window, WindowTarget, CGRect, CGRect, @escaping (Bool) -> Void) -> Void
     private var select: Selection?
-    private var selecting = false
+    var dismiss: (() -> Void)?
+    // Lock one destination and one window at a time. Other slots remain usable
+    // while a slow application acknowledges the previous selection.
+    private var pending: [ObjectIdentifier: WindowTarget] = [:]
+    private var availablePanels: [ChoicePanel] { panels.filter { pending[ObjectIdentifier($0)] == nil } }
+    private var availableChoices: [Candidate] { choices.filter { !pending.values.contains($0.target) } }
+    private func refreshAvailability() {
+        setFocus(nil)
+        let busy = Set(pending.values.map { Int($0.number) })
+        for panel in panels {
+            for case let card as Card in panel.contentView?.subviews ?? [] {
+                let available = !busy.contains(card.tag)
+                card.isEnabled = available
+                card.alphaValue = available ? 1 : 0.35
+            }
+        }
+    }
+
+    private func cancel() {
+        if let dismiss { dismiss() } else { close() }
+    }
     private var thumbnails: Task<Void, Never>?
     var visible: Bool { panels.contains { $0.isVisible } }
     func handle(code: UInt16, shift: Bool) -> Bool {
-        guard visible, !choices.isEmpty, !panels.isEmpty else { return false }
-        if code == 53 {
-            close()
+        if code == 53 && active {
+            cancel()
             return true
         }
+        let panels = availablePanels
+        let choices = availableChoices
+        guard visible, !choices.isEmpty, !panels.isEmpty else { return false }
         let previous = focus
         var current = previous ?? (panel: 0, card: 0)
         func wrap(_ n: Int, _ size: Int) -> Int { ((n % size) + size) % size }
@@ -130,6 +152,8 @@ final class Companion {
 
     private func setFocus(_ new: (panel: Int, card: Int)?) {
         focus = new
+        let choices = availableChoices
+        let panels = availablePanels
         for (i, panel) in panels.enumerated() {
             for case let card as Card in panel.contentView?.subviews ?? [] {
                 card.focused =
@@ -153,7 +177,7 @@ final class Companion {
         choices = []
         unresolvedSource = nil
         select = nil
-        selecting = false
+        pending.removeAll(keepingCapacity: true)
     }
     @objc func requestPreviews() {
         close()
@@ -173,7 +197,8 @@ final class Companion {
     }
     // With more than one empty slot the user still needs to choose a position.
     private var automaticChoice: Candidate? {
-        guard options.autoFill, panels.count == 1, choices.count == 1, let candidate = choices.first,
+        guard pending.isEmpty, options.autoFill, panels.count == 1, choices.count == 1,
+            let candidate = choices.first,
             candidate.target.pid != unresolvedSource
         else { return nil }
         return candidate
@@ -189,7 +214,9 @@ final class Companion {
     private func choose(_ candidate: Candidate, in panel: ChoicePanel, attemptsLeft: Int) {
         // A thumbnail can outlive the geometry it was captured at. Match the
         // same on-screen window again and allow AX to catch up before dismissing.
-        guard !selecting, panels.contains(panel), choices.contains(where: { $0.target == candidate.target })
+        let key = ObjectIdentifier(panel)
+        guard pending[key] == nil, !pending.values.contains(candidate.target),
+            panels.contains(panel), choices.contains(where: { $0.target == candidate.target })
         else { return }
         if candidate.owner.isTerminated { return removeChoice(candidate.target) }
         guard let frame = candidate.target.currentFrame,
@@ -211,12 +238,16 @@ final class Companion {
         guard let select else { return }
         let destination = flip(panel.frame)
         panel.orderOut(nil)
-        selecting = true
+        pending[key] = candidate.target
+        refreshAvailability()
         candidate.owner.activate(options: [])
         AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
         select(window, candidate.target, frame, destination) { [weak self, weak panel] success in
-            guard let self, let panel, self.panels.contains(panel) else { return }
-            self.selecting = false
+            guard let self, let panel, self.panels.contains(panel),
+                self.pending[key] == candidate.target
+            else { return }
+            self.pending[key] = nil
+            self.refreshAvailability()
             guard success else {
                 panel.orderFrontRegardless()
                 return
@@ -275,7 +306,7 @@ final class Companion {
         if #available(macOS 14, *), canPreview && automaticChoice == nil { loadPreviews() }
         for p in panels {
             let rect = p.frame
-            p.dismiss = { [weak self] in self?.close() }
+            p.dismiss = { [weak self] in self?.cancel() }
             p.isOpaque = false
             p.backgroundColor = .clear
             p.level = .floating

@@ -84,7 +84,6 @@ extension WindowTarget {
 }
 
 extension Window {
-    var target: WindowTarget? { WindowTarget(element) }
     var pid: pid_t {
         var owner: pid_t = -1
         AXUIElementGetPid(element, &owner)

@@ -8,14 +8,174 @@ func flip(_ r: CGRect) -> CGRect {
 }
 final class PickerView: NSView {
     var tint: NSColor = .controlAccentColor
-    var model: Island?
-    var selection: Int?
+    var sampleMode = false
+    var animated = true
+    var favorites: [SavedLayout.Match] = []
+    var chosen: UUID?
+    private var clock: Timer?
+    private var began: CFTimeInterval = -1
+    private var previous: Int?
+    private var departed: CFTimeInterval = -1
+    private var arrival: CFTimeInterval = -1
+    private var arc: FlightArc?
+    private var trailEnds: CFTimeInterval = 0
+    private var playing: Bool { animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    var model: Island? {
+        didSet {
+            if model == nil {
+                stopFlight()
+                favorites = []
+                chosen = nil
+            } else if oldValue == nil || model?.nearby != oldValue?.nearby || model?.screen != oldValue?.screen {
+                beginPresentation()
+            }
+        }
+    }
+    var selection: Int? {
+        didSet {
+            guard oldValue != selection else { return }
+            transition(from: oldValue)
+        }
+    }
+    func beginPresentation() {
+        stopFlight()
+        if playing {
+            began = CACurrentMediaTime()
+            refresh(until: began + 0.39)
+        }
+        needsDisplay = true
+    }
+    func stopFlight() {
+        clock?.invalidate()
+        clock = nil
+        began = -1
+        previous = nil
+        departed = -1
+        arrival = -1
+        trailEnds = 0
+        arc = nil
+    }
+    private func refresh(until deadline: CFTimeInterval) {
+        trailEnds = max(trailEnds, deadline)
+        guard clock == nil else { return }
+        let frequency = min(120, max(60, window?.screen?.maximumFramesPerSecond ?? 60))
+        clock = MainLoop.timer(1.0 / Double(frequency), repeats: true) { [weak self] timer in
+            guard let self else {
+                timer.invalidate()
+                return
+            }
+            self.needsDisplay = true
+            if CACurrentMediaTime() >= self.trailEnds || self.window?.isVisible != true {
+                timer.invalidate()
+                self.clock = nil
+            }
+        }
+    }
+    private func transition(from old: Int?) {
+        needsDisplay = true
+        guard playing, let cells = model?.cells else {
+            stopFlight()
+            return
+        }
+        let now = CACurrentMediaTime()
+        if let old {
+            previous = old
+            departed = now
+        }
+        guard let selection, cells.indices.contains(selection) else {
+            refresh(until: now + 0.14)
+            return
+        }
+        let end = cells[selection].rect.center
+        if let previous, now - departed < 0.13, cells.indices.contains(previous), previous != selection {
+            let state = arc?.sample(now)
+            arc = FlightArc(
+                start: state?.point ?? cells[previous].rect.center, velocity: state?.velocity ?? .zero,
+                end: end, at: now)
+            arrival = now + (arc?.duration ?? 0)
+        } else {
+            arc = nil
+            arrival = now + 0.03
+        }
+        refresh(until: arrival + 0.34)
+    }
+
+    private func drawHighlight(time: CFTimeInterval) {
+        guard arrival > 0, let selection, let cells = model?.cells, cells.indices.contains(selection),
+            let context = NSGraphicsContext.current?.cgContext
+        else { return }
+        let elapsed = time - arrival
+        let center = cells[selection].rect.center
+        context.saveGState()
+        defer { context.restoreGState() }
+        if let arc, elapsed < 0.025 {
+            let amount = min(1, max(0, (time - arc.began) / arc.duration))
+            let brightness = min(1, min(amount * 6, (1 - amount) * 5 + 0.22))
+            if brightness > 0 {
+                let color = tint.blended(withFraction: 0.43, of: .white) ?? tint
+                context.setShadow(offset: .zero, blur: 5, color: tint.withAlphaComponent(0.8).cgColor)
+                let head = arc.sample(time)
+                // A tapered ribbon follows the last 20 ms of the same curve.
+                // Drawing it once avoids additive shadows from overlapping dots.
+                var a: [CGPoint] = []
+                var b: [CGPoint] = []
+                for i in 0...12 {
+                    let t = CGFloat(i) / 12
+                    let sample = arc.sample(time - t * 0.020)
+                    let length = max(0.01, hypot(sample.velocity.x, sample.velocity.y))
+                    let radius = 5.0 * pow(1 - t, 1.1)
+                    let dx = radius * sample.velocity.y / length
+                    let dy = -radius * sample.velocity.x / length
+                    a.append(CGPoint(x: sample.point.x + dx, y: sample.point.y + dy))
+                    b.append(CGPoint(x: sample.point.x - dx, y: sample.point.y - dy))
+                }
+                let shape = CGMutablePath()
+                shape.addLines(between: a + b.reversed())
+                shape.closeSubpath()
+                context.addPath(shape)
+                context.setFillColor(color.withAlphaComponent(brightness * 0.86).cgColor)
+                context.fillPath()
+                context.setFillColor(
+                    (color.blended(withFraction: 0.21, of: .white) ?? color)
+                        .withAlphaComponent(brightness).cgColor)
+                context.fillEllipse(in: CGRect(x: head.point.x - 5.5, y: head.point.y - 5.5, width: 11, height: 11))
+                context.setShadow(offset: .zero, blur: 0, color: nil)
+                context.setFillColor(NSColor.white.withAlphaComponent(brightness * 0.90).cgColor)
+                context.fillEllipse(
+                    in: CGRect(x: head.point.x - 2.2, y: head.point.y - 2.2, width: 4.4, height: 4.4))
+            }
+        }
+        if elapsed >= -0.01 && elapsed < 0.31 {
+            let t = max(0, elapsed / 0.31)
+            // A short, irregular dusting of light instead of a spinner-like ring.
+            let alpha = (1 - t) * (1 - t)
+            let radius = 3 + 43 * (1 - pow(1 - t, 2))
+            let mist = tint.blended(withFraction: 0.74, of: .white) ?? .white
+            context.setShadow(offset: .zero, blur: 3, color: mist.withAlphaComponent(alpha * 0.33).cgColor)
+            for i in 0..<28 {
+                let phase = CGFloat((i * 11 + 3) % 29) / 29
+                let angle = CGFloat(i) * 2.39996323
+                let r = radius * (0.47 + 0.57 * phase)
+                let dot = (1.28 - 0.72 * t) * (0.58 + 0.58 * phase)
+                let x = center.x + cos(angle) * r
+                let y = center.y + sin(angle) * r
+                let light = i.isMultiple(of: 3) ? mist : NSColor.white
+                context.setFillColor(light.withAlphaComponent(alpha * (0.4 + phase * 0.5)).cgColor)
+                context.fillEllipse(in: .init(x: x - dot, y: y - dot, width: dot * 2, height: dot * 2))
+            }
+        }
+    }
     override var isFlipped: Bool { true }
     override func draw(_ dirtyRect: NSRect) {
-        let big = model != nil && bounds.width > 210
+        let big = model != nil && (sampleMode || bounds.width > 210)
         if big {
             let transform = NSAffineTransform()
-            transform.scaleX(by: bounds.width / 660, yBy: bounds.height / (model?.height ?? 158))
+            if sampleMode {
+                transform.scaleX(by: bounds.width / 594, yBy: bounds.height / 128)
+                transform.translateX(by: -33, yBy: -16)
+            } else {
+                transform.scaleX(by: bounds.width / 660, yBy: bounds.height / (model?.height ?? 158))
+            }
             transform.concat()
         }
         let inset: CGFloat = big ? 33 : 6
@@ -49,16 +209,27 @@ final class PickerView: NSView {
         NSGraphicsContext.saveGraphicsState()
         let shadow = NSShadow()
         shadow.shadowColor = NSColor.black.withAlphaComponent(0.45)
-        shadow.shadowBlurRadius = 14
-        shadow.set()
+        shadow.shadowBlurRadius = sampleMode ? 0 : 14
+        if !sampleMode { shadow.set() }
         NSColor(white: model?.nearby != nil ? 0.075 : 0.0, alpha: 1).setFill()
         path.fill()
         NSGraphicsContext.restoreGraphicsState()
         guard big, let model else { return }
         let cells = model.cells
+        let now = CACurrentMediaTime()
+        let warm = tint.blended(withFraction: 0.3, of: .white) ?? tint
         for group in Island.layouts.indices {
             let groupRect = CGRect(
-                x: 47 + 144 * CGFloat(group), y: model.height - 126, width: 134, height: 98)
+                x: 47 + 144 * CGFloat(group), y: model.gridHeight - 126, width: 134, height: 98)
+            NSGraphicsContext.saveGraphicsState()
+            let elapsed = now - began - (sampleMode ? 0 : 0.066) - Double(group) * 0.022
+            let entry = began < 0 ? 1 : min(1, max(0, elapsed / 0.20))
+            if entry < 1 {
+                let transform = NSAffineTransform()
+                transform.translateX(by: 0, yBy: 8 * pow(1 - entry, 2))
+                transform.concat()
+                NSGraphicsContext.current?.cgContext.setAlpha(1 - pow(1 - entry, 3))
+            }
             let plate = NSBezierPath(roundedRect: groupRect, xRadius: 10, yRadius: 10)
             let lit = selection.map { groupRect.contains(cells[$0].rect.origin) } ?? false
             NSColor(white: lit ? 0.19 : 0.105, alpha: 1).setFill()
@@ -67,14 +238,18 @@ final class PickerView: NSView {
             NSBezierPath(roundedRect: groupRect.insetBy(dx: 2, dy: 2), xRadius: 8, yRadius: 8).addClip()
             for (i, cell) in cells.enumerated() where groupRect.contains(cell.rect.origin) {
                 let active = selection == i
-                let rect = cell.rect.insetBy(dx: 0.85, dy: 0.85)
+                let arrive = arrival > 0 ? min(1, max(0, (now - arrival + 0.055) / 0.12)) : 1
+                let left = previous == i && !active ? 0.52 * max(0, 1 - (now - departed) / 0.072) : 0
+                let intensity = active ? 0.54 + 0.46 * arrive : left
+                let bump = active ? 0.62 * sin(.pi * arrive) : 0
+                let rect = cell.rect.insetBy(dx: 0.95 - bump, dy: 0.95 - bump)
                 let shape = NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6)
                 let light: CGFloat = active ? 0.47 : (lit ? 0.34 : 0.27)
                 let dark: CGFloat = active ? 0.29 : (lit ? 0.205 : 0.16)
-                let start =
-                    active
-                    ? (tint.blended(withFraction: 0.32, of: .white) ?? tint) : NSColor(white: light, alpha: 1)
-                let end = active ? tint : NSColor(white: dark, alpha: 1)
+                let base = NSColor(white: light, alpha: 1)
+                let bottom = NSColor(white: dark, alpha: 1)
+                let start = intensity > 0 ? base.blended(withFraction: intensity, of: warm) ?? warm : base
+                let end = intensity > 0 ? bottom.blended(withFraction: intensity, of: tint) ?? tint : bottom
                 NSGradient(starting: start, ending: end)?.draw(in: shape, angle: 81)
                 NSColor.white.withAlphaComponent(active ? 0.44 : 0.08).setStroke()
                 shape.lineWidth = 1
@@ -83,13 +258,17 @@ final class PickerView: NSView {
             NSGraphicsContext.restoreGraphicsState()
             NSColor.white.withAlphaComponent(lit ? 0.38 : 0.26).setStroke()
             plate.stroke()
+            NSGraphicsContext.restoreGraphicsState()
         }
+        drawHighlight(time: now)
+        drawFavorites(model)
     }
 }
 final class Overlay: NSPanel {
     var animateChanges = true
     var target: CGRect?
     private var motion: Timer?
+    private var spring: PreviewSpring?
     init(_ view: NSView, level: Int) {
         super.init(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
@@ -141,16 +320,29 @@ final class Overlay: NSPanel {
         let size = kind.values
         let alpha = kind.opacity
         let reduced = !animateChanges || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let timer = MainLoop.timer(1.0 / 90, repeats: true) { [weak self] timer in
+        if reduced {
+            spring = nil
+            alphaValue = opacity
+            setFrame(dest, display: true)
+            if opacity == 0 { orderOut(nil) }
+            motion = nil
+            return
+        }
+        let previous = spring?.sample(begin)
+        spring =
+            kind == .slide || kind == .grow
+            ? PreviewSpring(
+                from: previous?.rect ?? start, to: dest, at: begin, velocity: previous?.velocity ?? .init())
+            : nil
+        let frequency = min(120, max(60, screen?.maximumFramesPerSecond ?? 60))
+        let timer = MainLoop.timer(1.0 / Double(frequency), repeats: true) { [weak self] timer in
             guard let self else {
                 timer.invalidate()
                 return
             }
             let elapsed = CACurrentMediaTime() - begin
             let t: Double
-            if reduced {
-                t = 100
-            } else if kind == .drop {
+            if kind == .drop {
                 t = elapsed / SnapMotion.duration * Double(size.count - 1)
             } else {
                 t = max(0, elapsed * 20 + (kind == .release ? -0.85 : 0.32))
@@ -166,12 +358,16 @@ final class Overlay: NSPanel {
             let height = start.height + (dest.height - start.height) * g
             let x = start.midX + (dest.midX - start.midX) * g
             let y = start.maxY + (dest.maxY - start.maxY) * g
-            let rect = CGRect(x: x - width / 2, y: y - height, width: width, height: height)
-            self.alphaValue = initial + (opacity - initial) * at(alpha)
+            let rect =
+                self.spring?.sample(begin + elapsed).rect
+                ?? CGRect(x: x - width / 2, y: y - height, width: width, height: height)
+            let fade = self.spring == nil ? at(alpha) : min(1, elapsed / 0.095)
+            self.alphaValue = initial + (opacity - initial) * fade
             if self.frame != rect { self.setFrame(rect, display: true) }
-            if t >= Double(max(size.count, alpha.count) - 1) {
+            if self.spring == nil ? t >= Double(max(size.count, alpha.count) - 1) : elapsed >= 0.28 {
                 timer.invalidate()
                 self.motion = nil
+                self.spring = nil
                 if opacity == 0 { self.orderOut(nil) }
                 if let view = self.contentView as? PickerView, dest.width < 400 {
                     view.model = nil
@@ -186,7 +382,7 @@ final class Overlay: NSPanel {
         let dest = flip(rect)
         let picker = contentView is PickerView
         let fresh =
-            target == nil && (!isVisible || alphaValue < 0.02) || (picker && frame.midX != dest.midX)
+            target == nil && (!isVisible || alphaValue < 0.02) || (picker && abs(frame.midX - dest.midX) > 1)
         if fresh {
             let anchor =
                 cursor.map { flip(CGRect(origin: $0, size: .zero)).origin }
@@ -203,6 +399,7 @@ final class Overlay: NSPanel {
     }
     func clear() {
         target = nil
+        spring = nil
         motion?.invalidate()
         motion = nil
         alphaValue = 0
@@ -226,13 +423,15 @@ final class HUD {
     var options = Preferences() {
         didSet {
             picker.tint = options.tint.color
+            picker.animated = options.animate
             preview.animateChanges = options.animate
             island.animateChanges = options.animate
             preview.contentView?.layer?.borderColor = options.tint.color.withAlphaComponent(0.6).cgColor
             preview.contentView?.layer?.backgroundColor = options.tint.color.withAlphaComponent(0.14).cgColor
         }
     }
-    private let swapIcon = NSImageView()
+    private let swapIcon = ExchangeBadge()
+    private let scene = FavoritePreview()
     lazy var island = Overlay(picker, level: NSWindow.Level.statusBar.rawValue + 2)
     lazy var preview: Overlay = {
         let v = NSVisualEffectView()
@@ -245,11 +444,6 @@ final class HUD {
         v.layer?.masksToBounds = true
         v.layer?.borderWidth = 1.5
         v.layer?.borderColor = NSColor.white.withAlphaComponent(0.08).cgColor
-        swapIcon.image = NSImage(
-            systemSymbolName: "arrow.left.arrow.right", accessibilityDescription: "交换窗口")
-        swapIcon.symbolConfiguration = .init(pointSize: 32, weight: .semibold)
-        swapIcon.contentTintColor = .labelColor
-        swapIcon.translatesAutoresizingMaskIntoConstraints = false
         v.addSubview(swapIcon)
         NSLayoutConstraint.activate([
             swapIcon.centerXAnchor.constraint(equalTo: v.centerXAnchor),
@@ -257,12 +451,23 @@ final class HUD {
         ])
         return Overlay(v, level: NSWindow.Level.floating.rawValue)
     }()
-    func draw(_ h: Hover, _ m: Island, area: CGRect, cursor: CGPoint, swap: CGRect? = nil) {
+    func draw(
+        _ h: Hover, _ m: Island, area: CGRect, cursor: CGPoint, source: WindowTarget?, swap: WindowSwap.Surface?,
+        favorites: [SavedLayout.Match], selected: SavedLayout.Match?
+    ) {
+        if picker.chosen != selected?.id || picker.favorites.count != favorites.count
+            || picker.favorites.first?.id != favorites.first?.id
+        {
+            picker.favorites = favorites
+            picker.chosen = selected?.id
+            picker.needsDisplay = true
+        }
+        scene.show(selected, area: area, options: options)
         if h.hidden {
             island.hide()
         } else {
             if picker.model?.nearby != m.nearby { island.clear() }
-            let changed = picker.selection != h.index || picker.model?.screen != m.screen
+            let changed = picker.selection != h.index || (h.expanded && picker.model?.screen != m.screen)
             if h.expanded { picker.model = m } else if island.frame.width < 400 { picker.model = nil }
             picker.selection = h.index
             if changed { picker.needsDisplay = true }
@@ -272,21 +477,33 @@ final class HUD {
                     ? m.frame
                     : CGRect(x: m.screen.midX - w / 2, y: m.screen.minY, width: w, height: m.notch ? 38 : 30))
         }
-        swapIcon.isHidden = swap == nil
-        if let rect = swap ?? h.tile?.frame(area, gap: options.spacing) {
+        if let source, let swap {
+            swapIcon.show(source: source, target: swap.target, animated: options.motion)
+        } else {
+            swapIcon.clear()
+        }
+        if let rect = swap?.frame ?? h.tile?.frame(area, gap: options.spacing) {
             preview.show(rect, from: cursor)
         } else {
             preview.hide()
         }
     }
+    private func clearShelf() {
+        scene.hide()
+        if island.alphaValue == 0 { picker.model = nil }
+    }
     func clear() {
         island.clear()
+        clearShelf()
+        swapIcon.clear()
         preview.clear()
         picker.model = nil
         picker.selection = nil
     }
     func hide(released: Bool = false) {
         island.hide(released: released)
+        clearShelf()
+        swapIcon.clear()
         preview.hide(released: released)
     }
 }

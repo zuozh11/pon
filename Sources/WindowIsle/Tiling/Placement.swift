@@ -23,6 +23,8 @@ final class Placement {
         var last: CGRect?
     }
     private var flights: [WindowTarget: Flight] = [:]
+    private var corrections = Set<WindowTarget>()
+    var correcting: Bool { !corrections.isEmpty }
 
     func advance(settle: Bool = true) {
         // A second click during the short animation must not leave a half-sized
@@ -31,7 +33,9 @@ final class Placement {
         flights.removeAll()
         if !previous.isEmpty && settings.running && AXIsProcessTrusted() {
             for (target, flight) in previous {
-                guard let last = flight.last, flight.window.target == target, flight.window.frame == last else {
+                guard let last = flight.last, WindowTarget(flight.window.element) == target,
+                    flight.window.frame == last
+                else {
                     continue
                 }
                 if settle {
@@ -48,6 +52,7 @@ final class Placement {
                 }
             }
         }
+        corrections.removeAll(keepingCapacity: true)
         token &+= 1
     }
 
@@ -61,22 +66,31 @@ final class Placement {
         window.target.flatMap { history.saved(for: $0, at: frame) }
     }
 
+    @discardableResult
     func place(
         _ window: Window, at dest: CGRect, original: CGRect, title: String, mark: Bool = true,
         deferFailure: Bool = false,
         then done: @escaping (Bool) -> Void = { _ in }
-    ) {
-        guard dest.isUsable, !options.excludes(window.pid), let target = window.target else { return done(false) }
-        flights[target] = Flight(window: window, before: original, dest: dest, title: title, mark: mark)
+    ) -> Bool {
+        guard dest.isUsable, !options.excludes(window.pid) else {
+            done(false)
+            return false
+        }
+        // A directly held AX window is sufficient for a single placement. If
+        // WindowServer identity is unavailable, skip history and interpolation.
+        let target = window.target
+        if let target {
+            flights[target] = Flight(window: window, before: original, dest: dest, title: title, mark: mark)
+        }
         let ticket = token
         let begin = DispatchTime.now()
         let start = window.frame ?? original
-        let frames: [Double] = start == dest || !options.motion ? [1] : SnapMotion.steps
+        let frames: [Double] = target == nil || start == dest || !options.motion ? [1] : SnapMotion.steps
         for (i, t) in frames.enumerated() {
             let deadline = begin + Double(i) * SnapMotion.interval
             DispatchQueue.main.asyncAfter(deadline: deadline) { [weak self] in
                 guard let self, self.token == ticket else { return }
-                if t == 1 { self.flights[target] = nil }
+                if t == 1, let target { self.flights[target] = nil }
                 if t < 1 && DispatchTime.now() >= deadline + SnapMotion.interval { return }
                 guard self.settings.running && AXIsProcessTrusted() else {
                     if t == 1 { done(false) }
@@ -88,7 +102,7 @@ final class Placement {
                         x: tween(start.minX, dest.minX), y: tween(start.minY, dest.minY),
                         width: tween(start.width, dest.width), height: tween(start.height, dest.height))
                     window.apply(rect)
-                    if t < 1 { self.flights[target]?.last = window.frame }
+                    if t < 1, let target { self.flights[target]?.last = window.frame }
                 }
                 guard t == 1 else { return }
                 guard let actual = window.frame, actual.matchesPlacement(dest) else {
@@ -103,6 +117,7 @@ final class Placement {
                 done(true)
             }
         }
+        return true
     }
 
     func placeSelection(
@@ -111,20 +126,36 @@ final class Placement {
     ) {
         let ticket = token
         var reported = false
-        place(window, at: dest, original: original, title: "分屏补位", deferFailure: true) { success in
+        corrections.insert(target)
+        let accepted = place(window, at: dest, original: original, title: "分屏补位", deferFailure: true) { success in
             if success {
                 reported = true
                 completion(true)
             }
         }
+        guard accepted else {
+            corrections.remove(target)
+            completion(false)
+            return
+        }
         // Activation may restore the app's old frame. A new gesture supersedes
         // this transaction, including delayed corrections for a failed first try.
         for delay in [0.23, 0.48] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, self.token == ticket, self.settings.running, AXIsProcessTrusted() else { return }
+                guard let self, self.token == ticket, self.corrections.contains(target) else { return }
+                if delay == 0.48 { self.corrections.remove(target) }
+                guard self.settings.running, !self.options.excludes(target.pid), AXIsProcessTrusted() else {
+                    self.corrections.remove(target)
+                    if !reported {
+                        reported = true
+                        completion(false)
+                    }
+                    return
+                }
                 var success = false
                 if NSEvent.pressedMouseButtons == 0, let visible = target.currentFrame,
-                    let frame = window.frame, visible.matchesPlacement(frame), window.target == target
+                    let frame = window.frame, visible.matchesPlacement(frame),
+                    WindowTarget(window.element) == target
                 {
                     if !frame.matchesPlacement(dest) { window.apply(dest) }
                     if let current = window.frame, current.matchesPlacement(dest) {
@@ -146,7 +177,7 @@ final class Placement {
     }
 
     @discardableResult
-    private func applyTogether(_ changes: [(window: Window, before: CGRect, after: CGRect)]) -> Bool {
+    func applyTogether(_ changes: [(window: Window, before: CGRect, after: CGRect)]) -> Bool {
         guard !changes.isEmpty, settings.running, AXIsProcessTrusted(),
             changes.allSatisfy({ !options.excludes($0.window.pid) && $0.after.isUsable })
         else { return false }

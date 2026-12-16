@@ -18,7 +18,7 @@ enum Diagnostics {
                 + "screens=\(NSScreen.screens.count) secure=\(SystemWindow.secureInput)")
     }
 
-    #if DEBUG
+    #if DEBUG || ISLE_LAB
         static func inspectOverview() {
             preflight()
             guard AXIsProcessTrusted(), !SystemWindow.secureInput, !OverviewSnapshot.isPresent() else { return }

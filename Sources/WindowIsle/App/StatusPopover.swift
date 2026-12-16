@@ -1,0 +1,360 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class StatusController: NSObject, NSPopoverDelegate {
+    let settings: Settings
+    private let host: SettingsWindow
+    private let hub: EventHub
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let popover = NSPopover()
+    private let toast = Toast()
+    private var previous: WindowTarget?
+    private var screen: CGDirectDisplayID = 0
+
+    init(settings: Settings, host: SettingsWindow, hub: EventHub) {
+        self.settings = settings
+        self.host = host
+        self.hub = hub
+        super.init()
+        item.button?.target = self
+        item.button?.action = #selector(clicked(_:))
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        item.button?.setAccessibilityLabel("窗屿")
+        popover.behavior = .transient
+        popover.delegate = self
+        hub.tiling.placement.notify = { [weak self] in self?.toast.show($0) }
+        settings.library.recall = { [weak self] layout, id in
+            guard let self else { return }
+            let ticket = self.hub.tiling.placement.token
+            AXFrameApplier.afterUpdates { [weak self] in
+                guard let self, self.settings.running, self.hub.tiling.placement.token == ticket else { return }
+                self.hub.tiling.interrupt()
+                self.hub.tiling.placement.recall(layout, display: id)
+            }
+        }
+        sync()
+    }
+
+    private static let glyph: NSImage = {
+        let image = NSImage(size: NSSize(width: 19, height: 18), flipped: true) { _ in
+            NSColor.black.setStroke()
+            for (x, y) in [(1.0, 2.0), (11.0, 4.0)] {
+                let p = NSBezierPath(
+                    roundedRect: CGRect(x: x, y: y, width: 7, height: 12),
+                    xRadius: 1.8, yRadius: 1.8)
+                p.lineWidth = 1.55
+                p.stroke()
+            }
+            let path = NSBezierPath()
+            path.lineWidth = 1.25
+            path.lineCapStyle = .round
+            path.move(to: CGPoint(x: 1.7, y: 9.7))
+            path.curve(
+                to: CGPoint(x: 7.7, y: 10.8), controlPoint1: .init(x: 4.0, y: 9.3),
+                controlPoint2: .init(x: 5.5, y: 11.3))
+            path.move(to: CGPoint(x: 11.1, y: 10.5))
+            path.curve(
+                to: CGPoint(x: 17.6, y: 8.8), controlPoint1: .init(x: 13, y: 10.4),
+                controlPoint2: .init(x: 15.9, y: 8.6))
+            path.stroke()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
+    func sync() {
+        let warning = !settings.trusted || settings.waitingForTap
+        let name = warning ? "exclamationmark.triangle" : "pause.circle"
+        item.button?.image =
+            warning || settings.paused
+            ? NSImage(systemSymbolName: name, accessibilityDescription: "窗屿")
+            : Self.glyph
+        item.button?.toolTip = "窗屿 · " + settings.status
+    }
+
+    #if DEBUG || ISLE_LAB
+        var testPopover: NSPopover { popover }
+        var testTarget: WindowTarget? { previous }
+        func testShow() {
+            if let button = item.button {
+                clicked(button)
+            }
+        }
+    #endif
+
+    @objc private func clicked(_ sender: NSStatusBarButton) {
+        if popover.isShown {
+            dismiss()
+            return
+        }
+        if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true
+        {
+            return showMenu(sender)
+        }
+        let target = SystemWindow.frontmost()
+        previous = target?.pid == getpid() ? nil : target
+        screen = (NSScreen.at(MainLoop.pointer) ?? NSScreen.main)?.displayID ?? 0
+        popover.animates = settings.options.motion
+        popover.appearance = settings.options.appearance.value
+        let view = StatusPopover(
+            settings: settings, library: settings.library, focused: previous?.owner?.localizedName,
+            run: { [weak self] action in self?.perform(action) },
+            show: { [weak self] pane in self?.open(pane) },
+            recall: { [weak self] layout in
+                guard let self else { return }
+                self.dismiss()
+                self.settings.library.recall?(layout, self.screen)
+            })
+        popover.contentViewController = NSHostingController(rootView: view)
+        popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+    }
+
+    private func dismiss() {
+        // Complete this action synchronously before a new layout or settings
+        // window takes focus. The next presentation opts back into animation.
+        popover.animates = false
+        popover.close()
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        // A delayed close can arrive after the user has opened a second popover.
+        if !popover.isShown { popover.contentViewController = nil }
+    }
+
+    private func open(_ pane: Pane) {
+        dismiss()
+        host.show(pane)
+    }
+
+    private func perform(_ action: Action) {
+        let target = previous
+        dismiss()
+        AXFrameApplier.afterUpdates { [weak self] in
+            guard let self, self.settings.running else { return }
+            self.hub.tiling.interrupt()
+            self.hub.tiling.placement.perform(action, on: target)
+        }
+    }
+
+    private func showMenu(_ button: NSStatusBarButton) {
+        let menu = NSMenu()
+        func add(_ title: String, _ tag: Int, on: Bool? = nil, key: String = "") {
+            let item = menu.addItem(withTitle: title, action: #selector(menuCommand(_:)), keyEquivalent: key)
+            item.target = self
+            item.tag = tag
+            if let on { item.state = on ? .on : .off }
+        }
+        add("窗屿设置…", 0, key: ",")
+        add(settings.paused ? "恢复运行" : "暂停窗屿", 1)
+        menu.addItem(.separator())
+        add("Control 拖动", 2, on: settings.options.controlDrag)
+        add("边缘吸附", 3, on: settings.options.edge)
+        add("分屏岛", 4, on: settings.options.island)
+        add("⌘Tab 窗口切换", 5, on: settings.options.commandTab)
+        menu.addItem(.separator())
+        add("退出窗屿", 6, key: "q")
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY - 4), in: button)
+    }
+
+    @objc private func menuCommand(_ sender: NSMenuItem) {
+        switch sender.tag {
+        case 0: host.show()
+        case 1: settings.paused.toggle()
+        case 2: settings.options.controlDrag.toggle()
+        case 3: settings.options.edge.toggle()
+        case 4: settings.options.island.toggle()
+        case 5: settings.options.commandTab.toggle()
+        case 6: NSApp.terminate(nil)
+        default: break
+        }
+    }
+}
+
+struct StatusPopover: View {
+    @ObservedObject var settings: Settings
+    @ObservedObject var library: LayoutLibrary
+    let focused: String?
+    let run: (Action) -> Void
+    let show: (Pane) -> Void
+    let recall: (SavedLayout) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 8) {
+                Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 39, height: 39)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("窗屿").font(.system(size: 15, weight: .bold))
+                    HStack(spacing: 4) {
+                        StatusDot(on: settings.running && !settings.waitingForTap && !settings.secure)
+                        Text(settings.status).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Button {
+                    settings.paused.toggle()
+                } label: {
+                    Image(systemName: settings.paused ? "play.fill" : "pause.fill").imageScale(.small)
+                }.buttonStyle(PlainIcon()).help(settings.paused ? "恢复" : "暂停")
+                Button {
+                    show(.home)
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .buttonStyle(PlainIcon()).help("设置").keyboardShortcut(",", modifiers: .command)
+            }
+            if settings.running {
+                DividerLine()
+                HStack {
+                    Text(focused ?? "请先选中窗口").font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                    Spacer()
+                    Button {
+                        run(.undo)
+                    } label: {
+                        Label("撤销", systemImage: "arrow.uturn.backward").font(.system(size: 12))
+                    }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                        .disabled(settings.undoTitle == nil).opacity(settings.undoTitle == nil ? 0.52 : 1)
+                        .help(settings.undoTitle.map { "撤销「" + $0 + "」" } ?? "还没有可撤销的布局")
+                }
+                VStack(spacing: 6) {
+                    tileRow(Action.halves)
+                    tileRow(Action.corners)
+                    tileRow(Action.thirds)
+                }.disabled(focused == nil)
+                VStack(spacing: 1) {
+                    command(.pair)
+                    command(.solo)
+                    command(.restore)
+                    if NSScreen.screens.count > 1 { command(.nextDisplay) }
+                    HStack(spacing: 6) {
+                        command(.maximize)
+                        command(.center)
+                    }
+                }.disabled(focused == nil)
+                if !library.layouts.isEmpty {
+                    DividerLine()
+                    ForEach(library.layouts.prefix(3)) { layout in
+                        Button {
+                            recall(layout)
+                        } label: {
+                            HStack {
+                                MiniLayout(frames: layout.slots.map(\.unit), active: 0)
+                                    .frame(width: 22, height: 15)
+                                Text(layout.name).lineLimit(1)
+                                Spacer()
+                                Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }.buttonStyle(PopoverRow())
+                    }
+                }
+            } else if !settings.trusted {
+                Button("允许辅助功能…") { settings.requestAccess?() }.buttonStyle(.borderedProminent)
+            }
+            DividerLine()
+            HStack(spacing: 8) {
+                Button {
+                    show(.library)
+                } label: {
+                    Label("布局收藏", systemImage: "bookmark")
+                }.buttonStyle(.plain)
+                Spacer()
+                Button("设置…") { show(.home) }.buttonStyle(.plain)
+                Button("退出") { NSApp.terminate(nil) }.buttonStyle(.plain).keyboardShortcut("q")
+            }.font(.system(size: 12.5)).foregroundStyle(.secondary).padding(.horizontal, 4)
+        }.padding(16).frame(width: 306).fixedSize(horizontal: false, vertical: true)
+            .tint(Color(nsColor: settings.options.tint.color)).accentColor(
+                Color(nsColor: settings.options.tint.color))
+    }
+
+    private func tileRow(_ actions: [Action]) -> some View {
+        HStack(spacing: 6) {
+            ForEach(actions) { action in
+                Button {
+                    run(action)
+                } label: {
+                    GeometryReader { g in
+                        let area = CGRect(origin: .zero, size: g.size)
+                        let slot = action.tile?.frame(area, gap: 0) ?? area
+                        RoundedRectangle(cornerRadius: 4).strokeBorder(Color.secondary.opacity(0.45), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 2.5).fill(Color.accentColor.opacity(0.85))
+                            .frame(width: max(2, slot.width - 4), height: max(2, slot.height - 4))
+                            .position(slot.center)
+                    }.frame(width: 29, height: 19).frame(maxWidth: .infinity)
+                }.buttonStyle(PopoverRow(tile: true)).help(action.title).accessibilityLabel(action.title)
+            }
+        }
+    }
+    private func command(_ action: Action) -> some View {
+        Button {
+            run(action)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: action.icon).frame(width: 17).foregroundStyle(.secondary)
+                Text(action.title).font(.system(size: 13)).lineLimit(1)
+                Spacer(minLength: 2)
+                if let hotkey = settings.options.hotkeys[action.rawValue] {
+                    Text(hotkey.title).foregroundStyle(.secondary).font(.caption).lineLimit(1)
+                }
+            }
+        }.buttonStyle(PopoverRow())
+    }
+}
+
+private struct PopoverRow: ButtonStyle {
+    var tile = false
+    func makeBody(configuration: Configuration) -> some View {
+        Row(label: configuration.label, pressed: configuration.isPressed, tile: tile)
+    }
+    private struct Row: View {
+        let label: ButtonStyleConfiguration.Label
+        let pressed: Bool
+        let tile: Bool
+        @State private var hover = false
+        @Environment(\.isEnabled) var enabled
+        var body: some View {
+            label.padding(.horizontal, 7).frame(height: tile ? 33 : 29)
+                .background(
+                    hover && enabled
+                        ? Color.accentColor.opacity(pressed ? 0.25 : 0.14)
+                        : Color.primary.opacity(tile ? 0.055 : 0), in: RoundedRectangle(cornerRadius: 7)
+                )
+                .opacity(enabled ? 1 : 0.45).contentShape(Rectangle()).onHover { hover = $0 }
+        }
+    }
+}
+
+@MainActor
+private final class Toast {
+    private let label = NSTextField(labelWithString: "")
+    private lazy var panel: Overlay = {
+        let view = NSVisualEffectView()
+        view.material = .hudWindow
+        view.state = .active
+        view.blendingMode = .behindWindow
+        view.wantsLayer = true
+        view.layer?.cornerRadius = 15
+        view.layer?.masksToBounds = true
+        label.font = .systemFont(ofSize: 13, weight: .medium)
+        label.alignment = .center
+        label.lineBreakMode = .byTruncatingTail
+        view.addSubview(label)
+        return Overlay(view, level: NSWindow.Level.statusBar.rawValue)
+    }()
+    private var timer: Timer?
+    func show(_ text: String) {
+        guard let screen = NSScreen.at(MainLoop.pointer) ?? NSScreen.main else { return }
+        timer?.invalidate()
+        let rect = screen.visibleFrame
+        label.stringValue = text
+        label.sizeToFit()
+        let width = min(430, label.frame.width + 38)
+        label.frame = NSRect(x: 12, y: 11, width: width - 24, height: 18)
+        panel.setFrame(
+            CGRect(x: (rect.midX - width / 2).rounded(), y: rect.minY + 62, width: width, height: 40), display: true
+        )
+        panel.alphaValue = 1
+        panel.orderFrontRegardless()
+        timer = MainLoop.timer(1.55) { [weak self] _ in self?.panel.orderOut(nil) }
+    }
+}

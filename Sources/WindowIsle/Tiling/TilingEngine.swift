@@ -2,6 +2,16 @@ import AppKit
 
 @MainActor
 final class TilingEngine {
+    /// Ordinary clicks have already reached their app. Reading AX here on the
+    /// main run loop would still hold up unrelated key taps in a slow app.
+    private static let lookup = DispatchQueue(label: "WindowIsle.passive-hit", qos: .userInitiated)
+    private final class Press {
+        var point: CGPoint?
+        var release: CGPoint?
+        var task: DispatchWorkItem?
+    }
+    private var pending: Press?
+
     private final class Move {
         let window: Window
         let start: CGRect
@@ -10,7 +20,16 @@ final class TilingEngine {
         let controlled: Bool
         var confirmed = false
         var screen: NSScreen?
-        var quick: Island?
+        var quick: Island? {
+            didSet {
+                if quick == nil {
+                    favorites = []
+                    favorite = nil
+                }
+            }
+        }
+        var favorites: [SavedLayout.Match] = []
+        var favorite: SavedLayout.Match?
         var point: CGPoint
         var bypass = false
         var hover = Hover()
@@ -37,12 +56,14 @@ final class TilingEngine {
     private var options: Preferences { settings.options }
     private var move: Move?
     private var retry: DispatchWorkItem?
+    private var releaseRecheck: Timer?
     var moving: Bool { move?.confirmed == true }
     var previewing: Bool { move?.hover.tile != nil || move?.exchange != nil || move?.hover.expanded == true }
 
     init(_ settings: Settings) {
         self.settings = settings
         placement = Placement(settings)
+        companion.dismiss = { [weak self] in self?.interrupt() }
         divider.began = { [weak self] in
             self?.placement.advance()
             self?.companion.close()
@@ -58,8 +79,15 @@ final class TilingEngine {
     }
 
     func health() {
-        if let move, !move.controlled, !CGEventSource.buttonState(.combinedSessionState, button: .left) {
-            cancelMove()
+        guard let move, !move.controlled, releaseRecheck == nil,
+            !CGEventSource.buttonState(.combinedSessionState, button: .left)
+        else { return }
+        releaseRecheck = MainLoop.timer(0.055) { [weak self, weak move] _ in
+            self?.releaseRecheck = nil
+            guard let self, let move, self.move === move,
+                !CGEventSource.buttonState(.combinedSessionState, button: .left)
+            else { return }
+            self.cancelMove()
         }
     }
 
@@ -69,15 +97,27 @@ final class TilingEngine {
         hud.options = options
     }
 
+    @discardableResult
+    func escape() -> Bool {
+        let captured = moving || companion.active
+        if captured || placement.correcting || pending != nil { interrupt() }
+        // After the picker is gone, also let the foreground app see Escape.
+        return captured
+    }
+
     func interrupt(immediate: Bool = false) {
+        divider.hide()
         placement.advance(settle: !immediate)
         companion.close()
-        divider.hide()
         cancelMove()
         if immediate { hud.clear() }
     }
 
     private func cancelMove() {
+        pending?.task?.cancel()
+        pending = nil
+        releaseRecheck?.invalidate()
+        releaseRecheck = nil
         partner.hide()
         move = nil
         retry?.cancel()
@@ -85,13 +125,41 @@ final class TilingEngine {
         hud.hide()
     }
 
+    private func observePress(at point: CGPoint) {
+        let press = Press()
+        pending = press
+        let began = CACurrentMediaTime()
+        let work = DispatchWorkItem { [weak self, weak press] in
+            // The AX element is only read on this queue until delivery to main.
+            nonisolated(unsafe) let hit = Window(point)
+            let frame = hit?.frame
+            DispatchQueue.main.async { [weak self, weak press] in
+                guard let self, let press, self.pending === press else { return }
+                self.pending = nil
+                guard self.settings.running, self.options.tileDrag, !self.settings.secure,
+                    CACurrentMediaTime() - began < 0.18,
+                    let window = hit, !self.options.excludes(window.pid),
+                    let initial = frame, initial.contains(point)
+                else { return }
+                let drag = Move(window, initial, point, controlled: false, options: self.options)
+                self.move = drag
+                if let latest = press.point { self.follow(drag, point: latest, released: false) }
+                if let release = press.release, self.move === drag {
+                    self.follow(drag, point: release, released: true)
+                }
+            }
+        }
+        press.task = work
+        Self.lookup.async(execute: work)
+    }
+
     /// Ordinary mouse events are observed after delivery. No click or text
     /// selection is intercepted by this path. Movement must be verified first.
     func ordinary(_ event: NSEvent) {
         guard settings.running, move?.controlled != true else { return }
         if event.type == .mouseMoved {
-            if move != nil && NSEvent.pressedMouseButtons & 1 == 0 { cancelMove() }
-            if options.divider && move == nil && !companion.active { divider.moved() }
+            if (move != nil || pending != nil) && NSEvent.pressedMouseButtons & 1 == 0 { cancelMove() }
+            if options.divider && move == nil && pending == nil && !companion.active { divider.moved() }
             return
         }
         if event.modifierFlags.contains(.control) {
@@ -102,14 +170,26 @@ final class TilingEngine {
         guard let point = event.cgEvent?.location else { return }
         if event.type == .leftMouseDown {
             interrupt()
-            guard options.tileDrag, let window = Window(point), !options.excludes(window.pid),
-                let initial = window.frame, initial.contains(point)
-            else { return }
-            move = Move(window, initial, point, controlled: false, options: options)
+            if options.tileDrag { observePress(at: point) }
+            return
+        }
+        guard event.type == .leftMouseDragged || event.type == .leftMouseUp else { return }
+        if let pending {
+            if event.type == .leftMouseDragged {
+                pending.point = point
+            } else if pending.point == nil {
+                cancelMove()
+            } else {
+                pending.release = point
+            }
             return
         }
         guard let drag = move else { return }
-        if event.type == .leftMouseUp {
+        follow(drag, point: point, released: event.type == .leftMouseUp)
+    }
+
+    private func follow(_ drag: Move, point: CGPoint, released: Bool) {
+        if released {
             if !drag.confirmed, drag.point != drag.press,
                 drag.window.followsPointer(from: drag.start, down: drag.press, to: point)
             {
@@ -119,7 +199,6 @@ final class TilingEngine {
             _ = finish(drag)
             return
         }
-        guard event.type == .leftMouseDragged else { return }
         drag.point = point
         if !drag.confirmed {
             guard let f = drag.window.frame, f.size == drag.start.size else { return cancelMove() }
@@ -195,7 +274,7 @@ final class TilingEngine {
     func flags(_ flags: CGEventFlags) {
         if flags.contains(.maskControl) {
             if !divider.controlled { divider.hide() }
-            if move?.controlled == false { cancelMove() }
+            if pending != nil || move?.controlled == false { cancelMove() }
         }
         if let drag = move, drag.controlled, drag.bypass != flags.contains(.maskAlternate) {
             control(at: drag.point, bypass: flags.contains(.maskAlternate))
@@ -228,7 +307,16 @@ final class TilingEngine {
         guard let drag = move, drag.controlled, drag.confirmed, !drag.bypass, options.controlSnap,
             options.island, options.quickIsland, let screen = NSScreen.at(drag.point)
         else { return false }
-        drag.quick = drag.quick == nil ? Island.near(drag.point, in: flip(screen.visibleFrame)) : nil
+        if drag.quick == nil {
+            if let source = drag.window.target, options.favoriteShelf, !settings.library.layouts.isEmpty {
+                drag.favorites = settings.library.suggestions(
+                    for: source, on: screen.displayID,
+                    options: options, recents: placement.recents())
+            }
+            drag.quick = Island.near(drag.point, in: flip(screen.visibleFrame), favorites: drag.favorites.count)
+        } else {
+            drag.quick = nil
+        }
         drag.hover = Hover()
         update(drag, point: drag.point)
         return true
@@ -250,7 +338,7 @@ final class TilingEngine {
             hud.hide()
             return
         }
-        if drag.screen != screen {
+        if drag.screen?.displayID != screen.displayID {
             drag.hover = Hover()
             drag.quick = nil
             drag.screen = screen
@@ -263,6 +351,9 @@ final class TilingEngine {
         drag.hover.update(
             point, model, edge: options.edge, picker: options.island,
             threshold: CGFloat(options.sensitivity.rawValue))
+        drag.favorite = model.favorite(at: point).flatMap {
+            drag.favorites.indices.contains($0) ? drag.favorites[$0] : nil
+        }
         if old != drag.hover.tile || drag.hover.expanded || oldScreen != screen.displayID {
             drag.partners = PartnerCycle()
             partner.hide()
@@ -271,20 +362,24 @@ final class TilingEngine {
         if drag.hover.allowsSwap, let hit = drag.swap?.destination(at: point), !options.excludes(hit.target.pid) {
             drag.exchange = hit
         }
-        hud.draw(drag.hover, model, area: flip(screen.visibleFrame), cursor: point, swap: drag.exchange?.frame)
+        hud.draw(
+            drag.hover, model, area: flip(screen.visibleFrame), cursor: point, source: drag.swap?.source.target,
+            swap: drag.exchange, favorites: drag.favorites, selected: drag.favorite)
     }
 
     @discardableResult
     private func finish(_ drag: Move, driver: AXFrameApplier? = nil) -> Bool {
         defer { cancelMove() }
         guard drag.confirmed, let screen = drag.screen, !drag.bypass,
-            drag.hover.tile != nil || drag.exchange != nil
+            drag.hover.tile != nil || drag.exchange != nil || drag.favorite != nil
         else { return false }
         hud.hide(released: true)
         let ticket = placement.token
         let apply: @MainActor @Sendable () -> Void = { [weak self] in
             guard let self, self.placement.token == ticket, self.settings.running else { return }
-            if let tile = drag.hover.tile {
+            if let favorite = drag.favorite {
+                self.placement.drop(favorite, source: drag.window, original: drag.start, on: screen.displayID)
+            } else if let tile = drag.hover.tile {
                 let area = flip(screen.visibleFrame)
                 let dest = tile.frame(area, gap: self.options.spacing)
                 if let candidate = drag.partners.current, let other = tile.partner {
@@ -295,7 +390,7 @@ final class TilingEngine {
                 }
                 let slots = drag.hover.remaining.map { $0.frame(area, gap: self.options.spacing) }
                 let assist = self.options.companions && !slots.isEmpty
-                self.placement.place(
+                let accepted = self.placement.place(
                     drag.window, at: dest, original: drag.start,
                     title: assist ? "分屏补位" : "窗口吸附"
                 ) { [weak self] ok in
@@ -306,7 +401,7 @@ final class TilingEngine {
                             other, target: target, original: before, at: slot, completion: done)
                     }
                 }
-                if assist {
+                if accepted && assist {
                     self.companion.recents = self.placement.recents()
                     self.companion.prepare(slots, excluding: drag.window, screen: flip(screen.frame))
                 }

@@ -4,8 +4,37 @@ import Cocoa
 private final class Grip: NSView {
     weak var divider: Divider?
     var vertical = true
+    private var length: CGFloat = 50
+    private var stretch: Timer?
     var dragCenter: CGPoint? {
-        didSet { needsDisplay = true }
+        didSet {
+            if (oldValue == nil) != (dragCenter == nil) { transition(to: dragCenter == nil ? 50 : 62) }
+            needsDisplay = true
+        }
+    }
+
+    private func transition(to destination: CGFloat) {
+        stretch?.invalidate()
+        stretch = nil
+        guard divider?.options.motion == true, window?.isVisible == true else {
+            length = destination
+            return
+        }
+        let initial = length
+        let start = CACurrentMediaTime()
+        stretch = MainLoop.timer(1.0 / 80, repeats: true) { [weak self] timer in
+            guard let self else {
+                timer.invalidate()
+                return
+            }
+            let t = min(1, (CACurrentMediaTime() - start) / 0.135)
+            self.length = destination + (initial - destination) * pow(1 - t, 3)
+            self.needsDisplay = true
+            if t >= 1 {
+                timer.invalidate()
+                self.stretch = nil
+            }
+        }
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
@@ -20,7 +49,13 @@ private final class Grip: NSView {
         return resizeCursor
     }
     override func resetCursorRects() { addCursorRect(bounds, cursor: resizeCursor) }
-    override func mouseEntered(with event: NSEvent) { resizeCursor.set() }
+    override func mouseEntered(with event: NSEvent) {
+        resizeCursor.set()
+        if dragCenter == nil { transition(to: 54) }
+    }
+    override func mouseExited(with event: NSEvent) {
+        if dragCenter == nil { transition(to: 50) }
+    }
     override func mouseMoved(with event: NSEvent) { resizeCursor.set() }
     override func draw(_ dirtyRect: NSRect) {
         let pressed = dragCenter != nil
@@ -30,7 +65,6 @@ private final class Grip: NSView {
             dirtyRect.fill(using: .copy)
         }
         let center = dragCenter ?? CGPoint(x: bounds.midX, y: bounds.midY)
-        let length: CGFloat = pressed ? 62 : 50
         let size = vertical ? CGSize(width: 5, height: length) : CGSize(width: length, height: 5)
         let r = CGRect(
             x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width,
@@ -160,7 +194,17 @@ final class Divider {
             self?.update()
         }
     }
+    private func finishTracking() {
+        guard let drag else { return }
+        self.drag = nil
+        if let seam = visible?.seam, seam.frames != drag.start.frames {
+            // The last geometry verified across all participants remains valid
+            // even if Control interrupted a handle drag or a release was lost.
+            ended?(drag.windows, drag.start.frames, seam.frames)
+        }
+    }
     func hide() {
+        finishTracking()
         timer?.invalidate()
         timer = nil
         if panel.isVisible { panel.orderOut(nil) }
@@ -273,12 +317,9 @@ final class Divider {
         resize()
         if let visible {
             panel.setFrame(flip(visible.seam.handle), display: true)
-            if let drag, drag.start.frames != visible.seam.frames {
-                ended?(drag.windows, drag.start.frames, visible.seam.frames)
-            }
         }
+        finishTracking()
         grip.dragCenter = nil
-        drag = nil
         moved()
     }
 }
@@ -338,9 +379,6 @@ extension Divider {
             timer?.invalidate()
             timer = nil
             apply(point)
-            if let drag, let seam = visible?.seam, seam.frames != drag.start.frames {
-                ended?(drag.windows, drag.start.frames, seam.frames)
-            }
             hide()
             return
         }
@@ -361,6 +399,9 @@ extension Divider {
             drag.windows.indices.allSatisfy({ drag.windows[$0].frame == seam.frames[$0] })
         {
             for (window, frame) in zip(drag.windows, drag.start.frames) { window.apply(frame) }
+            if drag.windows.indices.allSatisfy({ drag.windows[$0].frame == drag.start.frames[$0] }) {
+                self.drag = nil
+            }
         }
         hide()
     }
