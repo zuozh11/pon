@@ -5,8 +5,8 @@
 
     @MainActor
     enum Gallery {
-        static func save(_ window: NSWindow, as url: URL) async throws {
-            if #available(macOS 14, *), CommandLine.arguments.contains("--capture-own-windows"),
+        static func save(_ window: NSWindow, as url: URL, viewOnly: Bool = false) async throws {
+            if #available(macOS 14, *), !viewOnly, CommandLine.arguments.contains("--capture-own-windows"),
                 CGPreflightScreenCaptureAccess()
             {
                 let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
@@ -54,7 +54,10 @@
                     for (mode, label) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
                         pop.appearance = NSAppearance(named: mode)
                         try await Task.sleep(for: .milliseconds(310))
-                        try await save(bubble, as: folder.appendingPathComponent(label + "-menu.png"))
+                        // A popover shares a compositing group with its parent.
+                        // ScreenCaptureKit may scale both into the popover's bounds.
+                        try await save(
+                            bubble, as: folder.appendingPathComponent(label + "-menu.png"), viewOnly: true)
                     }
                 }
                 pop.close()
