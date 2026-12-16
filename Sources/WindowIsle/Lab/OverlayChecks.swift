@@ -24,36 +24,71 @@
             _ = await within { SystemWindow.frontmost() == a }
             let center = start.center
             let point = CGPoint(x: center.x + 41, y: center.y + 22)
-            send(.leftMouseDown, center)
-            send(.leftMouseDragged, point)
-            await pause(96)
-            try await save("grid") { $0.contentView is ResizeRegionPreviewView && $0.ignoresMouseEvents }
-            _ = hub.drag.escape()
-            send(.leftMouseUp, point)
-            _ = await within { first.frame == start && a.currentFrame == start }
-            let corner = CGPoint(x: start.minX + 26, y: start.minY + 26)
-            let expanded = CGPoint(x: corner.x - 37, y: corner.y - 45)
-            let contracted = CGPoint(x: corner.x + 72, y: corner.y + 62)
-            send(.leftMouseDown, corner)
-            send(.leftMouseDragged, expanded)
-            await pause(105)
-            send(.leftMouseDragged, contracted)
-            await pause(145)
-            let expected = CGRect(
-                x: start.minX + 72, y: start.minY + 62, width: start.width - 72, height: start.height - 62)
-            try await save("grid-reversal") { window in
-                guard let v = window.contentView as? ResizeRegionPreviewView, let region = v.windowRegion else {
-                    return false
+            let trials = CommandLine.arguments.contains("--stress-resize") ? 36 : 1
+            for i in 0..<trials {
+                if trials > 1 { print("Reversal round", i + 1) }
+                send(.leftMouseDown, center)
+                send(.leftMouseDragged, point)
+                await pause(96)
+                try await save("grid") { $0.contentView is ResizeRegionPreviewView && $0.ignoresMouseEvents }
+                _ = hub.drag.escape()
+                send(.leftMouseUp, point)
+                check(
+                    await within { first.frame == start && a.currentFrame == start },
+                    "Escape restores move before resize")
+                let corner = CGPoint(x: start.minX + 56, y: start.minY + 64)
+                let expanded = CGPoint(x: corner.x - 37, y: corner.y - 45)
+                let contracted = CGPoint(x: corner.x + 72, y: corner.y + 62)
+                let expected = CGRect(
+                    x: start.minX + 72, y: start.minY + 62, width: start.width - 72, height: start.height - 62)
+                let outward = CGRect(
+                    x: start.minX - 37, y: start.minY - 45, width: start.width + 37, height: start.height + 45)
+                let accepted = !send(.leftMouseDown, corner)
+                send(.leftMouseDragged, expanded)
+                let firstLeg = await within(125) { first.frame == outward }
+                if !firstLeg {
+                    print("first resize leg", String(describing: first.frame), String(describing: a.currentFrame))
                 }
-                let canvas = flip(window.frame)
-                return window.ignoresMouseEvents && first.frame == expected
-                    && region.offsetBy(dx: canvas.minX, dy: canvas.minY) == expected && v.target.column == .start
-                    && v.target.row == .start
+                check(accepted && firstLeg, "start top-left resize before reversing")
+                send(.leftMouseDragged, contracted)
+                func aligned(_ window: NSWindow) -> Bool {
+                    guard let v = window.contentView as? ResizeRegionPreviewView, let region = v.windowRegion else {
+                        return false
+                    }
+                    let canvas = flip(window.frame)
+                    return window.ignoresMouseEvents && first.frame == expected
+                        && region.offsetBy(dx: canvas.minX, dy: canvas.minY) == expected
+                        && v.target.column == .start
+                        && v.target.row == .start
+                }
+                let alignedNow = await within(140) { NSApp.windows.contains(where: aligned) }
+                if !alignedNow {
+                    print(
+                        "GRID accepted=\(accepted) expanded=\(firstLeg) active=\(hub.drag.active) measured=\(String(describing:first.frame)) expected=\(expected)"
+                    )
+                    for window in NSApp.windows {
+                        if let grid = window.contentView as? ResizeRegionPreviewView {
+                            print(
+                                "GRID canvas=\(flip(window.frame)) region=\(String(describing:grid.windowRegion)) target=\(grid.target)"
+                            )
+                        }
+                    }
+                }
+                await pause(38)
+                try await save("grid-reversal", filter: aligned)
+                _ = hub.drag.escape()
+                send(.leftMouseUp, contracted)
+                check(
+                    await within { first.frame == start && a.currentFrame == start },
+                    "Escape restores reversed corner")
             }
-            _ = hub.drag.escape()
-            send(.leftMouseUp, contracted)
-            check(
-                await within { first.frame == start && a.currentFrame == start }, "Escape restores reversed corner")
+            if trials > 1 {
+                let app = SystemWindow.application(first.pid)
+                check(
+                    attribute(app, "AXEnhancedUserInterface") as? Bool == true,
+                    "enhanced accessibility restored after repeated cancellations")
+                return
+            }
             if #available(macOS 14, *), CommandLine.arguments.contains("--preview-fixtures") {
                 settings.options.thumbnails = CGPreflightScreenCaptureAccess()
             }
@@ -94,6 +129,19 @@
                 try await save("focused") { String(describing: type(of: $0)) == "ChoicePanel" }
             }
             hub.tiling.interrupt(immediate: true)
+            for appearance in [Appearance.light, .dark] {
+                let picker = hub.tiling.companion
+                picker.options.appearance = appearance
+                picker.options.thumbnails = false
+                picker.prepare([Tile.tr.frame(area), Tile.br.frame(area)], excluding: first, screen: full)
+                picker.show(afterPlacingAt: left) { _, _, _, _, done in done(false) }
+                _ = picker.handle(code: 48, shift: false)
+                await pause(215)
+                try await save(appearance == .light ? "dayChoice" : "nightChoice") {
+                    String(describing: type(of: $0)) == "ChoicePanel" && !$0.ignoresMouseEvents
+                }
+                picker.close()
+            }
             first.apply(left)
             second.apply(right)
             a.focus()

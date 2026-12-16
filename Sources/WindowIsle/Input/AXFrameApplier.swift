@@ -131,19 +131,9 @@ final class AXFrameApplier: @unchecked Sendable {
         let previous = geometry.requested.size
         let next = geometry.destination(at: point, actual: actual)
         guard next != actual else { return actual }
-        // AppKit can animate the size change past the subsequent position write.
-        // Scope the exception to this update, even if the gesture is interrupted.
-        let app = window.applicationWithEnhancedUI()
-        let enhanced = "AXEnhancedUserInterface" as CFString
-        if let app { AXUIElementSetAttributeValue(app, enhanced, kCFBooleanFalse) }
-        defer {
-            // AppKit can change the value even when the setter reports notImplemented.
-            if let app, AXUIElementSetAttributeValue(app, enhanced, kCFBooleanTrue) == .cannotComplete {
-                AXUIElementSetMessagingTimeout(app, 0.1)
-                AXUIElementSetAttributeValue(app, enhanced, kCFBooleanTrue)
-            }
+        let result = window.withImmediateFrameChanges {
+            target == .move ? move(to: next.origin, sample: point) : resize(to: next, from: previous)
         }
-        let result = target == .move ? move(to: next.origin, sample: point) : resize(to: next, from: previous)
         guard let frame = result else { return nil }
         actual = frame
         return frame

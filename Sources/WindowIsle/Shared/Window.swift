@@ -29,25 +29,8 @@ struct Window {
         let value = AXValueCreate(.cgPoint, &p)!
         AXUIElementSetAttributeValue(element, "AXPosition" as CFString, value)
     }
-    // With enhanced accessibility, AppKit animates AXSize and AXPosition separately.
-    // A new write can cancel the previous one even when both report success.
     func withImmediateFrameChanges(_ change: () -> Void) {
-        var pid: pid_t = 0
-        guard AXUIElementGetPid(element, &pid) == .success else { return change() }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 0.08)
-        let key = "AXEnhancedUserInterface"
-        guard attribute(app, key) as? Bool == true else { return change() }
-        // Some apps change the flag even when the setter returns .notImplemented.
-        // Always restore the original value before returning to the run loop.
-        defer {
-            if AXUIElementSetAttributeValue(app, key as CFString, kCFBooleanTrue) == .cannotComplete {
-                AXUIElementSetMessagingTimeout(app, 0.1)
-                AXUIElementSetAttributeValue(app, key as CFString, kCFBooleanTrue)
-            }
-        }
-        AXUIElementSetAttributeValue(app, key as CFString, kCFBooleanFalse)
-        change()
+        element.withImmediateFrameChanges(change)
     }
     func apply(_ rect: CGRect) {
         guard rect.isUsable else { return }

@@ -291,7 +291,9 @@ final class TilingEngine {
                 !self.options.excludes(driver.owner), AXIsProcessTrusted()
             else { return }
             if driver.target == .move && driver.window.frame?.size == driver.initial.size {
-                let placed = driver.window.setPosition(driver.initial.origin)
+                let placed = driver.window.withImmediateFrameChanges {
+                    driver.window.setPosition(driver.initial.origin)
+                }
                 #if DEBUG || ISLE_LAB
                     Trace.note("restore \(driver.initial.origin) AX=\(String(describing: placed?.origin))")
                 #else

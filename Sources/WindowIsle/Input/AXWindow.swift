@@ -38,15 +38,24 @@ extension AXUIElement {
         attributes([kAXPositionAttribute, kAXSizeAttribute]).flatMap(Self.rect)
     }
 
-    func applicationWithEnhancedUI() -> AXUIElement? {
+    // An animated position restore can land after a new gesture and silently
+    // reset its accepted size. Include move-only windows and Escape restores.
+    func withImmediateFrameChanges<Result>(_ change: () -> Result) -> Result {
         var pid: pid_t = 0
-        guard AXUIElementGetPid(self, &pid) == .success else { return nil }
+        guard AXUIElementGetPid(self, &pid) == .success else { return change() }
         let app = AXUIElementCreateApplication(pid)
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, "AXEnhancedUserInterface" as CFString, &value) == .success,
-            value as? Bool == true
-        else { return nil }
-        return app
+        AXUIElementSetMessagingTimeout(app, 0.08)
+        let key = "AXEnhancedUserInterface"
+        guard attribute(app, key) as? Bool == true else { return change() }
+        // Some apps change the flag even if the setter reports notImplemented.
+        defer {
+            if AXUIElementSetAttributeValue(app, key as CFString, kCFBooleanTrue) == .cannotComplete {
+                AXUIElementSetMessagingTimeout(app, 0.1)
+                AXUIElementSetAttributeValue(app, key as CFString, kCFBooleanTrue)
+            }
+        }
+        AXUIElementSetAttributeValue(app, key as CFString, kCFBooleanFalse)
+        return change()
     }
 
     // A timed-out AX message may still take effect. Read back the window even
