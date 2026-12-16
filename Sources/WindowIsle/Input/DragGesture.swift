@@ -3,6 +3,7 @@ import CoreGraphics
 @MainActor
 enum DragGesture {
     case idle
+    case cancelled
     case pressed(CGEvent, AXFrameApplier)
     case dragging(AXFrameApplier)
 

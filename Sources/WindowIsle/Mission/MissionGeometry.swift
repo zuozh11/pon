@@ -15,9 +15,10 @@ enum MissionGeometry {
         }
         let widths = tiles.map { $0.frame.width }.sorted()
         let median = (widths[(widths.count - 1) / 2] + widths[widths.count / 2]) / 2
-        let largestGap = zip(horizontal, horizontal.dropFirst()).map {
-            $1.frame.midX - $0.frame.midX
-        }.max() ?? 0
+        let largestGap =
+            zip(horizontal, horizontal.dropFirst()).map {
+                $1.frame.midX - $0.frame.midX
+            }.max() ?? 0
         let span = max(median / 4, min(largestGap, median) * 2 / 3)
 
         // Anchor each column at its first centre so small offsets cannot accumulate.
@@ -117,7 +118,7 @@ enum MissionGeometry {
                     CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: cut.minY - rect.minY),
                     CGRect(x: rect.minX, y: cut.maxY, width: rect.width, height: rect.maxY - cut.maxY),
                     CGRect(x: rect.minX, y: cut.minY, width: cut.minX - rect.minX, height: cut.height),
-                    CGRect(x: cut.maxX, y: cut.minY, width: rect.maxX - cut.maxX, height: cut.height)
+                    CGRect(x: cut.maxX, y: cut.minY, width: rect.maxX - cut.maxX, height: cut.height),
                 ]
                 remaining.append(contentsOf: strips.filter { $0.width >= 8 && $0.height >= 8 })
             }
@@ -141,7 +142,8 @@ enum MissionGeometry {
     }
 
     private static func maxChange(_ a: CGRect, _ b: CGRect) -> CGFloat {
-        max(abs(a.origin.x - b.origin.x), abs(a.origin.y - b.origin.y),
+        max(
+            abs(a.origin.x - b.origin.x), abs(a.origin.y - b.origin.y),
             abs(a.width - b.width), abs(a.height - b.height))
     }
 }

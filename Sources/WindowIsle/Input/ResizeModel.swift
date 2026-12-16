@@ -3,18 +3,19 @@ import CoreGraphics
 /// Quartz coordinates, with the origin at the top left.
 struct ResizeTarget: Equatable, Sendable {
     enum Band: Int {
-        case start = -1, middle = 0, end = 1
+        case start = -1
+        case middle = 0
+        case end = 1
 
-        private static let margin: CGFloat = 3.0 / 8.0
-
-        static func at(_ fraction: CGFloat) -> Band {
+        static func at(_ fraction: CGFloat, center: CGFloat) -> Band {
+            let margin = (1 - center) / 2
             if fraction < margin { return .start }
             if fraction >= 1 - margin { return .end }
             return .middle
         }
 
-        func range(_ length: CGFloat) -> Range<CGFloat> {
-            let inset = length * Self.margin
+        func range(_ length: CGFloat, center: CGFloat) -> Range<CGFloat> {
+            let inset = length * (1 - center) / 2
             switch self {
             case .start: return 0..<inset
             case .middle: return inset..<(length - inset)
@@ -28,16 +29,16 @@ struct ResizeTarget: Equatable, Sendable {
 
     static let move = Self(column: .middle, row: .middle)
 
-    static func from(point: CGPoint, frame: CGRect) -> Self {
+    static func from(point: CGPoint, frame: CGRect, center: CGFloat = 0.25) -> Self {
         Self(
-            column: .at((point.x - frame.minX) / frame.width),
-            row: .at((point.y - frame.minY) / frame.height)
+            column: .at((point.x - frame.minX) / frame.width, center: center),
+            row: .at((point.y - frame.minY) / frame.height, center: center)
         )
     }
 
-    func region(in bounds: CGRect) -> CGRect {
-        let x = column.range(bounds.width)
-        let y = row.range(bounds.height)
+    func region(in bounds: CGRect, center: CGFloat = 0.25) -> CGRect {
+        let x = column.range(bounds.width, center: center)
+        let y = row.range(bounds.height, center: center)
         return CGRect(
             x: bounds.minX + x.lowerBound, y: bounds.minY + y.lowerBound,
             width: x.upperBound - x.lowerBound, height: y.upperBound - y.lowerBound
@@ -75,9 +76,12 @@ struct DragGeometry {
         top = displays.map(\.minY).min() ?? -.infinity
         // Keep the initial gap if a window already sits within 8 pt of an edge.
         let occupied = displays.filter { $0.intersects(frame) }
-        resizeLimits = occupied.isEmpty ? .infinite : occupied.reduce(frame) {
-            $0.union($1.insetBy(dx: 8, dy: 8))
-        }
+        resizeLimits =
+            occupied.isEmpty
+            ? .infinite
+            : occupied.reduce(frame) {
+                $0.union($1.insetBy(dx: 8, dy: 8))
+            }
     }
 
     mutating func destination(at point: CGPoint, actual: CGRect) -> CGRect {

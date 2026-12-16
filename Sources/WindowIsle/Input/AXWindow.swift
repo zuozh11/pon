@@ -5,14 +5,16 @@ extension AXUIElement {
     func attributes(_ names: [String]) -> [AnyObject]? {
         var values: CFArray?
         guard AXUIElementCopyMultipleAttributeValues(self, names as CFArray, [], &values) == .success,
-              let result = values as? [AnyObject], result.count == names.count else { return nil }
+            let result = values as? [AnyObject], result.count == names.count
+        else { return nil }
         return result
     }
 
     func element(_ name: String) -> AXUIElement? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(self, name as CFString, &value) == .success,
-              let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+            let value, CFGetTypeID(value) == AXUIElementGetTypeID()
+        else { return nil }
         return (value as! AXUIElement)
     }
 
@@ -24,10 +26,11 @@ extension AXUIElement {
     static func rect(_ values: [AnyObject]) -> CGRect? {
         var frame = CGRect.zero
         guard CFGetTypeID(values[0]) == AXValueGetTypeID(), CFGetTypeID(values[1]) == AXValueGetTypeID(),
-              AXValueGetValue(values[0] as! AXValue, .cgPoint, &frame.origin),
-              AXValueGetValue(values[1] as! AXValue, .cgSize, &frame.size),
-              frame.origin.x.isFinite, frame.origin.y.isFinite,
-              frame.width.isFinite, frame.height.isFinite, !frame.isEmpty else { return nil }
+            AXValueGetValue(values[0] as! AXValue, .cgPoint, &frame.origin),
+            AXValueGetValue(values[1] as! AXValue, .cgSize, &frame.size),
+            frame.origin.x.isFinite, frame.origin.y.isFinite,
+            frame.width.isFinite, frame.height.isFinite, !frame.isEmpty
+        else { return nil }
         return frame
     }
 
@@ -41,7 +44,8 @@ extension AXUIElement {
         let app = AXUIElementCreateApplication(pid)
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, "AXEnhancedUserInterface" as CFString, &value) == .success,
-              value as? Bool == true else { return nil }
+            value as? Bool == true
+        else { return nil }
         return app
     }
 
@@ -66,25 +70,34 @@ struct AXWindow {
     let element: AXUIElement
     let frame: CGRect
 
-    static func hit(at point: CGPoint, in root: AXUIElement = AXUIElementCreateSystemWide()) -> AXUIElement? {
+    static func locate(_ point: CGPoint) -> AXWindow? {
         var hit: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(root, Float(point.x), Float(point.y), &hit) == .success
+        let status = AXUIElementCopyElementAtPosition(
+            AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit)
+        if status == .success, let hit { return AXWindow(hit: hit, at: point) }
+        // Some clients implement the windows list but not hit testing. Never
+        // use the fallback for errors from an unresponsive app or a dialog.
+        guard status == .notImplemented,
+            let front = WindowTarget.visible().first(where: { $0.frame.contains(point) }),
+            let window = front.target.resolve(at: front.frame), window.target == front.target
         else { return nil }
-        return hit
+        return AXWindow(hit: window.element, at: point)
     }
 
     init?(hit: AXUIElement, at point: CGPoint) {
         // AXWindow reaches through nested web views. Matching on bounds or PID alone
         // can select a companion window with exactly the same rectangle.
         let window = hit.element(kAXWindowAttribute) ?? hit.element(kAXTopLevelUIElementAttribute) ?? hit
-        guard let values = window.attributes([
-            kAXPositionAttribute, kAXSizeAttribute, kAXRoleAttribute, kAXSubroleAttribute,
-            "AXFullScreen", kAXMinimizedAttribute, kAXModalAttribute, "AXSheets"
-        ]), let frame = AXUIElement.rect(values), frame.contains(point),
-           values[2] as? String == kAXWindowRole, values[3] as? String == kAXStandardWindowSubrole,
-           values[4] as? Bool != true, values[5] as? Bool != true, values[6] as? Bool != true,
-           (values[7] as? [AnyObject] ?? []).isEmpty,
-           window.canSet(kAXPositionAttribute) else { return nil }
+        guard
+            let values = window.attributes([
+                kAXPositionAttribute, kAXSizeAttribute, kAXRoleAttribute, kAXSubroleAttribute,
+                "AXFullScreen", kAXMinimizedAttribute, kAXModalAttribute, "AXSheets",
+            ]), let frame = AXUIElement.rect(values), frame.contains(point),
+            values[2] as? String == kAXWindowRole, values[3] as? String == kAXStandardWindowSubrole,
+            values[4] as? Bool != true, values[5] as? Bool != true, values[6] as? Bool != true,
+            (values[7] as? [AnyObject] ?? []).isEmpty,
+            window.canSet(kAXPositionAttribute)
+        else { return nil }
         element = window
         self.frame = frame
     }

@@ -3,8 +3,10 @@ import AppKit
 @MainActor
 enum MainLoop {
     @discardableResult
-    static func timer(_ interval: TimeInterval, repeats: Bool = false,
-                      _ fire: @escaping @MainActor (Timer) -> Void) -> Timer {
+    static func timer(
+        _ interval: TimeInterval, repeats: Bool = false,
+        _ fire: @escaping @MainActor (Timer) -> Void
+    ) -> Timer {
         let timer = Timer(timeInterval: interval, repeats: repeats) { timer in
             nonisolated(unsafe) let source = timer
             MainActor.assumeIsolated { fire(source) }

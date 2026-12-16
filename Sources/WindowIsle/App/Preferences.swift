@@ -1,0 +1,200 @@
+import AppKit
+import Combine
+import ServiceManagement
+
+enum Appearance: String, Codable, CaseIterable {
+    case system = "跟随系统"
+    case light = "浅色"
+    case dark = "深色"
+    var value: NSAppearance? {
+        switch self {
+        case .system: return nil
+        case .light: return NSAppearance(named: .aqua)
+        case .dark: return NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
+enum Tint: String, Codable, CaseIterable {
+    case sea = "海蓝"
+    case iris = "鸢紫"
+    case lagoon = "湖绿"
+    case dusk = "落日"
+    case system = "系统"
+    var color: NSColor {
+        switch self {
+        case .sea: return NSColor(srgbRed: 0.10, green: 0.48, blue: 0.96, alpha: 1)
+        case .iris: return NSColor(srgbRed: 0.48, green: 0.36, blue: 0.94, alpha: 1)
+        case .lagoon: return NSColor(srgbRed: 0.02, green: 0.58, blue: 0.54, alpha: 1)
+        case .dusk: return NSColor(srgbRed: 0.91, green: 0.35, blue: 0.15, alpha: 1)
+        case .system: return .controlAccentColor
+        }
+    }
+}
+
+enum EdgeWidth: Int, Codable, CaseIterable {
+    case precise = 8
+    case regular = 16
+    case generous = 24
+    var title: String {
+        switch self {
+        case .precise: "窄"
+        case .regular: "标准"
+        case .generous: "宽"
+        }
+    }
+}
+
+struct Preferences: Equatable, Codable {
+    var appearance = Appearance.system
+    var tint = Tint.sea
+    var animate = true
+    var controlDrag = true
+    var grid = true
+    var centerFraction = 0.25
+    var controlSnap = true
+    var quickIsland = true
+    var partnerTab = true
+    var linkedControlResize = false
+    var edge = true
+    var island = true
+    var divider = true
+    var swap = true
+    var restoreOnDrag = true
+    var gap = 10.0
+    var sensitivity = EdgeWidth.regular
+    var companions = true
+    var autoFill = true
+    var thumbnails = true
+    var commandTab = true
+    var holdDelay = 0.18
+    var hoverDelay = 0.25
+    var openTimeout = 1.5
+    var closeTimeout = 1.5
+    var reverseKeyCode: UInt16 = 50
+    var appIcons = true
+    var originGlow = true
+    var blueSelection = true
+    var closeControls = true
+    var quitShortcut = true
+    var arrowPair = true
+    var ignored: [String] = []
+    var hotkeys: [String: Shortcut] = [:]
+
+    var hasOverview: Bool { commandTab || appIcons || closeControls || quitShortcut }
+    var tileDrag: Bool { edge || island || swap }
+    var spacing: CGFloat { CGFloat(gap) }
+    var motion: Bool { animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    func excludes(_ pid: pid_t) -> Bool {
+        if pid == getpid() || pid < 1 { return true }
+        #if DEBUG
+            if CommandLine.arguments.contains("--verify-windows") {
+                guard let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier,
+                    ["local.windowisle.fixture.notes", "local.windowisle.fixture.canvas"].contains(id)
+                else { return true }
+            }
+        #endif
+        if ignored.isEmpty { return false }
+        guard let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier else { return false }
+        return ignored.contains(id)
+    }
+
+    mutating func normalize() {
+        gap = min(24, max(4, (gap / 2).rounded() * 2))
+        centerFraction = min(0.50, max(0.15, centerFraction))
+        holdDelay = min(0.6, max(0, holdDelay))
+        hoverDelay = min(0.6, max(0, hoverDelay))
+        openTimeout = min(5, max(0.5, openTimeout))
+        closeTimeout = min(5, max(0.5, closeTimeout))
+        hotkeys = hotkeys.filter { Action(rawValue: $0.key) != nil && $0.value.isAllowed }
+    }
+
+    // New fields inherit their defaults when opening an older preference file.
+    static func load(_ defaults: UserDefaults) -> Preferences {
+        let base = Preferences()
+        guard let saved = defaults.dictionary(forKey: Settings.key),
+            let data = try? JSONEncoder().encode(base),
+            var fields = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return base }
+        for (key, value) in saved where fields[key] != nil { fields[key] = value }
+        guard let merged = try? JSONSerialization.data(withJSONObject: fields),
+            var result = try? JSONDecoder().decode(Preferences.self, from: merged)
+        else { return base }
+        result.normalize()
+        return result
+    }
+}
+
+@MainActor
+final class Settings: ObservableObject {
+    nonisolated static let key = "WindowIsle.preferences.v1"
+    private let defaults: UserDefaults?
+    @Published var options: Preferences {
+        didSet {
+            guard oldValue != options else { return }
+            if let data = try? JSONEncoder().encode(options),
+                let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            {
+                defaults?.set(object, forKey: Self.key)
+            }
+            changed?(oldValue)
+        }
+    }
+    @Published var paused = false { didSet { if oldValue != paused { changed?(options) } } }
+    @Published var trusted = false
+    @Published var capture = false
+    @Published var mouseReady = false
+    @Published var keysReady = false
+    @Published var secure = false
+    @Published var suspended = false
+    @Published var recording: Action?
+    @Published var login = false
+    @Published var loginPending = false
+    @Published var loginError: String?
+    @Published var recentAction: String?
+    @Published var undoTitle: String?
+    var changed: ((Preferences) -> Void)?
+    var perform: ((Action) -> Void)?
+    var requestAccess: (() -> Void)?
+    var openSettings: (() -> Void)?
+
+    init(defaults: UserDefaults? = .standard) {
+        self.defaults = defaults
+        options = defaults.map(Preferences.load) ?? Preferences()
+        syncLogin()
+    }
+
+    var running: Bool { trusted && !paused && !suspended }
+    var waitingForTap: Bool {
+        running
+            && ((options.controlDrag && !mouseReady)
+                || ((options.hasOverview || !options.hotkeys.isEmpty || options.controlDrag) && !keysReady))
+    }
+    var status: String {
+        if paused { return "已暂停" }
+        if !trusted { return "需要辅助功能权限" }
+        if suspended { return "会话暂停" }
+        if secure { return "安全输入中" }
+        if waitingForTap { return "正在恢复监听" }
+        return "运行中"
+    }
+
+    func syncLogin() {
+        let status = SMAppService.mainApp.status
+        let needsApproval = status == .requiresApproval
+        if loginPending != needsApproval { loginPending = needsApproval }
+        let enabled = status == .enabled || needsApproval
+        if login != enabled { login = enabled }
+    }
+
+    func setLogin(_ active: Bool) {
+        loginError = nil
+        do {
+            if active { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            loginError = "登录项未更新。请在「系统设置 → 通用 → 登录项与扩展」中检查。"
+        }
+        syncLogin()
+    }
+}

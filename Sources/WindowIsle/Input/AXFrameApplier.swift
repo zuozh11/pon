@@ -5,12 +5,18 @@ import os
 /// One serial lane for hit testing and writes. A new press sees the previous
 /// release on the same window, even when the two arrive in the same run-loop turn.
 final class AXFrameApplier: @unchecked Sendable {
-    private static let queue = DispatchQueue(label: "cursor-resize-window.ax", qos: .userInteractive)
-    private let input = OSAllocatedUnfairLock(initialState: (point: CGPoint?.none, scheduled: false))
+    private static let queue = DispatchQueue(label: "window-isle.ax", qos: .userInteractive)
+    private let input = OSAllocatedUnfairLock(
+        initialState: (point: CGPoint?.none, scheduled: false, cancelled: false))
+    private var cancelled: Bool { input.withLock { $0.cancelled } }
     private let released = DispatchSemaphore(value: 0)
 
     let target: ResizeTarget
-    private let window: AXUIElement
+    let window: AXUIElement
+    let initial: CGRect
+    let press: CGPoint
+    let displays: [CGRect]
+    let owner: pid_t
 
     // Mutable geometry and AX references are only used on queue.
     private var geometry: DragGeometry
@@ -18,8 +24,14 @@ final class AXFrameApplier: @unchecked Sendable {
     private var rejectedPosition = false
     private var nextUpdate = DispatchTime.now()
 
-    init?(window: AXWindow, at point: CGPoint, displays: [CGRect]) {
-        target = ResizeTarget.from(point: point, frame: window.frame)
+    init?(window: AXWindow, at point: CGPoint, displays: [CGRect], center: CGFloat) {
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(window.element, &pid) == .success, pid != getpid() else { return nil }
+        self.owner = pid
+        self.initial = window.frame
+        self.press = point
+        self.displays = displays
+        target = ResizeTarget.from(point: point, frame: window.frame, center: center)
         guard target == .move || window.element.canSet(kAXSizeAttribute) else { return nil }
         self.window = window.element
         AXUIElementSetMessagingTimeout(window.element, 0.08)
@@ -27,11 +39,12 @@ final class AXFrameApplier: @unchecked Sendable {
         geometry = DragGeometry(target: target, frame: window.frame, press: point, displays: displays)
     }
 
-    static func begin(at point: CGPoint, displays: [CGRect]) -> AXFrameApplier? {
+    static func begin(at point: CGPoint, displays: [CGRect], center: CGFloat = 0.25) -> AXFrameApplier? {
         let result = OSAllocatedUnfairLock<AXFrameApplier?>(initialState: nil)
         let work = DispatchWorkItem {
-            guard let hit = AXWindow.hit(at: point), let window = AXWindow(hit: hit, at: point),
-                  let drag = AXFrameApplier(window: window, at: point, displays: displays) else { return }
+            guard let window = AXWindow.locate(point),
+                let drag = AXFrameApplier(window: window, at: point, displays: displays, center: center)
+            else { return }
             result.withLock { $0 = drag }
         }
         queue.async(execute: work)
@@ -43,11 +56,40 @@ final class AXFrameApplier: @unchecked Sendable {
         return result.withLock { $0 }
     }
 
+    /// Restore the free-floating size on the same serial lane as the first move.
+    func unsnap(to rect: CGRect) {
+        guard target == .move else { return }
+        Self.queue.async {
+            guard !self.cancelled, let window = Window(element: self.window),
+                AXIsProcessTrusted(), !self.cancelled
+            else { return }
+            window.withImmediateFrameChanges {
+                if !self.cancelled { window.setSize(rect.size) }
+                if !self.cancelled { window.setPosition(rect.origin) }
+                if !self.cancelled { window.setSize(rect.size) }
+            }
+            self.actual = window.frame ?? self.initial
+            self.geometry = DragGeometry(
+                target: self.target, frame: self.actual, press: self.press, displays: self.displays)
+        }
+    }
+
+    /// The snap must be the last write, even when an AX move is already in flight.
+    func endForPlacement(_ completion: @escaping @MainActor @Sendable () -> Void) {
+        cancel()
+        Self.afterUpdates(completion)
+    }
+
+    static func afterUpdates(_ completion: @escaping @MainActor @Sendable () -> Void) {
+        queue.async { DispatchQueue.main.async { completion() } }
+    }
+
     func enqueue(
         _ point: CGPoint, final: Bool = false,
         feedback: @escaping @MainActor @Sendable (AXFrameApplier, CGRect) -> Void
     ) {
         let schedule = input.withLock { latest in
+            guard !latest.cancelled else { return false }
             // An identical mouse-up must not replay a refused or externally
             // adjusted move. Keep the point until superseded or cancelled.
             if target == .move && latest.point == point { return false }
@@ -73,7 +115,10 @@ final class AXFrameApplier: @unchecked Sendable {
     }
 
     func cancel() {
-        input.withLock { $0.point = nil }
+        input.withLock {
+            $0.point = nil
+            $0.cancelled = true
+        }
         released.signal()
     }
 
@@ -82,7 +127,7 @@ final class AXFrameApplier: @unchecked Sendable {
     }
 
     private func apply(_ point: CGPoint) -> CGRect? {
-        guard !rejectedPosition else { return nil }
+        guard !cancelled, !rejectedPosition else { return nil }
         let previous = geometry.requested.size
         let next = geometry.destination(at: point, actual: actual)
         guard next != actual else { return actual }
@@ -132,7 +177,8 @@ final class AXFrameApplier: @unchecked Sendable {
         // A single flick may have no further samples. Only retry an unchanged
         // window, while this is still the latest request in the same gesture.
         guard observed == actual, .now() < deadline,
-              input.withLock({ $0.point == sample }) else { return observed }
+            input.withLock({ $0.point == sample })
+        else { return observed }
         return window.setPosition(origin)
     }
 
@@ -150,20 +196,22 @@ final class AXFrameApplier: @unchecked Sendable {
         func crosses(_ edge: CGFloat, from old: CGFloat, to new: CGFloat) -> Bool {
             new != edge && (old - edge) * (new - edge) <= 0
         }
+        guard !cancelled else { return nil }
         var result = next.size == actual.size ? actual : window.setSize(next.size)
-        if crosses(actual.width, from: previous.width, to: next.width) ||
-            crosses(actual.height, from: previous.height, to: next.height) {
+        if crosses(actual.width, from: previous.width, to: next.width)
+            || crosses(actual.height, from: previous.height, to: next.height)
+        {
             result = settled(result, from: actual)
         }
-        guard let resized = result else { return nil }
+        guard !cancelled, let resized = result else { return nil }
         let origin = target.anchored(size: resized.size, in: geometry.start).origin
         guard origin != resized.origin else { return resized }
 
         // Retry a missed position write once. Never undo an external adjustment.
         let placed = settled(window.setPosition(origin), from: resized)
-        guard placed == resized else { return placed }
+        guard !cancelled, placed == resized else { return placed }
         let retry = window.setPosition(origin)
-        guard retry == resized else { return retry }
+        guard !cancelled, retry == resized else { return retry }
         // A window can advertise writable positions but refuse both attempts.
         // Restore the previous size once and avoid oscillating for the rest of this drag.
         rejectedPosition = true

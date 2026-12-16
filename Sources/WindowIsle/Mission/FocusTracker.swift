@@ -1,0 +1,115 @@
+import AppKit
+
+private func focusChanged(
+    _ observer: AXObserver, _ element: AXUIElement, _ name: CFString,
+    _ context: UnsafeMutableRawPointer?
+) {
+    guard let context else { return }
+    let watcher = Unmanaged<FocusTracker>.fromOpaque(context).takeUnretainedValue()
+    MainActor.assumeIsolated { watcher.refresh() }
+}
+
+/// Only subscribe to the front application's window. Mission Control hover
+/// never enters the history. A short poll covers apps with no AX notifications.
+@MainActor
+final class FocusTracker {
+    private var recents = WindowRecents()
+    private var observer: AXObserver?
+    private var pid: pid_t?
+    private var activation: NSObjectProtocol?
+    private var retry: Timer?
+    private weak var recentActivation: NSRunningApplication?
+    private var retryUntil: CFTimeInterval = 0
+    private(set) var frozen = false
+    var history: [WindowTarget] { recents.history }
+
+    func start() {
+        guard activation == nil else { return }
+        activation = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated { self?.refresh(app) }
+        }
+        refresh()
+    }
+
+    func stop() {
+        if let activation { NSWorkspace.shared.notificationCenter.removeObserver(activation) }
+        activation = nil
+        reset()
+        frozen = false
+        recentActivation = nil
+    }
+
+    private func reset() {
+        retry?.invalidate()
+        retry = nil
+        if let observer {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+        }
+        observer = nil
+        pid = nil
+    }
+
+    var front: NSRunningApplication? {
+        if CACurrentMediaTime() < retryUntil, let recentActivation, !recentActivation.isTerminated {
+            return recentActivation
+        }
+        return NSWorkspace.shared.frontmostApplication
+    }
+
+    func refresh(_ activated: NSRunningApplication? = nil) {
+        guard activation != nil, !frozen, let application = activated ?? front else { return }
+        let newPID = application.processIdentifier
+        guard newPID != getpid() else { return }
+        if activated != nil || pid != newPID {
+            recentActivation = application
+            retryUntil = CACurrentMediaTime() + 0.2
+        }
+        if pid != newPID {
+            reset()
+            pid = newPID
+            var candidate: AXObserver?
+            if AXObserverCreate(newPID, focusChanged, &candidate) == .success, let candidate {
+                let app = SystemWindow.application(newPID)
+                let result = AXObserverAddNotification(
+                    candidate, app, kAXFocusedWindowChangedNotification as CFString,
+                    Unmanaged.passUnretained(self).toOpaque())
+                if result == .success {
+                    observer = candidate
+                    CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(candidate), .commonModes)
+                }
+            }
+        }
+        if let target = SystemWindow.frontmost(application) {
+            recents.remember(target)
+        } else if CACurrentMediaTime() < retryUntil && retry == nil {
+            retry = MainLoop.timer(0.03) { [weak self] _ in
+                self?.retry = nil
+                self?.refresh()
+            }
+        }
+    }
+
+    func health() {
+        if observer == nil || pid != NSWorkspace.shared.frontmostApplication?.processIdentifier { refresh() }
+    }
+
+    func freeze(_ visible: [WindowTarget]) -> (source: WindowTarget?, certain: Bool, recent: [WindowTarget]) {
+        frozen = true
+        let app = front
+        let owned = visible.filter { $0.pid == app?.processIdentifier }
+        let focused = SystemWindow.frontmost(app)
+        let source = focused ?? owned.first(where: { $0 == history.first }) ?? owned.first
+        let certain = focused != nil || owned.count == 1
+        if certain { recents.remember(source) }
+        return (source, certain, recents.ordered(visible, excluding: source))
+    }
+
+    func resume() {
+        frozen = false
+        recentActivation = nil
+        refresh()
+    }
+}

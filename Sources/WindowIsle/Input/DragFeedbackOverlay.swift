@@ -10,7 +10,12 @@ final class DragFeedbackOverlay {
         panel.setAccessibilityElement(false)
     }
 
-    func show(_ target: ResizeTarget, frame: CGRect) {
+    func show(_ target: ResizeTarget, frame: CGRect, options: Preferences) {
+        if view.centerFraction != options.centerFraction || view.accent != options.tint.color {
+            view.centerFraction = options.centerFraction
+            view.accent = options.tint.color
+            view.needsDisplay = true
+        }
         guard let top = NSScreen.screens.first?.frame.maxY else { return }
         var rect = frame
         rect.origin.y = top - frame.maxY
@@ -42,13 +47,15 @@ final class DragFeedbackOverlay {
             .canJoinAllSpaces,
             .stationary,
             .ignoresCycle,
-            .fullScreenAuxiliary
+            .fullScreenAuxiliary,
         ]
         return panel
     }
 }
 
 private final class ResizeRegionPreviewView: NSView {
+    var centerFraction: CGFloat = 0.25
+    var accent = NSColor.controlAccentColor
     var target: ResizeTarget = .move {
         didSet {
             needsDisplay = true
@@ -60,13 +67,13 @@ private final class ResizeRegionPreviewView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
 
-        let center = ResizeTarget.move.region(in: bounds)
-        NSColor.controlAccentColor.withAlphaComponent(0.12).setFill()
+        let center = ResizeTarget.move.region(in: bounds, center: centerFraction)
+        accent.withAlphaComponent(0.07).setFill()
         NSRect(x: center.minX, y: bounds.minY, width: center.width, height: bounds.height).fill()
         NSRect(x: bounds.minX, y: center.minY, width: bounds.width, height: center.height).fill()
 
-        NSColor.systemRed.withAlphaComponent(0.28).setFill()
-        target.region(in: bounds).fill()
+        accent.withAlphaComponent(0.20).setFill()
+        target.region(in: bounds, center: centerFraction).fill()
 
         let grid = NSBezierPath()
         grid.lineWidth = 1
@@ -81,9 +88,14 @@ private final class ResizeRegionPreviewView: NSView {
         NSColor.white.withAlphaComponent(0.72).setStroke()
         grid.stroke()
 
-        let border = NSBezierPath(rect: bounds.insetBy(dx: 0.5, dy: 0.5))
+        let active = target.region(in: bounds, center: centerFraction).insetBy(dx: 1.5, dy: 1.5)
+        let handle = NSBezierPath(roundedRect: active, xRadius: 9, yRadius: 9)
+        accent.withAlphaComponent(0.85).setStroke()
+        handle.lineWidth = 2
+        handle.stroke()
+        let border = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
         border.lineWidth = 1
-        NSColor.controlAccentColor.withAlphaComponent(0.9).setStroke()
+        accent.withAlphaComponent(0.8).setStroke()
         border.stroke()
     }
 }

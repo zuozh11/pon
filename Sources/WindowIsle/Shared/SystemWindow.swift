@@ -7,10 +7,14 @@ enum SystemWindow {
     typealias ReadNumber = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> Int32
     typealias NotifyDock = @convention(c) (CFString, Int32) -> Int32
 
-    private static let readNumber: ReadNumber? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "_AXUIElementGetWindow")
-        .map { unsafeBitCast($0, to: ReadNumber.self) }
-    private static let notifyDock: NotifyDock? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CoreDockSendNotification")
-        .map { unsafeBitCast($0, to: NotifyDock.self) }
+    private static let readNumber: ReadNumber? = dlsym(
+        UnsafeMutableRawPointer(bitPattern: -2), "_AXUIElementGetWindow"
+    )
+    .map { unsafeBitCast($0, to: ReadNumber.self) }
+    private static let notifyDock: NotifyDock? = dlsym(
+        UnsafeMutableRawPointer(bitPattern: -2), "CoreDockSendNotification"
+    )
+    .map { unsafeBitCast($0, to: NotifyDock.self) }
 
     static var supportsNumbers: Bool { readNumber != nil }
     static var supportsDock: Bool { notifyDock != nil }
@@ -40,7 +44,7 @@ enum SystemWindow {
 
     static func frontmost(_ app: NSRunningApplication? = nil) -> WindowTarget? {
         guard let app = app ?? NSWorkspace.shared.frontmostApplication,
-              let element = application(app.processIdentifier).element(kAXFocusedWindowAttribute)
+            let element = application(app.processIdentifier).element(kAXFocusedWindowAttribute)
         else { return nil }
         return WindowTarget(element)
     }
@@ -50,7 +54,8 @@ extension WindowTarget {
     init?(_ element: AXUIElement) {
         var owner: pid_t = 0
         guard AXUIElementGetPid(element, &owner) == .success, owner > 0,
-              let id = SystemWindow.number(of: element) else { return nil }
+            let id = SystemWindow.number(of: element)
+        else { return nil }
         self.init(pid: owner, number: id)
     }
 
@@ -69,7 +74,8 @@ extension WindowTarget {
     @MainActor @discardableResult
     func focus(_ element: AXUIElement? = nil) -> Bool {
         guard let app = owner, !app.isTerminated, let window = element ?? axElement(),
-              WindowTarget(window) == self else { return false }
+            WindowTarget(window) == self
+        else { return false }
         if !app.isActive { app.activate(options: []) }
         AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
         let raised = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
