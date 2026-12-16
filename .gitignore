@@ -1,0 +1,8 @@
+.build/
+.swiftpm/
+out/
+.DS_Store
+*.xcuserstate
+*.xcuserdatad/
+*.p12
+*.mobileprovision

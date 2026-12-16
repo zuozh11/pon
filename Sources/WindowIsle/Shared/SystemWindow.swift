@@ -1,0 +1,94 @@
+import AppKit
+import Carbon.HIToolbox
+
+// Isolate the two optional, private symbols. Identity is never inferred from
+// an app name, a title or a near-by thumbnail for a focus / close request.
+enum SystemWindow {
+    typealias ReadNumber = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> Int32
+    typealias NotifyDock = @convention(c) (CFString, Int32) -> Int32
+
+    private static let readNumber: ReadNumber? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "_AXUIElementGetWindow")
+        .map { unsafeBitCast($0, to: ReadNumber.self) }
+    private static let notifyDock: NotifyDock? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CoreDockSendNotification")
+        .map { unsafeBitCast($0, to: NotifyDock.self) }
+
+    static var supportsNumbers: Bool { readNumber != nil }
+    static var supportsDock: Bool { notifyDock != nil }
+    static var secureInput: Bool { IsSecureEventInputEnabled() }
+
+    static func number(of window: AXUIElement) -> CGWindowID? {
+        var number: CGWindowID = 0
+        guard readNumber?(window, &number) == 0, number > 0 else { return nil }
+        return number
+    }
+
+    @MainActor
+    static func toggleOverview() {
+        if let notifyDock {
+            _ = notifyDock("com.apple.expose.awake" as CFString, 0)
+        } else {
+            let url = URL(fileURLWithPath: "/System/Applications/Mission Control.app")
+            NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        }
+    }
+
+    static func application(_ pid: pid_t, timeout: Float = 0.05) -> AXUIElement {
+        let root = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(root, timeout)
+        return root
+    }
+
+    static func frontmost(_ app: NSRunningApplication? = nil) -> WindowTarget? {
+        guard let app = app ?? NSWorkspace.shared.frontmostApplication,
+              let element = application(app.processIdentifier).element(kAXFocusedWindowAttribute)
+        else { return nil }
+        return WindowTarget(element)
+    }
+}
+
+extension WindowTarget {
+    init?(_ element: AXUIElement) {
+        var owner: pid_t = 0
+        guard AXUIElementGetPid(element, &owner) == .success, owner > 0,
+              let id = SystemWindow.number(of: element) else { return nil }
+        self.init(pid: owner, number: id)
+    }
+
+    var owner: NSRunningApplication? { NSRunningApplication(processIdentifier: pid) }
+
+    func axElement() -> AXUIElement? {
+        let root = SystemWindow.application(pid)
+        guard let windows = attribute(root, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
+        for item in windows {
+            AXUIElementSetMessagingTimeout(item, 0.05)
+            if SystemWindow.number(of: item) == number { return item }
+        }
+        return nil
+    }
+
+    @MainActor @discardableResult
+    func focus(_ element: AXUIElement? = nil) -> Bool {
+        guard let app = owner, !app.isTerminated, let window = element ?? axElement(),
+              WindowTarget(window) == self else { return false }
+        if !app.isActive { app.activate(options: []) }
+        AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
+        let raised = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        return raised == .success || SystemWindow.frontmost() == self
+    }
+}
+
+extension Window {
+    var target: WindowTarget? { WindowTarget(element) }
+    var pid: pid_t {
+        var owner: pid_t = -1
+        AXUIElementGetPid(element, &owner)
+        return owner
+    }
+}
+
+extension CGRect {
+    var center: CGPoint { .init(x: midX, y: midY) }
+    var isUsable: Bool {
+        minX.isFinite && minY.isFinite && width.isFinite && height.isFinite && width > 0 && height > 0
+    }
+}

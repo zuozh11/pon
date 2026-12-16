@@ -1,0 +1,269 @@
+import Cocoa
+
+// The panel covers the handle at rest and stays stationary during a drag.
+private final class Grip: NSView {
+  weak var divider: Divider?
+  var vertical = true
+  var dragCenter: CGPoint? {
+    didSet { needsDisplay = true }
+  }
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override var mouseDownCanMoveWindow: Bool { false }
+  var resizeCursor: NSCursor {
+    if #available(macOS 15, *) { return vertical ? .columnResize : .rowResize }
+    return vertical ? .resizeLeftRight : .resizeUpDown
+  }
+  var gapCursor: NSCursor {
+    if #available(macOS 15, *) {
+      return .frameResize(position: vertical ? .right : .bottom, directions: .all)
+    }
+    return resizeCursor
+  }
+  override func resetCursorRects() { addCursorRect(bounds, cursor: resizeCursor) }
+  override func mouseEntered(with event: NSEvent) { resizeCursor.set() }
+  override func mouseMoved(with event: NSEvent) { resizeCursor.set() }
+  override func draw(_ dirtyRect: NSRect) {
+    let pressed = dragCenter != nil
+    if pressed {
+      // Fully transparent pixels let the app underneath reset the cursor.
+      NSColor.black.withAlphaComponent(1.0 / 255).setFill()
+      dirtyRect.fill(using: .copy)
+    }
+    let center = dragCenter ?? CGPoint(x: bounds.midX, y: bounds.midY)
+    let length: CGFloat = pressed ? 62 : 50
+    let size = vertical ? CGSize(width: 5, height: length) : CGSize(width: length, height: 5)
+    let r = CGRect(
+      x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width,
+      height: size.height)
+    let path = NSBezierPath(roundedRect: r, xRadius: 2.5, yRadius: 2.5)
+    let shadow = NSShadow()
+    shadow.shadowBlurRadius = 5
+    shadow.shadowColor = NSColor.black.withAlphaComponent(0.24)
+    shadow.shadowOffset = .zero
+    NSGraphicsContext.saveGraphicsState()
+    shadow.set()
+    NSColor(white: (pressed ? 250.0 : 241.0) / 255, alpha: 1).setFill()
+    path.fill()
+    NSGraphicsContext.restoreGraphicsState()
+    let border = NSBezierPath(
+      roundedRect: r.insetBy(dx: 0.25, dy: 0.25), xRadius: 2.25, yRadius: 2.25)
+    NSColor.black.withAlphaComponent(0.18).setStroke()
+    border.lineWidth = 0.5
+    border.stroke()
+  }
+  override func mouseDown(with event: NSEvent) { divider?.begin() }
+  override func mouseDragged(with event: NSEvent) { divider?.resize() }
+  override func mouseUp(with event: NSEvent) { divider?.end() }
+}
+
+@MainActor
+private struct VisibleSplit: Equatable {
+  var seam: SplitSeam
+  let targets: [WindowTarget]
+
+  static func at(_ point: CGPoint, keeping old: VisibleSplit?) -> VisibleSplit? {
+    guard let screen = NSScreen.screens.first(where: { flip($0.frame).contains(point) })
+    else { return nil }
+    let windows = WindowTarget.visible()
+    // The grip overlaps the windows slightly. Recheck the gap under its center.
+    var probe = point
+    if let handle = old?.seam.handle, handle.contains(point) {
+      probe = CGPoint(x: handle.midX, y: handle.midY)
+    }
+    guard
+      let split = SplitSeam.locate(at: probe, in: windows.map { $0.frame }, on: flip(screen.frame))
+    else { return nil }
+    return VisibleSplit(seam: split.seam, targets: split.indices.map { windows[$0].target })
+  }
+}
+
+// A nonactivating NSPanel cannot normally update the background app's cursor.
+// Limit this optional WindowServer property to our own connection while the
+// handle is visible. If unavailable, keep AppKit cursor rects and never take focus.
+private func setBackgroundCursor(_ enabled: Bool) {
+  typealias Connection = @convention(c) () -> Int32
+  typealias Property = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
+  let process = UnsafeMutableRawPointer(bitPattern: -2)
+  guard let main = dlsym(process, "CGSMainConnectionID"),
+    let set = dlsym(process, "CGSSetConnectionProperty")
+  else { return }
+  let id = unsafeBitCast(main, to: Connection.self)()
+  _ = unsafeBitCast(set, to: Property.self)(
+    id, id, "SetsCursorInBackground" as CFString, enabled ? kCFBooleanTrue : kCFBooleanFalse)
+}
+
+@MainActor
+final class Divider {
+  private let panel = NSPanel(
+    contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+    defer: false)
+  private let grip = Grip()
+  private var visible: VisibleSplit?
+  private var drag: (windows: [Window], start: SplitSeam, down: CGFloat)?
+  private var timer: Timer?
+  var began: (() -> Void)?
+  var adjusted: ((Window, CGRect, CGRect) -> Void)?
+
+  init() {
+    grip.divider = self
+    panel.contentView = grip
+    panel.acceptsMouseMovedEvents = true
+    grip.addTrackingArea(
+      NSTrackingArea(
+        rect: .zero,
+        options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited, .mouseMoved],
+        owner: grip, userInfo: nil))
+    panel.isOpaque = false
+    panel.backgroundColor = .clear
+    panel.hasShadow = false
+    panel.level = .floating
+    panel.hidesOnDeactivate = false
+    panel.isMovable = false
+    panel.animationBehavior = .none
+    panel.collectionBehavior = [.transient, .ignoresCycle, .moveToActiveSpace]
+  }
+  private var pointer: CGPoint {
+    let loc = NSEvent.mouseLocation
+    return CGPoint(x: loc.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - loc.y)
+  }
+  func moved() {
+    guard drag == nil, timer == nil else { return }
+    timer = MainLoop.timer(0.075, repeats: false) { [weak self] _ in
+      self?.update()
+    }
+  }
+  private func update() {
+    timer = nil
+    guard drag == nil else { return }
+    guard NSEvent.pressedMouseButtons == 0, !NSEvent.modifierFlags.contains(.control),
+      let split = VisibleSplit.at(pointer, keeping: visible)
+    else {
+      hide()
+      return
+    }
+    if visible != split {
+      if visible == nil { setBackgroundCursor(true) }
+      visible = split
+      grip.vertical = split.seam.vertical
+      panel.setFrame(flip(split.seam.handle), display: true)
+      panel.invalidateCursorRects(for: grip)
+      panel.orderFrontRegardless()
+    }
+    (split.seam.handle.contains(pointer) ? grip.resizeCursor : grip.gapCursor).set()
+    timer = MainLoop.timer(0.14, repeats: false) { [weak self] _ in
+      self?.update()
+    }
+  }
+  func hide() {
+    timer?.invalidate()
+    timer = nil
+    if visible != nil {
+      panel.orderOut(nil)
+      setBackgroundCursor(false)
+    }
+    grip.dragCenter = nil
+    visible = nil
+    drag = nil
+  }
+  fileprivate func begin() {
+    let p = pointer
+    guard let v = visible, v.seam.handle.contains(p), VisibleSplit.at(p, keeping: v) == v,
+      !NSEvent.modifierFlags.contains(.control), AXIsProcessTrusted()
+    else {
+      hide()
+      return
+    }
+    let seam = v.seam
+    var windows: [Window] = []
+    for (target, frame) in zip(v.targets, seam.frames) {
+      guard let window = target.resolve(at: frame), window.frame == frame else {
+        hide()
+        return
+      }
+      windows.append(window)
+    }
+    timer?.invalidate()
+    timer = nil
+    began?()
+    drag = (windows, seam, seam.coordinate(p))
+    // Moving the window on each AX resize hands cursor control to the
+    // newly exposed app. Keep a fixed strip and only redraw the grip.
+    panel.setFrame(flip(seam.dragTrack), display: false)
+    drawGrip(seam)
+    grip.resizeCursor.set()
+    // A lost mouse-up must not leave the larger tracking surface on screen.
+    timer = MainLoop.timer(0.14, repeats: true) { [weak self] _ in
+      if NSEvent.pressedMouseButtons & 1 == 0 { self?.hide() }
+    }
+  }
+  private func drawGrip(_ seam: SplitSeam) {
+    let handle = flip(seam.handle)
+    grip.dragCenter = CGPoint(x: handle.midX - panel.frame.minX, y: handle.midY - panel.frame.minY)
+  }
+  fileprivate func resize() {
+    guard let drag, let seam = visible?.seam else { return }
+    grip.resizeCursor.set()
+    let next = drag.start.moved(by: seam.coordinate(pointer) - drag.down)
+    if next == seam { return }
+    let windows = drag.windows
+    guard windows.indices.allSatisfy({ windows[$0].frame == seam.frames[$0] }) else {
+      hide()
+      return
+    }
+    func resizeAll(_ index: Int) {
+      if index < windows.count {
+        windows[index].withImmediateFrameChanges { resizeAll(index + 1) }
+      } else {
+        applyResize(windows, from: seam, to: next)
+      }
+    }
+    resizeAll(0)
+  }
+  private func applyResize(_ windows: [Window], from seam: SplitSeam, to next: SplitSeam) {
+    let growFirst = seam.length(next.frames[0]) > seam.length(seam.frames[0])
+    let first = 0..<seam.split
+    let second = seam.split..<windows.count
+    let shrinking = growFirst ? second : first
+    let growing = growFirst ? first : second
+    func rollback() {
+      for i in windows.indices where windows[i].frame != seam.frames[i] {
+        windows[i].apply(seam.frames[i])
+      }
+      hide()
+    }
+    // Every shrinking window must accept the same displacement. Use the most
+    // restrictive app's minimum size before moving the opposite side.
+    var excess: CGFloat = 0
+    for i in shrinking {
+      windows[i].setSize(next.frames[i].size)
+      guard let accepted = windows[i].frame else { return rollback() }
+      excess = max(excess, seam.length(accepted) - seam.length(next.frames[i]))
+    }
+    let actual = excess > 0 ? next.moved(by: growFirst ? -excess : excess) : next
+    if excess > 0 {
+      for i in shrinking where windows[i].frame?.size != actual.frames[i].size {
+        windows[i].setSize(actual.frames[i].size)
+      }
+    }
+    if actual != seam {
+      for i in second { windows[i].setPosition(actual.frames[i].origin) }
+      for i in growing { windows[i].setSize(actual.frames[i].size) }
+    }
+    guard windows.indices.allSatisfy({ windows[$0].frame == actual.frames[$0] }) else {
+      return rollback()
+    }
+    for i in windows.indices { adjusted?(windows[i], seam.frames[i], actual.frames[i]) }
+    visible?.seam = actual
+    drawGrip(actual)
+  }
+  fileprivate func end() {
+    guard drag != nil else { return }
+    timer?.invalidate()
+    timer = nil
+    resize()
+    if let visible { panel.setFrame(flip(visible.seam.handle), display: true) }
+    grip.dragCenter = nil
+    drag = nil
+    moved()
+  }
+}
