@@ -3,7 +3,26 @@ import Cocoa
 // The panel covers the handle at rest and stays stationary during a drag.
 private final class Grip: NSView {
     weak var divider: Divider?
-    var vertical = true
+    var vertical = true { didSet { if vertical != oldValue { needsDisplay = true } } }
+    private let bar = CALayer()
+    override var wantsUpdateLayer: Bool { true }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+        bar.cornerRadius = 2.5
+        bar.borderWidth = 0.5
+        bar.borderColor = NSColor.black.withAlphaComponent(0.18).cgColor
+        bar.shadowColor = NSColor.black.cgColor
+        bar.shadowOpacity = 0.24
+        bar.shadowRadius = 4
+        bar.shadowOffset = .zero
+        layer?.addSublayer(bar)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
     private var length: CGFloat = 50
     private var stretch: Timer?
     var dragCenter: CGPoint? {
@@ -57,34 +76,25 @@ private final class Grip: NSView {
         if dragCenter == nil { transition(to: 50) }
     }
     override func mouseMoved(with event: NSEvent) { resizeCursor.set() }
-    override func draw(_ dirtyRect: NSRect) {
+    override func updateLayer() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         let pressed = dragCenter != nil
-        if pressed {
-            // Fully transparent pixels let the app underneath reset the cursor.
-            NSColor.black.withAlphaComponent(1.0 / 255).setFill()
-            dirtyRect.fill(using: .copy)
-        }
+        // Leave a barely nontransparent tracking surface during the drag so
+        // the app underneath won't reset the cursor. Only the small bar moves.
+        layer?.backgroundColor = pressed ? NSColor.black.withAlphaComponent(1.0 / 255).cgColor : nil
         let center = dragCenter ?? CGPoint(x: bounds.midX, y: bounds.midY)
         let size = vertical ? CGSize(width: 5, height: length) : CGSize(width: length, height: 5)
-        let r = CGRect(
-            x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width,
-            height: size.height)
-        let path = NSBezierPath(roundedRect: r, xRadius: 2.5, yRadius: 2.5)
-        let shadow = NSShadow()
-        shadow.shadowBlurRadius = 5
-        shadow.shadowColor = NSColor.black.withAlphaComponent(0.24)
-        shadow.shadowOffset = .zero
-        NSGraphicsContext.saveGraphicsState()
-        shadow.set()
-        NSColor(white: (pressed ? 250.0 : 241.0) / 255, alpha: 1).setFill()
-        path.fill()
-        NSGraphicsContext.restoreGraphicsState()
-        let border = NSBezierPath(
-            roundedRect: r.insetBy(dx: 0.25, dy: 0.25), xRadius: 2.25, yRadius: 2.25)
-        NSColor.black.withAlphaComponent(0.18).setStroke()
-        border.lineWidth = 0.5
-        border.stroke()
+        bar.frame = CGRect(
+            x: center.x - size.width / 2, y: center.y - size.height / 2,
+            width: size.width, height: size.height)
+        bar.backgroundColor = NSColor(white: (pressed ? 250.0 : 241.0) / 255, alpha: 1).cgColor
+        if bar.shadowPath?.boundingBoxOfPath.size != size {
+            bar.shadowPath = CGPath(roundedRect: bar.bounds, cornerWidth: 2.5, cornerHeight: 2.5, transform: nil)
+        }
     }
+
     // Use the event's original screen coordinates. NSEvent.mouseLocation may
     // already be in a different window by the time AppKit dispatches mouseUp.
     private func position(_ event: NSEvent) -> CGPoint {

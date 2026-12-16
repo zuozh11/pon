@@ -596,7 +596,7 @@
                 func metrics(_ name: String, _ data: [Double]) {
                     guard !data.isEmpty else { return }
                     let sorted = data.sorted()
-                    let median = sorted[sorted.count / 2]
+                    let median = (sorted[sorted.count / 2] + sorted[(sorted.count - 1) / 2]) / 2
                     let p95 = sorted[Int(ceil(Double(sorted.count) * 0.95)) - 1]
                     print(
                         String(

@@ -97,6 +97,14 @@
             second.apply(right)
             a.focus()
             _ = await within { a.currentFrame == left && b.currentFrame == right }
+            CGWarpMouseCursorPosition(CGPoint(x: (left.maxX + right.minX) / 2, y: left.midY))
+            hub.tiling.divider.moved()
+            await pause(235)
+            try await save("grip") {
+                $0.frame.width == 28 && $0.frame.height == 84 && !$0.ignoresMouseEvents
+            }
+            hub.tiling.divider.hide()
+            CGWarpMouseCursorPosition(left.center)
             send(.leftMouseDown, left.center)
             send(.leftMouseDragged, right.center)
             await pause(275)
