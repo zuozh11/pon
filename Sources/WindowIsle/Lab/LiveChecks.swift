@@ -1109,6 +1109,55 @@
             }
             check(paired, "posted Command-Tab right arrow and release \(settings.recentAction ?? "")")
             if !OverviewSnapshot.isPresent() { _ = await reset() }
+
+            // The divider normally samples only the first pointer movement.
+            // Both a pending sample and a disabled divider must leave real
+            // mouse takeover available immediately on entering the overview.
+            for enabled in [true, false] {
+                settings.options.divider = enabled
+                hub.configure()
+                guard await reset() else {
+                    check(false, "mouse takeover setup")
+                    break
+                }
+                canvas.focus()
+                await pause(145)
+                notes.focus()
+                await pause(145)
+                guard verified(p) else {
+                    check(false, "mouse takeover requires fixture focus")
+                    break
+                }
+                if enabled {
+                    pointer(.mouseMoved, p)
+                    check(await within(60) { hub.tiling.divider.tracking }, "ordinary motion arms divider probe")
+                }
+                key(55, true, .maskCommand)
+                key(48, true, .maskCommand)
+                await pause(55)
+                key(48, false, .maskCommand)
+                let ready = await within(1600) { hub.mission.navigating && OverviewSnapshot.isPresent() }
+                await pause(425)
+                var sent = false
+                if ready, let snapshot = OverviewSnapshot.read(), let item = snapshot.item(notes),
+                    item.matches(snapshot.hovered(item.frame.center, exact: true)),
+                    let event = CGEvent(
+                        mouseEventSource: source, mouseType: .mouseMoved,
+                        mouseCursorPosition: item.frame.center, mouseButton: .left)
+                {
+                    event.flags = .maskCommand
+                    event.setIntegerValueField(.mouseEventDeltaX, value: 15)
+                    event.post(tap: .cghidEventTap)
+                    sent = true
+                    await pause(150)
+                }
+                key(55, false)
+                let back = await within(2200) {
+                    !hub.mission.switching && !OverviewSnapshot.isPresent() && SystemWindow.frontmost() == notes
+                }
+                check(sent && back, "posted mouse takeover with divider " + (enabled ? "sampling" : "disabled"))
+                if !back { break }
+            }
             hub.stop()
             check(
                 !settings.keysReady && !settings.mouseReady && !hub.drag.active,

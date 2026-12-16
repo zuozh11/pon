@@ -85,9 +85,17 @@ private final class Grip: NSView {
         border.lineWidth = 0.5
         border.stroke()
     }
-    override func mouseDown(with event: NSEvent) { divider?.begin() }
-    override func mouseDragged(with event: NSEvent) { divider?.resize() }
-    override func mouseUp(with event: NSEvent) { divider?.end() }
+    // Use the event's original screen coordinates. NSEvent.mouseLocation may
+    // already be in a different window by the time AppKit dispatches mouseUp.
+    private func position(_ event: NSEvent) -> CGPoint {
+        if let point = event.cgEvent?.location { return point }
+        let local = event.locationInWindow
+        let point = event.window?.convertPoint(toScreen: local) ?? local
+        return CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
+    }
+    override func mouseDown(with event: NSEvent) { divider?.begin(at: position(event)) }
+    override func mouseDragged(with event: NSEvent) { divider?.resize(at: position(event)) }
+    override func mouseUp(with event: NSEvent) { divider?.end(at: position(event)) }
 }
 
 @MainActor
@@ -138,6 +146,10 @@ final class Divider {
     private var drag: (windows: [Window], start: SplitSeam, down: CGFloat)?
     private var timer: Timer?
     var options = Preferences()
+    var trackingChanged: (() -> Void)?
+    private(set) var tracking = false {
+        didSet { if oldValue != tracking { trackingChanged?() } }
+    }
     var began: (() -> Void)?
     var ended: (([Window], [CGRect], [CGRect]) -> Void)?
     private(set) var controlled = false
@@ -168,6 +180,7 @@ final class Divider {
     }
     func moved() {
         guard drag == nil, timer == nil else { return }
+        tracking = true
         timer = MainLoop.timer(0.075, repeats: false) { [weak self] _ in
             self?.update()
         }
@@ -215,9 +228,9 @@ final class Divider {
         grip.dragCenter = nil
         visible = nil
         drag = nil
+        tracking = false
     }
-    fileprivate func begin() {
-        let p = pointer
+    fileprivate func begin(at p: CGPoint) {
         guard let v = visible, v.seam.handle.contains(p), VisibleSplit.at(p, keeping: v, options: options) == v,
             !NSEvent.modifierFlags.contains(.control), AXIsProcessTrusted()
         else {
@@ -251,10 +264,10 @@ final class Divider {
         let handle = flip(seam.handle)
         grip.dragCenter = CGPoint(x: handle.midX - panel.frame.minX, y: handle.midY - panel.frame.minY)
     }
-    fileprivate func resize() {
+    fileprivate func resize(at point: CGPoint) {
         guard !controlled else { return }
         grip.resizeCursor.set()
-        apply(pointer)
+        apply(point)
     }
     private func apply(_ point: CGPoint) {
         guard let drag, let seam = visible?.seam else { return }
@@ -310,11 +323,11 @@ final class Divider {
         visible?.seam = actual
         if !controlled { drawGrip(actual) }
     }
-    fileprivate func end() {
+    fileprivate func end(at point: CGPoint) {
         guard drag != nil else { return }
         timer?.invalidate()
         timer = nil
-        resize()
+        resize(at: point)
         if let visible {
             panel.setFrame(flip(visible.seam.handle), display: true)
         }

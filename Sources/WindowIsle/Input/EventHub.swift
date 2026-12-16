@@ -12,6 +12,8 @@ final class EventHub {
     private var keyboard: CFMachPort?
     private var mouse: CFMachPort?
     private var passive: Any?
+    private var movement: CFMachPort?
+    private var fallbackMovement: Any?
     private var swallowed = Set<UInt16>()
     private var isStarted = false
     private var lastOptions: Preferences?
@@ -24,20 +26,26 @@ final class EventHub {
         mission = MissionController(settings, placement: tiling.placement)
         drag.refreshTap = { [weak self] in self?.refreshMouse() }
         mission.actions.changed = { [weak self] in self?.refreshMouse() }
-        mission.began = { [weak self] in self?.tiling.interrupt(immediate: true) }
+        tiling.divider.trackingChanged = { [weak self] in self?.refreshMovement() }
+        mission.began = { [weak self] in
+            self?.tiling.interrupt(immediate: true)
+            self?.refreshMovement(entering: true)
+        }
         mission.visibilityChanged = { [weak self] in
             guard let self else { return }
             if self.mission.showing { self.tiling.interrupt(immediate: true) }
             self.refreshMouse()
+            self.refreshMovement()
         }
     }
 
-    private func install(_ types: [CGEventType], callback: CGEventTapCallBack) -> CFMachPort? {
+    private func install(_ types: [CGEventType], passive: Bool = false, callback: CGEventTapCallBack) -> CFMachPort?
+    {
         let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
         guard
             let tap = CGEvent.tapCreate(
-                tap: .cgSessionEventTap, place: .headInsertEventTap,
-                options: .defaultTap, eventsOfInterest: mask, callback: callback,
+                tap: .cgSessionEventTap, place: passive ? .tailAppendEventTap : .headInsertEventTap,
+                options: passive ? .listenOnly : .defaultTap, eventsOfInterest: mask, callback: callback,
                 userInfo: Unmanaged.passUnretained(self).toOpaque()),
             let source = CFMachPortCreateRunLoopSource(nil, tap, 0)
         else { return nil }
@@ -80,12 +88,13 @@ final class EventHub {
         mission.start()
         if passive == nil {
             passive = NSEvent.addGlobalMonitorForEvents(matching: [
-                .leftMouseDown, .leftMouseDragged, .leftMouseUp, .mouseMoved,
+                .leftMouseDown, .leftMouseDragged, .leftMouseUp,
             ]) {
                 [weak self] event in self?.observe(event)
             }
         }
         ensureTaps()
+        configureMovement()
         if let keyboard, !CGEvent.tapIsEnabled(tap: keyboard) { CGEvent.tapEnable(tap: keyboard, enable: true) }
         lastControl = DragGesture.controlOnly(CGEventSource.flagsState(.combinedSessionState))
         refreshMouse()
@@ -132,6 +141,7 @@ final class EventHub {
         drag.end()
         if let passive { NSEvent.removeMonitor(passive) }
         passive = nil
+        stopMovement()
         invalidate(&keyboard)
         invalidate(&mouse)
         tiling.interrupt(immediate: true)
@@ -176,6 +186,12 @@ final class EventHub {
         refreshMouse()
         tiling.health()
         mission.health()
+        if let movement, !CFMachPortIsValid(movement) {
+            self.movement = nil
+            configureMovement()
+        } else {
+            refreshMovement()
+        }
     }
 
     private func refreshMouse() {
@@ -188,12 +204,55 @@ final class EventHub {
     }
 
     private func observe(_ event: NSEvent) {
-        guard isStarted && settings.running && !settings.secure else { return }
-        if mission.showing || mission.switching {
-            if event.type == .mouseMoved, let cg = event.cgEvent { mission.moved(cg) }
-            return
+        guard isStarted && settings.running && !settings.secure,
+            !mission.showing && !mission.switching && !drag.active
+        else { return }
+        tiling.ordinary(event)
+    }
+
+    // An AppKit global mouseMoved monitor decodes every pointer packet, even
+    // when the divider is already waiting to sample its next position. Use a
+    // read-only wake-up on the first movement instead. The existing 75 ms
+    // probe samples the *latest* position and re-arms this source on exit.
+    private func configureMovement() {
+        guard settings.options.divider || settings.options.commandTab else { return stopMovement() }
+        if movement == nil, fallbackMovement == nil {
+            if CGPreflightListenEventAccess() {
+                movement = install([.mouseMoved], passive: true, callback: movementCallback)
+            }
+            if movement == nil {
+                // Preserve the existing passive path without asking for any access.
+                fallbackMovement = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
+                    if let cg = event.cgEvent { self?.observeMovement(.mouseMoved, event: cg) }
+                }
+            }
         }
-        if !drag.active { tiling.ordinary(event) }
+        refreshMovement()
+    }
+
+    private func stopMovement() {
+        invalidate(&movement)
+        if let fallbackMovement { NSEvent.removeMonitor(fallbackMovement) }
+        fallbackMovement = nil
+    }
+
+    private func refreshMovement(entering: Bool = false) {
+        guard let movement else { return }
+        let listen =
+            isStarted && settings.running && !settings.secure
+            && (entering || mission.switching
+                || (!mission.showing && settings.options.divider && !tiling.divider.tracking))
+        if CGEvent.tapIsEnabled(tap: movement) != listen { CGEvent.tapEnable(tap: movement, enable: listen) }
+    }
+
+    fileprivate func observeMovement(_ type: CGEventType, event: CGEvent) {
+        guard type == .mouseMoved else { return refreshMovement() }
+        guard isStarted && settings.running && !settings.secure else { return }
+        if mission.switching {
+            mission.moved(event)
+        } else if !mission.showing && !drag.active {
+            tiling.pointerMoved()
+        }
     }
 
     fileprivate func routeMouse(_ type: CGEventType, event: CGEvent, post: (CGEvent) -> Void) -> Bool {
@@ -327,4 +386,14 @@ private func mouseCallback(
         hub.routeMouse(type, event: event) { $0.tapPostEvent(liveProxy) }
     }
     return pass ? Unmanaged.passUnretained(event) : nil
+}
+
+private func movementCallback(
+    _ proxy: CGEventTapProxy, _ type: CGEventType, _ event: CGEvent, _ context: UnsafeMutableRawPointer?
+) -> Unmanaged<CGEvent>? {
+    if let context {
+        let hub = Unmanaged<EventHub>.fromOpaque(context).takeUnretainedValue()
+        MainActor.assumeIsolated { hub.observeMovement(type, event: event) }
+    }
+    return Unmanaged.passUnretained(event)
 }

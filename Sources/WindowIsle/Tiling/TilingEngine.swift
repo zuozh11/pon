@@ -176,17 +176,19 @@ final class TilingEngine {
         Self.lookup.async(execute: work)
     }
 
+    func pointerMoved() {
+        guard settings.running, move?.controlled != true else { return }
+        if pending?.release == nil && (move != nil || pending != nil) && NSEvent.pressedMouseButtons & 1 == 0 {
+            cancelMove()
+        }
+        if options.divider && move == nil && pending == nil && !companion.active { divider.moved() }
+    }
+
     /// Ordinary mouse events are observed after delivery. No click or text
     /// selection is intercepted by this path. Movement must be verified first.
     func ordinary(_ event: NSEvent) {
         guard settings.running, move?.controlled != true else { return }
-        if event.type == .mouseMoved {
-            if pending?.release == nil && (move != nil || pending != nil) && NSEvent.pressedMouseButtons & 1 == 0 {
-                cancelMove()
-            }
-            if options.divider && move == nil && pending == nil && !companion.active { divider.moved() }
-            return
-        }
+        if event.type == .mouseMoved { return pointerMoved() }
         if event.modifierFlags.contains(.control) {
             divider.hide()
             cancelMove()
