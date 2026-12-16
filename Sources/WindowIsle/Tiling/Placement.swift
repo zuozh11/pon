@@ -109,7 +109,7 @@ final class Placement {
                     if deferFailure { return done(false) }
                     // An app may accept a partial size. Do not strand it near an edge.
                     if window.frame != original { window.apply(original) }
-                    self.notify("窗口尺寸受限，已尝试还原")
+                    self.notify(L10n.text("app.tiling.limited"))
                     done(false)
                     return
                 }
@@ -127,7 +127,9 @@ final class Placement {
         let ticket = token
         var reported = false
         corrections.insert(target)
-        let accepted = place(window, at: dest, original: original, title: "分屏补位", deferFailure: true) { success in
+        let accepted = place(
+            window, at: dest, original: original, title: L10n.text("app.history.fill"), deferFailure: true
+        ) { success in
             if success {
                 reported = true
                 completion(true)
@@ -159,13 +161,15 @@ final class Placement {
                 {
                     if !frame.matchesPlacement(dest) { window.apply(dest) }
                     if let current = window.frame, current.matchesPlacement(dest) {
-                        if !reported { self.record(window, before: original, after: current, title: "分屏补位") }
+                        if !reported {
+                            self.record(window, before: original, after: current, title: L10n.text("app.history.fill"))
+                        }
                         success = true
                     } else if delay == 0.48 {
                         window.apply(original)
                         self.history.retract(target, token: ticket)
                         self.settings.undoTitle = self.history.last?.title
-                        self.notify("窗口放不进这个位置")
+                        self.notify(L10n.text("app.tiling.noFit"))
                     }
                 }
                 if !reported && (success || delay == 0.48) {
@@ -187,13 +191,13 @@ final class Placement {
                 for item in changes.prefix(i + 1).reversed() where item.window.frame != item.before {
                     item.window.apply(item.before)
                 }
-                notify("有窗口放不下，已尝试还原")
+                notify(L10n.text("app.tiling.groupNoFit"))
                 return false
             }
         }
         guard changes.allSatisfy({ $0.window.frame?.matchesPlacement($0.after, tolerance: 2) == true }) else {
             for item in changes.reversed() where item.window.frame != item.before { item.window.apply(item.before) }
-            notify("窗口位置发生变化，已尝试还原")
+            notify(L10n.text("app.tiling.moved"))
             return false
         }
         return true
@@ -205,8 +209,8 @@ final class Placement {
         else { return }
         let first = swap.source.frame
         guard applyTogether([(window, first, hit.frame), (other, hit.frame, first)]) else { return }
-        record(window, before: first, after: hit.frame, title: "交换窗口")
-        record(other, before: hit.frame, after: first, title: "交换窗口")
+        record(window, before: first, after: hit.frame, title: L10n.text("app.history.swap"))
+        record(other, before: hit.frame, after: first, title: L10n.text("app.history.swap"))
     }
 
     @discardableResult
@@ -220,7 +224,7 @@ final class Placement {
             displayID == nil || screen.displayID == displayID,
             let a = source.resolve(at: f1), let b = selected.resolve(at: f2)
         else {
-            notify("请在同一块屏幕选两扇可缩放的窗口")
+            notify(L10n.text("app.tiling.selectPair"))
             return false
         }
         advance()
@@ -228,8 +232,8 @@ final class Placement {
         let first = direction.tiles.source.frame(area, gap: options.spacing)
         let second = direction.tiles.selected.frame(area, gap: options.spacing)
         guard applyTogether([(a, f1, first), (b, f2, second)]) else { return false }
-        record(a, before: f1, after: first, title: "两窗并排")
-        record(b, before: f2, after: second, title: "两窗并排")
+        record(a, before: f1, after: first, title: L10n.text("app.history.pair"))
+        record(b, before: f2, after: second, title: L10n.text("app.history.pair"))
         AXUIElementPerformAction(a.element, kAXRaiseAction as CFString)
         selected.focus(b.element)
         return true
@@ -244,18 +248,18 @@ final class Placement {
             let other = partner.resolve(at: frame), source.target != partner
         else {
             source.apply(before)
-            notify("搭档窗口已变化，已取消并排")
+            notify(L10n.text("app.tiling.partnerChanged"))
             return
         }
         guard applyTogether([(source, before, dest), (other, frame, slot)]) else { return }
-        record(source, before: before, after: dest, title: "拖窗配对")
-        record(other, before: frame, after: slot, title: "拖窗配对")
+        record(source, before: before, after: dest, title: L10n.text("app.history.dragPair"))
+        record(other, before: frame, after: slot, title: L10n.text("app.history.dragPair"))
         AXUIElementPerformAction(other.element, kAXRaiseAction as CFString)
         AXUIElementPerformAction(source.element, kAXRaiseAction as CFString)
     }
 
     func undo() {
-        guard let step = history.last else { return notify("还没有可撤销的布局") }
+        guard let step = history.last else { return notify(L10n.text("app.history.empty")) }
         advance()
         let visible = WindowTarget.visible()
         var changes: [(window: Window, before: CGRect, after: CGRect)] = []
@@ -267,7 +271,7 @@ final class Placement {
             else {
                 history.pop(restored: false)
                 settings.undoTitle = history.last?.title
-                notify("窗口已变化，跳过这次撤销")
+                notify(L10n.text("app.history.skipped"))
                 return
             }
             changes.append((window, current.frame, item.before))
@@ -275,7 +279,7 @@ final class Placement {
         guard applyTogether(changes) else { return }
         history.pop(restored: true)
         settings.undoTitle = history.last?.title
-        notify("已撤销「\(step.title)」")
+        notify(L10n.text("app.history.undone", step.title))
     }
 
     func perform(_ action: Action, on explicit: WindowTarget? = nil) {
@@ -284,7 +288,7 @@ final class Placement {
         guard let target = explicit ?? SystemWindow.frontmost(), !options.excludes(target.pid),
             let old = target.currentFrame, let w = target.resolve(at: old),
             let screen = NSScreen.owning(old)
-        else { return notify("请先选中一扇可缩放的窗口") }
+        else { return notify(L10n.text("app.tiling.select")) }
         advance()
         let area = flip(screen.visibleFrame)
         let dest: CGRect
@@ -298,7 +302,7 @@ final class Placement {
                     guard
                         let saved = soloSlots.removeValue(forKey: target)
                             ?? history.saved(for: target, at: old)?.original
-                    else { return notify("没有可还原的分屏位置") }
+                    else { return notify(L10n.text("app.tiling.noTile")) }
                     dest = NSScreen.owning(saved) == nil ? saved.centered(in: area) : saved
                 } else {
                     if soloSlots.count >= 64 { soloSlots.removeAll(keepingCapacity: true) }
@@ -307,11 +311,15 @@ final class Placement {
                 }
             case .center: dest = old.centered(in: area)
             case .restore:
-                guard let slot = history.saved(for: target, at: old) else { return notify("没有这扇窗口的原始位置") }
+                guard let slot = history.saved(for: target, at: old) else {
+                    return notify(L10n.text("app.tiling.noPosition"))
+                }
                 dest = NSScreen.owning(slot.original) == nil ? slot.original.centered(in: area) : slot.original
             case .nextDisplay:
                 let displays = NSScreen.screens
-                guard displays.count > 1, let i = displays.firstIndex(of: screen) else { return notify("只连接了一块屏幕") }
+                guard displays.count > 1, let i = displays.firstIndex(of: screen) else {
+                    return notify(L10n.text("app.tiling.oneDisplay"))
+                }
                 dest = old.transferred(
                     from: area, to: flip(displays[(i + 1) % displays.count].visibleFrame),
                     gap: options.spacing)
@@ -321,7 +329,9 @@ final class Placement {
                         && $0.target.owner?.activationPolicy == .regular
                 }
                 let recent = recents().first { candidate in visible.contains { $0.target == candidate } }
-                guard let other = recent ?? visible.first?.target else { return notify("这块屏幕没有其他可用窗口") }
+                guard let other = recent ?? visible.first?.target else {
+                    return notify(L10n.text("app.tiling.noOther"))
+                }
                 pair(source: other, selected: target, direction: .left)
                 return
             default: return

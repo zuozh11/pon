@@ -39,26 +39,26 @@ enum Action: String, CaseIterable, Codable, Identifiable {
 
     var title: String {
         switch self {
-        case .left: "左半屏"
-        case .right: "右半屏"
-        case .top: "上半屏"
-        case .bottom: "下半屏"
-        case .upperLeft: "左上角"
-        case .upperRight: "右上角"
-        case .lowerLeft: "左下角"
-        case .lowerRight: "右下角"
-        case .first: "左侧三分之一"
-        case .middle: "中间三分之一"
-        case .last: "右侧三分之一"
-        case .leading: "左侧三分之二"
-        case .trailing: "右侧三分之二"
-        case .maximize: "铺满屏幕"
-        case .center: "居中"
-        case .restore: "还原窗口"
-        case .nextDisplay: "移到下一块屏幕"
-        case .pair: "与上一窗口并排"
-        case .solo: "临时独享"
-        case .undo: "撤销上次布局"
+        case .left: L10n.text("app.action.left")
+        case .right: L10n.text("app.action.right")
+        case .top: L10n.text("app.action.top")
+        case .bottom: L10n.text("app.action.bottom")
+        case .upperLeft: L10n.text("app.action.upperLeft")
+        case .upperRight: L10n.text("app.action.upperRight")
+        case .lowerLeft: L10n.text("app.action.lowerLeft")
+        case .lowerRight: L10n.text("app.action.lowerRight")
+        case .first: L10n.text("app.action.first")
+        case .middle: L10n.text("app.action.middle")
+        case .last: L10n.text("app.action.last")
+        case .leading: L10n.text("app.action.leading")
+        case .trailing: L10n.text("app.action.trailing")
+        case .maximize: L10n.text("app.action.maximize")
+        case .center: L10n.text("app.action.center")
+        case .restore: L10n.text("app.action.restore")
+        case .nextDisplay: L10n.text("app.action.nextDisplay")
+        case .pair: L10n.text("app.action.pair")
+        case .solo: L10n.text("app.action.solo")
+        case .undo: L10n.text("app.action.undo")
         }
     }
     var tile: Tile? {
@@ -129,14 +129,17 @@ struct Shortcut: Codable, Hashable, Sendable {
         let keys: [(CGEventFlags, String)] = [
             (.maskControl, "⌃"), (.maskAlternate, "⌥"), (.maskShift, "⇧"), (.maskCommand, "⌘"),
         ]
-        return keys.filter { flags.contains($0.0) }.map(\.1).joined() + (Self.names[code] ?? "键 \(code)")
+        return keys.filter { flags.contains($0.0) }.map(\.1).joined()
+            + (Self.names[code] ?? L10n.text("app.key.unknown", Int(code)))
     }
     static let names: [UInt16: String] = [
         0: "A", 1: "S", 2: "D", 3: "F", 4: "H", 5: "G", 6: "Z", 7: "X", 8: "C", 9: "V", 11: "B", 12: "Q", 13: "W",
         14: "E", 15: "R", 16: "Y", 17: "T", 18: "1", 19: "2", 20: "3", 21: "4", 22: "6", 23: "5", 24: "=", 25: "9",
         26: "7", 27: "−", 28: "8", 29: "0", 30: "]", 31: "O", 32: "U", 33: "[", 34: "I", 35: "P", 36: "↩",
-        37: "L", 38: "J", 39: "’", 40: "K", 41: "；", 42: "\\", 43: ",", 44: "/", 45: "N", 46: "M", 47: ".",
-        49: "空格", 50: "｀", 51: "⌫", 53: "Esc", 122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5",
+        37: "L", 38: "J", 39: L10n.text("app.key.quote"), 40: "K", 41: L10n.text("app.key.semicolon"),
+        42: "\\", 43: ",", 44: "/", 45: "N", 46: "M", 47: ".",
+        49: L10n.text("app.key.space"), 50: L10n.text("app.key.grave"), 51: "⌫", 53: "Esc",
+        122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5",
         97: "F6", 98: "F7", 100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12",
         123: "←", 124: "→", 125: "↓", 126: "↑",
     ]

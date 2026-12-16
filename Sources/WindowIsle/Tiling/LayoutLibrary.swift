@@ -202,8 +202,8 @@ extension Placement {
                 live.filter { $0.bundle == slot.bundle }.count
                     < layout.slots.filter { $0.bundle == slot.bundle }.count
             }
-            let names = Array(Set(missing.map(\.name))).sorted().joined(separator: "、")
-            let reason = names.isEmpty ? "没有匹配到全部窗口" : "当前屏幕缺少窗口 · " + names
+            let names = Array(Set(missing.map(\.name))).sorted().joined(separator: L10n.text("app.list.separator"))
+            let reason = names.isEmpty ? L10n.text("app.layout.unmatched") : L10n.text("app.layout.missing", names)
             library.message = reason
             return notify(reason)
         }
@@ -211,7 +211,7 @@ extension Placement {
         var group: [(Window, CGRect, CGRect)] = []
         for (slot, item) in zip(layout.slots, matches) {
             guard let w = item.id.resolve(at: item.rect) else {
-                library.message = "「\(item.name)」当前不能调整"
+                library.message = L10n.text("app.layout.unavailable", item.name)
                 return notify(library.message ?? "")
             }
             group.append((w, item.rect, slot.frame(on: area, spacing: settings.options.spacing)))
@@ -226,7 +226,7 @@ extension Placement {
         else { return }
         func cancel() {
             if source.frame != original { source.apply(original) }
-            library.message = "窗口已变化，已取消这次布局"
+            library.message = L10n.text("app.layout.canceled")
             notify(library.message ?? "")
         }
         guard let screen = NSScreen.screens.first(where: { $0.displayID == display }),
@@ -255,7 +255,7 @@ extension Placement {
         let library = settings.library
         advance()
         guard applyTogether(group) else {
-            library.message = "有窗口无法放入，已尝试还原"
+            library.message = L10n.text("app.layout.failed")
             return
         }
         for (window, before, after) in group {
@@ -265,7 +265,7 @@ extension Placement {
             AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
         }
         library.remember(layout, ids: ids)
-        library.message = "已应用「\(layout.name)」"
+        library.message = L10n.text("app.layout.applied", layout.name)
         notify(library.message ?? "")
     }
 }

@@ -19,7 +19,7 @@ struct LibraryPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 12) {
-                Picker("目标屏幕", selection: $display) {
+                Picker(L10n.text("settings.library.display"), selection: $display) {
                     ForEach(NSScreen.screens, id: \.displayID) { s in
                         Text(s.localizedName).tag(s.displayID)
                     }
@@ -28,7 +28,7 @@ struct LibraryPage: View {
                 Button {
                     creating = true
                 } label: {
-                    Label("收藏当前布局", systemImage: "plus")
+                    Label(L10n.text("settings.library.create"), systemImage: "plus")
                 }
                 .buttonStyle(.borderedProminent).disabled(!settings.running)
             }
@@ -47,10 +47,12 @@ struct LibraryPage: View {
                         }.frame(width: 220, height: 134)
                             .clipShape(RoundedRectangle(cornerRadius: 11))
                             .shadow(color: .black.opacity(0.12), radius: 5, y: 3)
-                        Text("把常用的窗口组合存下来").font(.system(size: 17, weight: .semibold)).padding(.top, 5)
-                        Text("先将窗口摆好，再选择想要记住的几扇。\n以后从菜单栏点一下，就能恢复它们的位置和比例。")
+                        Text(L10n.text("settings.library.empty")).font(.system(size: 17, weight: .semibold))
+                            .padding(.top, 5)
+                        Text(L10n.text("settings.library.empty.detail"))
                             .lineSpacing(4).multilineTextAlignment(.center).foregroundStyle(.secondary)
-                        Button("选择窗口…") { creating = true }.disabled(!settings.running).padding(.top, 4)
+                        Button(L10n.text("settings.library.choose")) { creating = true }.disabled(!settings.running)
+                            .padding(.top, 4)
                     }.frame(maxWidth: .infinity).padding(.vertical, 36)
                 }
             } else {
@@ -66,35 +68,38 @@ struct LibraryPage: View {
                                     .font(.system(size: 12)).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Button("应用") {
+                            Button(L10n.text("settings.library.apply")) {
                                 if let screen { library.recall?(layout, screen.displayID) }
                             }.disabled(!settings.running)
                             Menu {
-                                Button("重命名…") {
+                                Button(L10n.text("settings.library.rename")) {
                                     label = layout.name
                                     editing = layout
                                 }
-                                Button("删除…", role: .destructive) {
+                                Button(L10n.text("settings.library.remove"), role: .destructive) {
                                     removing = layout
                                     confirmRemoval = true
                                 }
                             } label: {
                                 Image(systemName: "ellipsis.circle")
                             }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel(
-                                "更多操作")
+                                L10n.text("settings.library.more"))
                         }.padding(15)
                     }
                 }
             }
             Surface {
-                OptionRow("在随手岛显示收藏", "按住 ⌃ 从中央起拖，按空格。拖到收藏名称上预览，松手一起摆好。", $settings.options.favoriteShelf)
-                    .disabled(
-                        !settings.options.quickIsland || !settings.options.controlDrag
-                            || !settings.options.controlSnap || !settings.options.island)
+                OptionRow(
+                    L10n.text("settings.library.shelf"), L10n.text("settings.library.shelf.detail"),
+                    $settings.options.favoriteShelf
+                )
+                .disabled(
+                    !settings.options.quickIsland || !settings.options.controlDrag
+                        || !settings.options.controlSnap || !settings.options.island)
             }
             if let message = library.message { Footnote(message, symbol: "rectangle.3.group") }
-            Footnote("只保存在本机。随手岛最多显示三个包含拖动窗口、且当前屏幕能凑齐的收藏。不会自动启动应用。一个应用有多扇窗口时，优先使用原窗口，其次按最近使用顺序匹配。")
-            if !settings.running { Footnote("恢复运行并允许辅助功能后，即可使用布局收藏。") }
+            Footnote(L10n.text("settings.library.storage"))
+            if !settings.running { Footnote(L10n.text("settings.library.access")) }
         }
         .onAppear { display = screen?.displayID ?? 0 }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) {
@@ -110,12 +115,12 @@ struct LibraryPage: View {
         }
         .sheet(item: $editing) { layout in
             VStack(alignment: .leading, spacing: 16) {
-                Text("重命名布局").font(.title2.bold())
-                TextField("布局名称", text: $label).textFieldStyle(.roundedBorder)
+                Text(L10n.text("settings.library.rename.title")).font(.title2.bold())
+                TextField(L10n.text("settings.library.name"), text: $label).textFieldStyle(.roundedBorder)
                 HStack {
                     Spacer()
-                    Button("取消") { editing = nil }.keyboardShortcut(.cancelAction)
-                    Button("保存") {
+                    Button(L10n.text("settings.cancel")) { editing = nil }.keyboardShortcut(.cancelAction)
+                    Button(L10n.text("settings.library.save")) {
                         library.rename(layout, name: label)
                         editing = nil
                     }
@@ -124,11 +129,13 @@ struct LibraryPage: View {
                 }
             }.frame(width: 320).padding(24)
         }
-        .alert("删除「\(removing?.name ?? "")」？", isPresented: $confirmRemoval) {
-            Button("取消", role: .cancel) {}
-            Button("删除", role: .destructive) { if let removing { library.remove(removing.id) } }
+        .alert(L10n.text("settings.library.remove.confirm", removing?.name ?? ""), isPresented: $confirmRemoval) {
+            Button(L10n.text("settings.cancel"), role: .cancel) {}
+            Button(L10n.text("settings.library.delete"), role: .destructive) {
+                if let removing { library.remove(removing.id) }
+            }
         } message: {
-            Text("只删除这份布局收藏，当前窗口保持原位。")
+            Text(L10n.text("settings.library.remove.detail"))
         }
     }
 
@@ -151,17 +158,20 @@ private struct SaveLayoutSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
-            Text("收藏当前布局").font(.title2.weight(.semibold))
-            TextField("布局名称，例如「双窗阅读」", text: $name).textFieldStyle(.roundedBorder)
+            Text(L10n.text("settings.library.create")).font(.title2.weight(.semibold))
+            TextField(L10n.text("settings.library.placeholder"), text: $name).textFieldStyle(.roundedBorder)
             if loading {
-                ProgressView("正在读取当前屏幕…").frame(maxWidth: .infinity, minHeight: 120)
+                ProgressView(L10n.text("settings.library.loading")).frame(maxWidth: .infinity, minHeight: 120)
             } else if choices.isEmpty {
-                Text("当前屏幕没有可调整的窗口。").foregroundStyle(.secondary).frame(minHeight: 70)
+                Text(L10n.text("settings.library.unavailable")).foregroundStyle(.secondary).frame(minHeight: 70)
             } else {
                 HStack {
-                    Text("选择要保存位置的窗口").font(.system(size: 13, weight: .medium))
+                    Text(L10n.text("settings.library.select")).font(.system(size: 13, weight: .medium))
                     Spacer()
-                    Button(selected.count == choices.count ? "全不选" : "全选") {
+                    Button(
+                        selected.count == choices.count
+                            ? L10n.text("settings.library.deselectAll") : L10n.text("settings.library.selectAll")
+                    ) {
                         selected = selected.count == choices.count ? [] : Set(choices.map(\.id))
                     }.buttonStyle(.link)
                 }
@@ -186,7 +196,10 @@ private struct SaveLayoutSheet: View {
                                         }
                                     }
                                     Spacer()
-                                    Text("\(Int(item.rect.width)) × \(Int(item.rect.height))").monospacedDigit()
+                                    Text(
+                                        L10n.text(
+                                            "settings.library.size", Int(item.rect.width), Int(item.rect.height))
+                                    ).monospacedDigit()
                                         .font(.caption).foregroundStyle(.secondary)
                                 }.contentShape(Rectangle())
                             }.toggleStyle(.checkbox).padding(.vertical, 5)
@@ -194,11 +207,15 @@ private struct SaveLayoutSheet: View {
                     }
                 }.frame(height: min(292, CGFloat(choices.count) * 54))
             }
-            Text("窗口标题只用于此处辨认。收藏中不保存标题和画面。").font(.caption).foregroundStyle(.secondary)
+            Text(L10n.text("settings.library.privacy")).font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("保存 \(selected.count) 扇窗口") {
+                Button(L10n.text("settings.cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(
+                    selected.count == 1
+                        ? L10n.text("settings.library.saveOne", selected.count)
+                        : L10n.text("settings.library.saveCount", selected.count)
+                ) {
                     library.save(
                         name: name, choices: choices.filter { selected.contains($0.id) }, area: area,
                         spacing: settings.options.spacing)

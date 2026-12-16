@@ -9,7 +9,7 @@ final class ExchangeBadge: NSView {
     private let second = CALayer()
     private var pair: (WindowTarget, WindowTarget)?
     private let arrow = NSImageView()
-    private let hint = NSTextField(labelWithString: "松手交换")
+    private let hint = NSTextField(labelWithString: L10n.text("app.preview.swap"))
 
     init() {
         super.init(frame: CGRect(x: 0, y: 0, width: 166, height: 96))

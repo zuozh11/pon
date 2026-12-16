@@ -43,7 +43,7 @@
                 settings: settings, library: settings.library,
                 focused: "IsleNotes", run: { _ in }, show: { _ in }, recall: { _ in })
             let holder = NSHostingController(rootView: test)
-            if let anchor = NSApp.windows.first(where: { $0.isVisible && $0.title == "窗屿设置" })?.contentView {
+            if let anchor = NSApp.windows.first(where: { $0.isVisible && $0.title == L10n.text("settings.window.title", L10n.brand) })?.contentView {
                 let pop = NSPopover()
                 pop.animates = false
                 pop.contentViewController = holder

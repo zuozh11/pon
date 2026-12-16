@@ -1,0 +1,158 @@
+"app.appearance.system" = "跟随系统";
+"app.appearance.light" = "浅色";
+"app.appearance.dark" = "深色";
+
+"app.tint.sea" = "海蓝";
+"app.tint.iris" = "鸢紫";
+"app.tint.lagoon" = "湖绿";
+"app.tint.dusk" = "落日";
+"app.tint.system" = "系统";
+
+"app.edge.precise" = "窄";
+"app.edge.regular" = "标准";
+"app.edge.generous" = "宽";
+
+"app.status.waiting" = "等待接管";
+"app.status.paused" = "已暂停";
+"app.status.access" = "需要辅助功能权限";
+"app.status.suspended" = "会话暂停";
+"app.status.secure" = "安全输入中";
+"app.status.reconnecting" = "正在恢复监听";
+"app.status.running" = "运行中";
+
+"app.login.error" = "登录项未更新。请在「系统设置 → 通用 → 登录项与扩展」中检查。";
+
+"app.list.separator" = "、";
+
+"app.takeover.restored" = "已恢复旧工具。需要 %@ 管理窗口时，可以重新接管。";
+"app.takeover.partial" = "部分旧工具暂时无法恢复，请检查运行状态。";
+"app.takeover.detected" = "检测到其他窗口工具。接管后，退出 %@ 会恢复原工具。";
+"app.takeover.access" = "监听暂不可用。请检查辅助功能和输入监听权限，然后重试。";
+"app.takeover.conflict" = "检测到其他窗口工具仍在运行。请检查手动启动的缩放工具或 Hammerspoon 状态。";
+"app.takeover.failed" = "未能恢复全部旧工具。请检查原应用与服务是否仍在。";
+"app.takeover.revoked" = "辅助功能权限已变化。重新授权后可以恢复接管。";
+"app.takeover.stopped" = "无法建立输入监听，已停止接管。请检查辅助功能和输入监听权限。";
+
+"app.menu.about" = "关于 %@";
+"app.menu.settings" = "设置…";
+"app.menu.quit" = "退出 %@";
+"app.menu.edit" = "编辑";
+"app.menu.undo" = "撤销";
+"app.menu.redo" = "重做";
+"app.menu.cut" = "剪切";
+"app.menu.copy" = "拷贝";
+"app.menu.paste" = "粘贴";
+"app.menu.selectAll" = "全选";
+"app.menu.preferences" = "%@ 设置…";
+"app.menu.resume" = "恢复运行";
+"app.menu.pause" = "暂停 %@";
+"app.menu.controlDrag" = "Control 拖动";
+"app.menu.edge" = "边缘吸附";
+"app.menu.island" = "分屏岛";
+"app.menu.switcher" = "⌘Tab 窗口切换";
+"app.menu.quitRestore" = "退出 %@ 并恢复旧工具";
+
+"app.popover.status" = "%@ · %@";
+"app.popover.resume" = "恢复";
+"app.popover.pause" = "暂停";
+"app.popover.settings" = "设置";
+"app.popover.select" = "请先选中窗口";
+"app.popover.undo" = "撤销「%@」";
+"app.popover.takeover" = "检查接管设置…";
+"app.popover.access" = "允许辅助功能…";
+"app.popover.layouts" = "布局收藏";
+"app.popover.quitRestore" = "退出并交还";
+"app.popover.quit" = "退出";
+
+"app.action.left" = "左半屏";
+"app.action.right" = "右半屏";
+"app.action.top" = "上半屏";
+"app.action.bottom" = "下半屏";
+"app.action.upperLeft" = "左上角";
+"app.action.upperRight" = "右上角";
+"app.action.lowerLeft" = "左下角";
+"app.action.lowerRight" = "右下角";
+"app.action.first" = "左侧三分之一";
+"app.action.middle" = "中间三分之一";
+"app.action.last" = "右侧三分之一";
+"app.action.leading" = "左侧三分之二";
+"app.action.trailing" = "右侧三分之二";
+"app.action.maximize" = "铺满屏幕";
+"app.action.center" = "居中";
+"app.action.restore" = "还原窗口";
+"app.action.nextDisplay" = "移到下一块屏幕";
+"app.action.pair" = "与上一窗口并排";
+"app.action.solo" = "临时独享";
+"app.action.undo" = "撤销上次布局";
+
+"app.key.unknown" = "键 %ld";
+"app.key.space" = "空格";
+"app.key.semicolon" = "；";
+"app.key.grave" = "｀";
+"app.key.quote" = "’";
+
+"app.mission.canceled" = "已取消";
+"app.mission.pointer" = "指针不在屏幕中";
+"app.mission.noOther" = "当前屏幕没有其他窗口";
+"app.mission.unavailable" = "目标窗口暂时不可用";
+"app.mission.moved" = "目标窗口已移走";
+"app.mission.notStarted" = "调度中心未启动";
+"app.mission.exited" = "已退出调度中心";
+"app.mission.openTimeout" = "调度中心打开超时";
+"app.mission.restarted" = "调度中心已重启";
+"app.mission.closed" = "所选窗口已关闭";
+"app.mission.noWindows" = "当前屏幕没有可选窗口";
+"app.mission.closeTimeout" = "调度中心关闭超时";
+"app.mission.paired" = "已并排两扇窗口";
+"app.mission.pairFailed" = "窗口未能并排";
+"app.mission.switched" = "已切换窗口";
+"app.mission.focusFailed" = "目标窗口未获得焦点";
+"app.mission.horizontal" = "松开 ⌘ 并排";
+"app.mission.vertical" = "松开 ⌘ 上下排列";
+
+"app.window.fallback" = "窗口";
+
+"app.partner.app" = "%@    %ld / %ld";
+"app.partner.title" = "%@   %ld / %ld";
+"app.partner.cycle" = "Tab 换一个    松手一起放入";
+"app.partner.drop" = "松手一起放入";
+
+"app.preview.swap" = "松手交换";
+"app.preview.one" = "松手应用 · %ld 扇窗口";
+"app.preview.many" = "松手应用 · %ld 扇窗口";
+
+"app.choice.window" = "选窗";
+"app.choice.slot" = "换格";
+"app.choice.place" = "放入";
+"app.choice.end" = "结束";
+"app.choice.previews" = "开启窗口缩略图…";
+"app.choice.permission" = "允许屏幕录制后，候选区域将显示窗口预览。";
+
+"app.history.linked" = "联动调整";
+"app.history.fill" = "分屏补位";
+"app.history.snap" = "窗口吸附";
+"app.history.swap" = "交换窗口";
+"app.history.pair" = "两窗并排";
+"app.history.dragPair" = "拖窗配对";
+"app.history.empty" = "还没有可撤销的布局";
+"app.history.skipped" = "窗口已变化，跳过这次撤销";
+"app.history.undone" = "已撤销「%@」";
+
+"app.tiling.limited" = "窗口尺寸受限，已尝试还原";
+"app.tiling.noFit" = "窗口放不进这个位置";
+"app.tiling.groupNoFit" = "有窗口放不下，已尝试还原";
+"app.tiling.moved" = "窗口位置发生变化，已尝试还原";
+"app.tiling.selectPair" = "请在同一块屏幕选两扇可缩放的窗口";
+"app.tiling.partnerChanged" = "搭档窗口已变化，已取消并排";
+"app.tiling.select" = "请先选中一扇可缩放的窗口";
+"app.tiling.noTile" = "没有可还原的分屏位置";
+"app.tiling.noPosition" = "没有这扇窗口的原始位置";
+"app.tiling.oneDisplay" = "只连接了一块屏幕";
+"app.tiling.noOther" = "这块屏幕没有其他可用窗口";
+
+"app.layout.unmatched" = "没有匹配到全部窗口";
+"app.layout.missing" = "当前屏幕缺少窗口 · %@";
+"app.layout.unavailable" = "「%@」当前不能调整";
+"app.layout.canceled" = "窗口已变化，已取消这次布局";
+"app.layout.failed" = "有窗口无法放入，已尝试还原";
+"app.layout.applied" = "已应用「%@」";

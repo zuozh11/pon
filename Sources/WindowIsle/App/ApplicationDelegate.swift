@@ -47,13 +47,14 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 NSApp.terminate(nil)
                 return
             }
-            settings.takeoverError = ok ? "已恢复旧工具。需要窗屿管理窗口时，可以重新接管。" : "部分旧工具暂时无法恢复，请检查运行状态。"
+            settings.takeoverError =
+                ok ? L10n.text("app.takeover.restored", L10n.brand) : L10n.text("app.takeover.partial")
         } else if takeover {
             takeOver(save: rememberRequest)
         } else if !LegacySession.edgeInstances.isEmpty || LegacySession.cursorRunning
             || LegacySession.missionRunning() == true
         {
-            settings.takeoverError = "检测到其他窗口工具。接管后，退出窗屿会恢复原工具。"
+            settings.takeoverError = L10n.text("app.takeover.detected", L10n.brand)
         }
         settings.retryTakeover = { [weak self] in
             guard let self else { return }
@@ -133,13 +134,13 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         // Create the actual ports disabled first. A failed port installation
         // must never displace a working legacy tool.
         guard hub.prepareTakeover() else {
-            return handBack("监听暂不可用。请检查辅助功能和输入监听权限，然后重试。")
+            return handBack(L10n.text("app.takeover.access"))
         }
         let peers = LegacySession.edgeInstances
         let session = legacy ?? LegacySession()
         legacy = session
         guard peers.count <= 1, session.begin(edge: peers.first) else {
-            return handBack("检测到其他窗口工具仍在运行。请检查手动启动的缩放工具或 Hammerspoon 状态。")
+            return handBack(L10n.text("app.takeover.conflict"))
         }
         if save { settings.manageLegacy = true }
         settings.takeoverError = nil
@@ -155,7 +156,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         hub.stop()
         AXFrameApplier.finishPendingUpdates()
         if !(legacy ?? LegacySession()).restore() {
-            settings.takeoverError = "未能恢复全部旧工具。请检查原应用与服务是否仍在。"
+            settings.takeoverError = L10n.text("app.takeover.failed")
         }
         legacy = nil
         settings.legacySummary = ""
@@ -202,7 +203,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             let capture = CGPreflightScreenCaptureAccess()
             if settings.capture != capture { settings.capture = capture }
             if !trusted && legacy != nil {
-                handBack("辅助功能权限已变化。重新授权后可以恢复接管。")
+                handBack(L10n.text("app.takeover.revoked"))
             }
             if settings.trusted != trusted || starting {
                 starting = false
@@ -213,7 +214,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }
         hub.health()
         if legacy != nil && settings.running && settings.waitingForTap {
-            handBack("无法建立输入监听，已停止接管。请检查辅助功能和输入监听权限。")
+            handBack(L10n.text("app.takeover.stopped"))
         }
         syncStatus()
     }
@@ -302,18 +303,26 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         let appItem = NSMenuItem()
         appItem.submenu = appMenu
         menu.addItem(appItem)
-        appMenu.addItem(withTitle: "关于窗屿", action: #selector(about), keyEquivalent: "").target = self
+        appMenu.addItem(
+            withTitle: L10n.text("app.menu.about", L10n.brand), action: #selector(about), keyEquivalent: "").target = self
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "设置…", action: #selector(preferences), keyEquivalent: ",").target = self
+        appMenu.addItem(
+            withTitle: L10n.text("app.menu.settings"), action: #selector(preferences), keyEquivalent: ",").target = self
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "退出窗屿", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let edit = NSMenu(title: "编辑")
+        appMenu.addItem(
+            withTitle: L10n.text("app.menu.quit", L10n.brand),
+            action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let edit = NSMenu(title: L10n.text("app.menu.edit"))
         let editItem = NSMenuItem()
         editItem.submenu = edit
         menu.addItem(editItem)
         for (text, selector, key) in [
-            ("撤销", "undo:", "z"), ("重做", "redo:", "Z"), ("剪切", "cut:", "x"),
-            ("拷贝", "copy:", "c"), ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a"),
+            (L10n.text("app.menu.undo"), "undo:", "z"),
+            (L10n.text("app.menu.redo"), "redo:", "Z"),
+            (L10n.text("app.menu.cut"), "cut:", "x"),
+            (L10n.text("app.menu.copy"), "copy:", "c"),
+            (L10n.text("app.menu.paste"), "paste:", "v"),
+            (L10n.text("app.menu.selectAll"), "selectAll:", "a"),
         ] {
             edit.addItem(withTitle: text, action: NSSelectorFromString(selector), keyEquivalent: key)
         }

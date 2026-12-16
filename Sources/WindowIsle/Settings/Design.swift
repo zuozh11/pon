@@ -150,10 +150,14 @@ struct ValueSlider: View {
     }
     private var current: String {
         guard let draft else { return display }
-        if display.hasSuffix("%") { return "\(Int((draft * 100).rounded()))%" }
-        if display.hasSuffix(" ms") { return "\(Int((draft * 1000).rounded())) ms" }
-        if display.hasSuffix(" 秒") { return String(format: "%.2f 秒", draft) }
-        return "\(Int(draft)) 点"
+        if display.hasSuffix("%") { return L10n.text("settings.slider.percent", Int((draft * 100).rounded())) }
+        if display.hasSuffix(" ms") {
+            return L10n.text("settings.slider.milliseconds", Int((draft * 1000).rounded()))
+        }
+        if display.hasSuffix(L10n.text("settings.slider.seconds", "")) {
+            return L10n.text("settings.slider.seconds", String(format: "%.2f", draft))
+        }
+        return L10n.text("settings.slider.points", Int(draft))
     }
     var body: some View {
         HStack(spacing: 10) {

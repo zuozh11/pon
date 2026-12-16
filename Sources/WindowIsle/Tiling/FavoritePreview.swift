@@ -33,7 +33,9 @@ extension PickerView {
             let title = match.layout.name as NSString
             let detail =
                 active
-                ? "松手应用 · \(match.windows.count) 扇窗口"
+                ? (match.windows.count == 1
+                    ? L10n.text("app.preview.one", match.windows.count)
+                    : L10n.text("app.preview.many", match.windows.count))
                 : match.windows.map(\.name).joined(separator: " · ")
             let x = icon.maxX + 10
             let width = box.maxX - x - 8

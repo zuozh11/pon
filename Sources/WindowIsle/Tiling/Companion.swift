@@ -38,9 +38,9 @@ private final class ChoiceHint: NSView {
         layer?.backgroundColor = NSColor(white: dark ? 0.08 : 0.98, alpha: 0.84).cgColor
         layer?.borderColor = NSColor(white: dark ? 1 : 0, alpha: 0.1).cgColor
         layer?.borderWidth = 0.5
-        var parts = [("Tab", "选窗")]
-        if several { parts.append(("↑ ↓", "换格")) }
-        parts += [("↩", "放入"), ("esc", "结束")]
+        var parts = [("Tab", L10n.text("app.choice.window"))]
+        if several { parts.append(("↑ ↓", L10n.text("app.choice.slot"))) }
+        parts += [("↩", L10n.text("app.choice.place")), ("esc", L10n.text("app.choice.end"))]
         var x: CGFloat = 10
         let ink = NSColor(white: dark ? 0.96 : 0.12, alpha: 1)
         for (key, action) in parts {
@@ -393,9 +393,10 @@ final class Companion {
             bg.layer?.masksToBounds = true
             p.contentView = bg
             if #available(macOS 14, *), options.thumbnails, !authorized, rect.width > 252, rect.height > 197 {
-                let button = NSButton(title: "开启窗口缩略图…", target: self, action: #selector(requestPreviews))
+                let button = NSButton(
+                    title: L10n.text("app.choice.previews"), target: self, action: #selector(requestPreviews))
                 button.bezelStyle = .rounded
-                button.toolTip = "允许屏幕录制后，候选区域将显示窗口预览。"
+                button.toolTip = L10n.text("app.choice.permission")
                 button.sizeToFit()
                 button.setFrameOrigin(CGPoint(x: (rect.width - button.frame.width) / 2, y: 18))
                 bg.addSubview(button)
@@ -415,7 +416,7 @@ final class Companion {
                 card.action = #selector(choose(_:))
                 card.tag = Int(c.target.number)
                 card.accent = options.tint.color
-                var label = c.owner.localizedName ?? "窗口"
+                var label = c.owner.localizedName ?? L10n.text("app.window.fallback")
                 if (groups[c.target.pid]?.count ?? 0) > 1 {
                     counters[c.target.pid, default: 0] += 1
                     label += " · " + String(counters[c.target.pid] ?? 1)

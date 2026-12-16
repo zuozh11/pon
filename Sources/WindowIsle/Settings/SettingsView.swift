@@ -2,16 +2,29 @@ import AppKit
 import SwiftUI
 
 enum Pane: String, Identifiable, CaseIterable {
-    case home = "概览"
-    case motion = "移动与缩放"
-    case snap = "分屏与补位"
-    case mission = "调度中心"
-    case library = "布局收藏"
-    case shortcuts = "快捷键"
-    case ignored = "应用例外"
-    case general = "通用"
-    case about = "关于窗屿"
+    case home
+    case motion
+    case snap
+    case mission
+    case library
+    case shortcuts
+    case ignored
+    case general
+    case about
     var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .home: L10n.text("settings.pane.home")
+        case .motion: L10n.text("settings.pane.motion")
+        case .snap: L10n.text("settings.pane.snap")
+        case .mission: L10n.text("settings.pane.mission")
+        case .library: L10n.text("settings.pane.library")
+        case .shortcuts: L10n.text("settings.pane.shortcuts")
+        case .ignored: L10n.text("settings.pane.ignored")
+        case .general: L10n.text("settings.pane.general")
+        case .about: L10n.text("settings.pane.about", L10n.brand)
+        }
+    }
     var icon: String {
         switch self {
         case .home: "square.grid.2x2"
@@ -60,7 +73,7 @@ struct SettingsView: View {
             Rectangle().fill(Color.primary.opacity(0.1)).frame(width: 0.65)
             VStack(spacing: 0) {
                 HStack(alignment: .center) {
-                    Text(navigation.pane.rawValue).font(.system(size: 23.5, weight: .bold))
+                    Text(navigation.pane.title).font(.system(size: 23.5, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button {
@@ -68,10 +81,10 @@ struct SettingsView: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "questionmark.circle").font(.system(size: 14))
-                            Text("操作指南").font(.system(size: 12.5, weight: .medium))
+                            Text(L10n.text("settings.guide.title")).font(.system(size: 12.5, weight: .medium))
                         }
                     }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).help("打开操作指南")
+                    .buttonStyle(.plain).foregroundStyle(.secondary).help(L10n.text("settings.guide.open"))
                 }.padding(.horizontal, 32).padding(.top, 30).padding(.bottom, 19)
                 ScrollView {
                     Group {
@@ -111,14 +124,15 @@ struct SettingsView: View {
             HStack(spacing: 9) {
                 Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 49, height: 49)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("窗屿").font(.system(size: 19, weight: .bold))
-                    Text("WindowIsle").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                    Text(L10n.brand).font(.system(size: 19, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(L10n.text("settings.sidebar.subtitle")).font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
                 }
             }.padding(.leading, 4).padding(.bottom, 21)
             row(.home)
-            sidebarTitle("窗口")
+            sidebarTitle(L10n.text("settings.sidebar.windows"))
             ForEach([Pane.motion, .snap, .mission, .library]) { row($0) }
-            sidebarTitle("偏好设置")
+            sidebarTitle(L10n.text("settings.sidebar.preferences"))
             ForEach([Pane.shortcuts, .ignored, .general, .about]) { row($0) }
             Spacer(minLength: 14)
             DividerLine().padding(.horizontal, 5)
@@ -127,15 +141,18 @@ struct SettingsView: View {
                 Text(settings.status).font(.system(size: 12.5, weight: .medium)).lineLimit(2)
                 Spacer(minLength: 0)
                 if settings.trusted {
+                    let action =
+                        settings.paused ? L10n.text("settings.resume") : L10n.text("settings.pause", L10n.brand)
                     Button {
                         settings.paused.toggle()
                     } label: {
                         Image(systemName: settings.paused ? "play.fill" : "pause.fill").imageScale(.small)
                     }.buttonStyle(PlainIcon(active: settings.paused))
-                        .help(settings.paused ? "恢复运行" : "暂停窗屿")
-                        .accessibilityLabel(settings.paused ? "恢复运行" : "暂停窗屿")
+                        .help(action)
+                        .accessibilityLabel(action)
                 } else {
-                    Button("授权") { settings.requestAccess?() }.buttonStyle(.link).controlSize(.small)
+                    Button(L10n.text("settings.sidebar.authorize")) { settings.requestAccess?() }.buttonStyle(.link)
+                        .controlSize(.small)
                 }
             }.frame(minHeight: 41).padding(.horizontal, 9).padding(.top, 9)
         }
@@ -167,8 +184,9 @@ private struct PaneButton: View {
                 Image(systemName: pane.icon).font(.system(size: 15, weight: .medium))
                     .foregroundStyle(selected ? Color.white : Color.primary.opacity(0.72))
                     .frame(width: 20)
-                Text(pane.rawValue).font(.system(size: 13.5, weight: selected ? .semibold : .regular))
-                Spacer()
+                Text(pane.title).font(.system(size: 13.5, weight: selected ? .semibold : .regular))
+                    .lineLimit(1).minimumScaleFactor(0.9)
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 12).frame(height: 35)
             .foregroundStyle(selected ? Color.white : Color.primary)
@@ -194,12 +212,17 @@ private struct HomePage: View {
                 Surface {
                     LineItem(
                         settings.status,
-                        settings.takeoverError ?? (settings.paused ? "所有手势与快捷键已交还给系统。" : "允许后，窗屿才能控制其他应用的窗口。"),
+                        settings.takeoverError
+                            ?? (settings.paused
+                                ? L10n.text("settings.home.paused")
+                                : L10n.text("settings.home.access", L10n.brand)),
                         symbol: "hand.raised", color: .orange
                     ) {
                         Button(
                             settings.takeoverError != nil && settings.trusted
-                                ? "查看设置" : settings.paused ? "恢复运行" : "检查权限"
+                                ? L10n.text("settings.home.review")
+                                : settings.paused
+                                    ? L10n.text("settings.resume") : L10n.text("settings.home.permissions")
                         ) {
                             if settings.paused {
                                 settings.paused = false
@@ -213,12 +236,16 @@ private struct HomePage: View {
                 }
             }
             GestureStudio(animate: settings.options.animate, active: navigation.visible)
-            GroupLabel("常用功能") {
-                jump(.motion, "按住 ⌃ 从中央移动，从边角缩放", .blue, $settings.options.controlDrag)
+            GroupLabel(L10n.text("settings.home.features")) {
+                jump(.motion, L10n.text("settings.home.move"), .blue, $settings.options.controlDrag)
                 Rule()
-                jump(.snap, "拖到顶部中央，选布局再补齐窗口", .teal, $settings.options.island, title: "分屏岛")
+                jump(
+                    .snap, L10n.text("settings.home.tile"), .teal, $settings.options.island,
+                    title: L10n.text("settings.home.island"))
                 Rule()
-                jump(.mission, "轻按 ⌘Tab 切换，按住选窗", .indigo, $settings.options.commandTab, title: "⌘Tab 窗口切换")
+                jump(
+                    .mission, L10n.text("settings.home.switch"), .indigo, $settings.options.commandTab,
+                    title: L10n.text("settings.home.switcher"))
             }
         }
     }
@@ -237,16 +264,16 @@ private struct HomePage: View {
                         .foregroundStyle(.white).frame(width: 32, height: 32)
                         .background(color.gradient, in: RoundedRectangle(cornerRadius: 8.3, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(title ?? pane.rawValue).font(.system(size: 13.5, weight: .medium))
+                        Text(title ?? pane.title).font(.system(size: 13.5, weight: .medium))
                         Text(detail).font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.tertiary)
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel("打开\(pane.rawValue)")
-            Toggle(pane.rawValue, isOn: value).labelsHidden().toggleStyle(.switch).controlSize(.small)
-                .accessibilityLabel(title ?? pane.rawValue)
+            }.buttonStyle(.plain).accessibilityLabel(L10n.text("settings.home.open", pane.title))
+            Toggle(pane.title, isOn: value).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                .accessibilityLabel(title ?? pane.title)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
@@ -258,15 +285,16 @@ private struct AboutPage: View {
         VStack(spacing: 21) {
             VStack(spacing: 8) {
                 Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 120, height: 120)
-                Text("窗屿  WindowIsle").font(.system(size: 23, weight: .bold))
-                Text("版本 \(UI.version)  ·  Apple silicon").foregroundStyle(.secondary).font(.system(size: 12))
+                Text(L10n.brand).font(.system(size: 23, weight: .bold))
+                Text(L10n.text("settings.about.version", UI.version)).foregroundStyle(.secondary).font(
+                    .system(size: 12))
             }.padding(.vertical, 13).frame(maxWidth: .infinity)
-            GroupLabel("在这台 Mac 上") {
+            GroupLabel(L10n.text("settings.about.mac")) {
                 LineItem(
-                    "三个工具，一套手势", "融合 EdgeIsland、MissionTab 与 cursor-resize-window。",
+                    L10n.text("settings.about.tools"), L10n.text("settings.about.tools.detail"),
                     symbol: "macwindow.on.rectangle"
                 ) {
-                    Button("许可信息") {
+                    Button(L10n.text("settings.about.licenses")) {
                         let urls = ["MissionTab-LICENSE", "CursorResize-LICENSE"].compactMap {
                             Bundle.main.url(forResource: $0, withExtension: "txt")
                         }
@@ -274,15 +302,21 @@ private struct AboutPage: View {
                     }
                 }
                 Rule()
-                LineItem("本地处理", "不联网，不记录键入的文字。窗口预览只在内存中使用。", symbol: "lock.shield") {
+                LineItem(
+                    L10n.text("settings.about.privacy"), L10n.text("settings.about.privacy.detail"),
+                    symbol: "lock.shield"
+                ) {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                 }
                 Rule()
-                LineItem("诊断信息", "只包含版本、屏幕数量、授权和功能状态。", symbol: "stethoscope") {
+                LineItem(
+                    L10n.text("settings.about.diagnostics"), L10n.text("settings.about.diagnostics.detail"),
+                    symbol: "stethoscope"
+                ) {
                     DiagnosticsButton(settings: settings)
                 }
             }
-            Footnote("原生调度中心和部分光标效果依赖 macOS 内部接口。系统大版本更新后，可能需要重新适配。")
+            Footnote(L10n.text("settings.about.compatibility"))
         }
     }
 }
@@ -290,16 +324,25 @@ private struct AboutPage: View {
 private struct DiagnosticsButton: View {
     @ObservedObject var settings: Settings
     @State private var copied = false
+
+    private func answer(_ value: Bool) -> String {
+        value ? L10n.text("settings.diagnostics.yes") : L10n.text("settings.diagnostics.no")
+    }
+
     var body: some View {
-        Button(copied ? "已复制" : "复制诊断") {
+        Button(copied ? L10n.text("settings.diagnostics.copied") : L10n.text("settings.diagnostics.copy")) {
             let text = [
-                "WindowIsle \(UI.version)",
+                L10n.text("settings.diagnostics.version", L10n.brand, UI.version),
                 ProcessInfo.processInfo.operatingSystemVersionString,
-                "屏幕数量 \(NSScreen.screens.count)",
-                "辅助功能 \(settings.trusted)   缩略图 \(settings.capture)",
-                "键盘 \(settings.keysReady)   鼠标 \(settings.mouseReady)   安全输入 \(settings.secure)",
-                "窗口编号 \(SystemWindow.supportsNumbers)   原生调度中心 \(SystemWindow.supportsDock)",
-                "状态 \(settings.status)",
+                L10n.text("settings.diagnostics.displays", NSScreen.screens.count),
+                L10n.text("settings.diagnostics.access", answer(settings.trusted), answer(settings.capture)),
+                L10n.text(
+                    "settings.diagnostics.input", answer(settings.keysReady), answer(settings.mouseReady),
+                    answer(settings.secure)),
+                L10n.text(
+                    "settings.diagnostics.windows", answer(SystemWindow.supportsNumbers),
+                    answer(SystemWindow.supportsDock)),
+                L10n.text("settings.diagnostics.status", settings.status),
             ].joined(separator: "\n")
             NSPasteboard.general.clearContents()
             copied = NSPasteboard.general.setString(text, forType: .string)
@@ -313,38 +356,38 @@ private struct HelpSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("操作指南").font(.system(size: 22, weight: .bold))
+                Text(L10n.text("settings.guide.title")).font(.system(size: 22, weight: .bold))
                 Spacer()
-                Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)
+                Button(L10n.text("settings.guide.done")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
             ScrollView {
                 VStack(spacing: 18) {
-                    GroupLabel("拖动窗口") {
-                        row("⌃ + 拖动", "中央移动，四边单向缩放，四角同时调整宽高。")
+                    GroupLabel(L10n.text("settings.guide.dragging")) {
+                        row(L10n.text("settings.guide.drag.keys"), L10n.text("settings.guide.drag"))
                         Rule()
-                        row("⌃ 拖动中 · 空格", "在手边打开分屏岛。拖到下方的收藏可恢复整组位置，再按空格收起。")
+                        row(L10n.text("settings.guide.space.keys"), L10n.text("settings.guide.space"))
                         Rule()
-                        row("⌃ 拖到边缘 · Tab", "预览同屏搭档，⇧Tab 反向选择，松开鼠标并排。")
+                        row(L10n.text("settings.guide.partner.keys"), L10n.text("settings.guide.partner"))
                         Rule()
-                        row("⌥ / Esc", "⌃ 拖动中按住 ⌥ 略过吸附，按 Esc 取消。")
+                        row("⌥ / Esc", L10n.text("settings.guide.cancel"))
                     }
-                    GroupLabel("吸附与补位") {
-                        row("两侧与四角", "左右半屏、角落四分屏，侧边靠上或靠下可上下分屏。")
+                    GroupLabel(L10n.text("settings.guide.tiling")) {
+                        row(L10n.text("settings.guide.sides.keys"), L10n.text("settings.guide.sides"))
                         Rule()
-                        row("顶部与底部", "顶部铺满，中央是分屏岛。底边三等分，从外侧滑到中间选三分之二。")
+                        row(L10n.text("settings.guide.edges.keys"), L10n.text("settings.guide.edges"))
                         Rule()
-                        row("Tab · ↑ ↓ · ↩", "在分屏岛的候选区，用 Tab 选窗，上下键换格，回车放入。")
+                        row("Tab · ↑ ↓ · ↩", L10n.text("settings.guide.fill"))
                         Rule()
-                        row("双向箭头", "把一扇分屏窗口拖到另一格，松手交换。拖中缝调整比例。")
+                        row(L10n.text("settings.guide.swap.keys"), L10n.text("settings.guide.swap"))
                     }
-                    GroupLabel("调度中心") {
-                        row("⌘ Tab", "短按回到上一扇窗，长按后用 Tab、⇧Tab 或鼠标挑选。")
+                    GroupLabel(L10n.text("settings.pane.mission")) {
+                        row("⌘ Tab", L10n.text("settings.guide.switch"))
                         Rule()
-                        row("← ↑ ↓ →", "按住 ⌘ 选好窗口后，再按方向键决定它的位置。重复一次取消并排。")
+                        row("← ↑ ↓ →", L10n.text("settings.guide.arrows"))
                         Rule()
-                        row("⌘ W / ⌘ Q", "调度中心内关闭悬停窗口或请求退出它所属的应用。")
+                        row("⌘ W / ⌘ Q", L10n.text("settings.guide.close"))
                     }
-                    Footnote("从菜单栏可以撤销整组布局。用「临时独享」铺满一扇窗口，再执行一次恢复之前的比例。")
+                    Footnote(L10n.text("settings.guide.undo", Action.solo.title))
                 }.padding(.vertical, 3).padding(.horizontal, 2)
             }
         }.padding(24).frame(width: 595, height: 592)

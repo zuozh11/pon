@@ -77,7 +77,9 @@ final class TilingEngine {
             guard let self else { return }
             for i in windows.indices {
                 let wasTiled = self.placement.slot(windows[i], at: start[i]) != nil
-                self.placement.record(windows[i], before: start[i], after: end[i], title: "联动调整", mark: wasTiled)
+                self.placement.record(
+                    windows[i], before: start[i], after: end[i],
+                    title: L10n.text("app.history.linked"), mark: wasTiled)
             }
         }
         sync()
@@ -429,7 +431,7 @@ final class TilingEngine {
                 let assist = self.options.companions && !slots.isEmpty
                 let accepted = self.placement.place(
                     drag.window, at: dest, original: drag.start,
-                    title: assist ? "分屏补位" : "窗口吸附"
+                    title: assist ? L10n.text("app.history.fill") : L10n.text("app.history.snap")
                 ) { [weak self] ok in
                     guard let self, assist else { return }
                     guard ok else { return self.companion.close() }

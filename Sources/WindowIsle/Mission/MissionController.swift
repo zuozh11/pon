@@ -269,14 +269,14 @@ final class MissionController {
         }
         if SystemWindow.secureInput { run.gesture.cancel() }
         if run.gesture.cancelled && run.phase != .closing {
-            if run.phase == .confirming || run.opened == nil { return finish("已取消") }
+            if run.phase == .confirming || run.opened == nil { return finish(L10n.text("app.mission.canceled")) }
             if OverviewSnapshot.isPresent() {
                 run.target = nil
                 return close(run, at: now, cancel: true)
             }
             // AX can appear after Esc; don't leave a late overview stranded.
             if run.engine == nil && now - (run.opened ?? now) < options.openTimeout { return }
-            return finish("已取消")
+            return finish(L10n.text("app.mission.canceled"))
         }
         switch run.phase {
         case .pending:
@@ -298,7 +298,7 @@ final class MissionController {
 
     private func begin(_ run: Run, now: CFTimeInterval) {
         run.originalPoint = MainLoop.pointer
-        guard let display = NSScreen.at(run.originalPoint) else { return finish("指针不在屏幕中") }
+        guard let display = NSScreen.at(run.originalPoint) else { return finish(L10n.text("app.mission.pointer")) }
         run.display = display.displayID
         run.area = flip(display.visibleFrame)
         let surfaces = WindowTarget.visible()
@@ -314,7 +314,7 @@ final class MissionController {
             if run.gesture.offset != 0, let source = run.source, candidates.contains(source) {
                 run.recent.append(source)
             }
-            guard !run.recent.isEmpty else { return finish("当前屏幕没有其他窗口") }
+            guard !run.recent.isEmpty else { return finish(L10n.text("app.mission.noOther")) }
             run.phase = .switching
             run.focusDeadline = now + 0.2
             quickSwitch(run, now: now)
@@ -328,10 +328,12 @@ final class MissionController {
 
     private func quickSwitch(_ run: Run, now: CFTimeInterval) {
         while let index = SwitchGesture.index(base: 0, offset: run.gesture.offset, count: run.recent.count) {
-            guard CACurrentMediaTime() < run.focusDeadline else { return finish("目标窗口暂时不可用") }
+            guard CACurrentMediaTime() < run.focusDeadline else {
+                return finish(L10n.text("app.mission.unavailable"))
+            }
             let target = run.recent[index]
             guard let frame = target.currentFrame, NSScreen.owning(frame)?.displayID == run.display else {
-                return finish("目标窗口已移走")
+                return finish(L10n.text("app.mission.moved"))
             }
             guard let element = target.axElement(), let role = attribute(element, kAXSubroleAttribute) as? String,
                 !role.isEmpty
@@ -345,15 +347,15 @@ final class MissionController {
             startConfirming(run, target: target, now: now)
             return
         }
-        finish("当前屏幕没有其他窗口")
+        finish(L10n.text("app.mission.noOther"))
     }
 
     private func overview(_ run: Run, now: CFTimeInterval) {
-        guard let opened = run.opened else { return finish("调度中心未启动") }
+        guard let opened = run.opened else { return finish(L10n.text("app.mission.notStarted")) }
         guard let snapshot = OverviewSnapshot.read() else {
-            if run.engine != nil { return finish("已退出调度中心", dropQueue: true) }
+            if run.engine != nil { return finish(L10n.text("app.mission.exited"), dropQueue: true) }
             if now - opened >= options.openTimeout {
-                if run.retried { return finish("调度中心打开超时", dropQueue: true) }
+                if run.retried { return finish(L10n.text("app.mission.openTimeout"), dropQueue: true) }
                 run.retried = true
                 run.opened = now
                 run.landing = now + 0.35
@@ -362,14 +364,14 @@ final class MissionController {
             return
         }
         if let engine = run.engine, engine != snapshot.process {
-            return finish("调度中心已重启", dropQueue: true)
+            return finish(L10n.text("app.mission.restarted"), dropQueue: true)
         }
         run.engine = snapshot.process
         let candidates = snapshot.items.filter { $0.display == run.display && !options.excludes($0.target.pid) }
         if !run.mouse, run.gesture.released, let confirmed = run.lastConfirmed,
             !candidates.contains(where: { $0.target == confirmed })
         {
-            run.endMessage = "所选窗口已关闭"
+            run.endMessage = L10n.text("app.mission.closed")
             return close(run, at: now, cancel: true)
         }
         if candidates.isEmpty && !run.mouse {
@@ -377,7 +379,7 @@ final class MissionController {
                 run.mouse = true
                 run.target = nil
             } else if now - opened > options.openTimeout {
-                run.endMessage = "当前屏幕没有可选窗口"
+                run.endMessage = L10n.text("app.mission.noWindows")
                 return close(run, at: now, cancel: true)
             } else {
                 display(snapshot, run: run)
@@ -401,7 +403,7 @@ final class MissionController {
             if let destination = run.target {
                 let resolved = destination.axElement()
                 guard resolved != nil else {
-                    run.endMessage = "目标窗口暂时不可用"
+                    run.endMessage = L10n.text("app.mission.unavailable")
                     return close(run, at: now, cancel: true)
                 }
                 run.needsPair = canPair(run, snapshot: snapshot)
@@ -565,15 +567,17 @@ final class MissionController {
 
     private func waitForExit(_ run: Run, now: CFTimeInterval) {
         guard !OverviewSnapshot.isPresent() else {
-            if now - (run.closing ?? now) > options.closeTimeout { finish("调度中心关闭超时", dropQueue: true) }
+            if now - (run.closing ?? now) > options.closeTimeout {
+                finish(L10n.text("app.mission.closeTimeout"), dropQueue: true)
+            }
             return
         }
         if run.gesture.cancelled {
             restorePointer(run)
             if run.certain, let source = run.source, SystemWindow.frontmost() != source { source.focus() }
-            return finish(run.endMessage ?? "已取消")
+            return finish(run.endMessage ?? L10n.text("app.mission.canceled"))
         }
-        guard run.focusAfterExit, let target = run.target else { return finish("已退出调度中心") }
+        guard run.focusAfterExit, let target = run.target else { return finish(L10n.text("app.mission.exited")) }
         if run.needsPair {
             // AX may drop mc.display before the thumbnail leaves the compositor.
             guard desktopReady(run) || now - (run.closing ?? now) >= 0.8 else { return }
@@ -581,7 +585,7 @@ final class MissionController {
                 let ok = placement.pair(
                     source: source, selected: target, direction: direction,
                     displayID: run.display, workingArea: run.area)
-                run.endMessage = ok ? "已并排两扇窗口" : "窗口未能并排"
+                run.endMessage = ok ? L10n.text("app.mission.paired") : L10n.text("app.mission.pairFailed")
             }
         }
         target.focus()
@@ -606,8 +610,8 @@ final class MissionController {
     private func confirmFocus(_ run: Run, now: CFTimeInterval) {
         guard now >= run.checkAt, let target = run.activationTarget else { return }
         let current = SystemWindow.frontmost()
-        if current == target { return finish(run.endMessage ?? "已切换窗口") }
-        if now >= run.focusDeadline { return finish("目标窗口未获得焦点") }
+        if current == target { return finish(run.endMessage ?? L10n.text("app.mission.switched")) }
+        if now >= run.focusDeadline { return finish(L10n.text("app.mission.focusFailed")) }
         if !run.focusRetry, let current, current.pid == target.pid || current == run.source,
             let frame = target.currentFrame, NSScreen.owning(frame)?.displayID == run.display
         {

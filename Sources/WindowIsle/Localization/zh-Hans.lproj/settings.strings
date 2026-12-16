@@ -1,0 +1,187 @@
+"settings.pane.home" = "概览";
+"settings.pane.motion" = "移动与缩放";
+"settings.pane.snap" = "分屏与补位";
+"settings.pane.mission" = "调度中心";
+"settings.pane.library" = "布局收藏";
+"settings.pane.shortcuts" = "快捷键";
+"settings.pane.ignored" = "应用例外";
+"settings.pane.general" = "通用";
+"settings.pane.about" = "关于 %@";
+
+"settings.window.title" = "%@ 设置";
+
+"settings.guide.title" = "操作指南";
+"settings.guide.open" = "打开操作指南";
+
+"settings.sidebar.subtitle" = "窗口管理";
+"settings.sidebar.windows" = "窗口";
+"settings.sidebar.preferences" = "偏好设置";
+
+"settings.resume" = "恢复运行";
+
+"settings.pause" = "暂停 %@";
+
+"settings.sidebar.authorize" = "授权";
+
+"settings.home.paused" = "所有手势与快捷键已交还给系统。";
+"settings.home.access" = "允许后，%@ 才能控制其他应用的窗口。";
+"settings.home.review" = "查看设置";
+"settings.home.permissions" = "检查权限";
+"settings.home.features" = "常用功能";
+"settings.home.move" = "按住 ⌃ 从中央移动，从边角缩放";
+"settings.home.tile" = "拖到顶部中央，选布局再补齐窗口";
+"settings.home.island" = "分屏岛";
+"settings.home.switch" = "轻按 ⌘Tab 切换，按住选窗";
+"settings.home.switcher" = "⌘Tab 窗口切换";
+"settings.home.open" = "打开%@";
+
+"settings.about.version" = "版本 %@  ·  Apple silicon";
+"settings.about.mac" = "在这台 Mac 上";
+"settings.about.tools" = "三个工具，一套手势";
+"settings.about.tools.detail" = "融合 EdgeIsland、MissionTab 与 cursor-resize-window。";
+"settings.about.licenses" = "许可信息";
+"settings.about.privacy" = "本地处理";
+"settings.about.privacy.detail" = "不联网，不记录键入的文字。窗口预览只在内存中使用。";
+"settings.about.diagnostics" = "诊断信息";
+"settings.about.diagnostics.detail" = "只包含版本、屏幕数量、授权和功能状态。";
+"settings.about.compatibility" = "原生调度中心和部分光标效果依赖 macOS 内部接口。系统大版本更新后，可能需要重新适配。";
+
+"settings.diagnostics.copied" = "已复制";
+"settings.diagnostics.copy" = "复制诊断";
+"settings.diagnostics.yes" = "是";
+"settings.diagnostics.no" = "否";
+"settings.diagnostics.version" = "%@ %@";
+"settings.diagnostics.displays" = "屏幕数量 %ld";
+"settings.diagnostics.access" = "辅助功能 %@   缩略图 %@";
+"settings.diagnostics.input" = "键盘 %@   鼠标 %@   安全输入 %@";
+"settings.diagnostics.windows" = "窗口编号 %@   原生调度中心 %@";
+"settings.diagnostics.status" = "状态 %@";
+
+"settings.guide.done" = "完成";
+"settings.guide.dragging" = "拖动窗口";
+"settings.guide.drag.keys" = "⌃ + 拖动";
+"settings.guide.drag" = "中央移动，四边单向缩放，四角同时调整宽高。";
+"settings.guide.space.keys" = "⌃ 拖动中 · 空格";
+"settings.guide.space" = "在手边打开分屏岛。拖到下方的收藏可恢复整组位置，再按空格收起。";
+"settings.guide.partner.keys" = "⌃ 拖到边缘 · Tab";
+"settings.guide.partner" = "预览同屏搭档，⇧Tab 反向选择，松开鼠标并排。";
+"settings.guide.cancel" = "⌃ 拖动中按住 ⌥ 略过吸附，按 Esc 取消。";
+"settings.guide.tiling" = "吸附与补位";
+"settings.guide.sides.keys" = "两侧与四角";
+"settings.guide.sides" = "左右半屏、角落四分屏，侧边靠上或靠下可上下分屏。";
+"settings.guide.edges.keys" = "顶部与底部";
+"settings.guide.edges" = "顶部铺满，中央是分屏岛。底边三等分，从外侧滑到中间选三分之二。";
+"settings.guide.fill" = "在分屏岛的候选区，用 Tab 选窗，上下键换格，回车放入。";
+"settings.guide.swap.keys" = "双向箭头";
+"settings.guide.swap" = "把一扇分屏窗口拖到另一格，松手交换。拖中缝调整比例。";
+"settings.guide.switch" = "短按回到上一扇窗，长按后用 Tab、⇧Tab 或鼠标挑选。";
+"settings.guide.arrows" = "按住 ⌘ 选好窗口后，再按方向键决定它的位置。重复一次取消并排。";
+"settings.guide.close" = "调度中心内关闭悬停窗口或请求退出它所属的应用。";
+"settings.guide.undo" = "从菜单栏可以撤销整组布局。用「%@」铺满一扇窗口，再执行一次恢复之前的比例。";
+
+"settings.general.waiting" = "等待接管";
+"settings.general.takeover" = "临时接管";
+"settings.general.check" = "检查权限…";
+"settings.general.startup" = "启动与外观";
+"settings.general.login" = "登录时启动";
+"settings.general.login.detail" = "登录 Mac 后在菜单栏运行 %@。";
+"settings.general.login.pending" = "需要在系统设置中允许登录项";
+"settings.general.login.open" = "打开登录项";
+"settings.general.legacy" = "启动时临时接管旧工具";
+"settings.general.legacy.restore" = "退出时恢复 %@。更改将在下次启动时生效。";
+"settings.general.legacy.detail" = "下次启动时暂停正在运行的三个旧工具，退出时恢复。保留原有登录配置。";
+"settings.general.appearance" = "外观";
+"settings.general.accent" = "强调色";
+"settings.general.accent.detail" = "用于分屏预览、九宫格和调度中心高亮。";
+"settings.general.animations" = "界面动效";
+"settings.general.animations.reduced" = "系统已开启「减少动态效果」，当前只显示静态反馈。";
+"settings.general.animations.detail" = "关闭后，分屏与高亮直接显示在目标位置。";
+
+"settings.permissions.title" = "系统权限";
+"settings.permissions.accessibility" = "辅助功能";
+"settings.permissions.accessibility.detail" = "用于移动、缩放和切换窗口。";
+"settings.permissions.allow" = "去授权…";
+"settings.permissions.capture" = "屏幕录制";
+"settings.permissions.capture.detail" = "可选。允许后可显示候选窗口的单张预览。";
+"settings.permissions.thumbnails" = "允许缩略图…";
+"settings.permissions.input" = "输入监听";
+"settings.permissions.input.detail" = "未能建立鼠标或键盘监听。";
+"settings.permissions.granted" = "已允许";
+
+"settings.general.status" = "本机状态";
+"settings.general.management" = "窗口管理";
+"settings.general.displays" = "当前连接 %ld 块屏幕";
+"settings.general.defaults" = "恢复默认设置";
+"settings.general.defaults.detail" = "保留已收藏布局、应用例外和自定快捷键。";
+"settings.general.defaults.open" = "恢复默认…";
+"settings.general.conflict" = "如出现重复吸附，请检查「系统设置 → 桌面与程序坞」中的平铺选项，或暂停其他窗口管理工具的同类功能。";
+"settings.general.defaults.confirm" = "恢复默认设置？";
+
+"settings.cancel" = "取消";
+
+"settings.general.defaults.restore" = "恢复默认";
+"settings.general.defaults.message" = "这会重置手势、界面和调度中心选项，保留布局收藏、应用例外、快捷键和登录状态。";
+
+"settings.exceptions.detail" = "这些应用沿用自己的拖动和快捷键，也不会出现在补位候选中。";
+"settings.exceptions.add" = "添加应用…";
+"settings.exceptions.empty" = "目前没有例外";
+"settings.exceptions.empty.detail" = "如果某个应用有自己的窗口手势，可以单独排除它。";
+"settings.exceptions.choose" = "选择应用…";
+"settings.exceptions.remove" = "移出例外";
+"settings.exceptions.remove.label" = "移出例外 %@";
+"settings.exceptions.mission" = "系统调度中心仍会显示这些窗口，%@ 不会为它们执行关闭或退出动作。";
+"settings.exceptions.prompt" = "添加";
+"settings.exceptions.invalid" = "请选取其他具有应用标识的 Mac 应用。";
+
+"settings.shortcuts.detail" = "点按「录制」后按下组合键。按 Esc 取消，按删除键清除。";
+"settings.shortcuts.clearAll" = "全部清除…";
+"settings.shortcuts.tools" = "窗口操作";
+"settings.shortcuts.halves" = "半屏";
+"settings.shortcuts.corners" = "四角";
+"settings.shortcuts.thirds" = "三等分";
+"settings.shortcuts.hint" = "建议为常用动作设置包含两个修饰键的组合。%@ 保留系统常用快捷键，未配置的动作仍可从菜单栏执行。";
+"settings.shortcuts.confirm" = "清除所有自定快捷键？";
+"settings.shortcuts.clear" = "清除";
+"settings.shortcuts.solo" = "再按一次回到原比例";
+"settings.shortcuts.remove" = "清除快捷键";
+"settings.shortcuts.remove.label" = "清除%@快捷键";
+"settings.shortcuts.recording" = "请按组合键";
+"settings.shortcuts.record" = "录制";
+"settings.shortcuts.record.label" = "录制%@快捷键";
+"settings.shortcuts.invalid" = "请选择带 ⌃、⌥ 或 ⌘ 的其他组合，避开系统常用快捷键。";
+"settings.shortcuts.duplicate" = "这个组合已用于「%@」。请换一组，或先清除原来的快捷键。";
+
+"settings.library.display" = "目标屏幕";
+"settings.library.create" = "收藏当前布局";
+"settings.library.empty" = "把常用的窗口组合存下来";
+"settings.library.empty.detail" = "先将窗口摆好，再选择想要记住的几扇。\n以后从菜单栏点一下，就能恢复它们的位置和比例。";
+"settings.library.choose" = "选择窗口…";
+"settings.library.apply" = "应用";
+"settings.library.rename" = "重命名…";
+"settings.library.remove" = "删除…";
+"settings.library.more" = "更多操作";
+"settings.library.shelf" = "在随手岛显示收藏";
+"settings.library.shelf.detail" = "按住 ⌃ 从中央起拖，按空格。拖到收藏名称上预览，松手一起摆好。";
+"settings.library.storage" = "只保存在本机。随手岛最多显示三个包含拖动窗口、且当前屏幕能凑齐的收藏。不会自动启动应用。一个应用有多扇窗口时，优先使用原窗口，其次按最近使用顺序匹配。";
+"settings.library.access" = "恢复运行并允许辅助功能后，即可使用布局收藏。";
+"settings.library.rename.title" = "重命名布局";
+"settings.library.name" = "布局名称";
+"settings.library.save" = "保存";
+"settings.library.remove.confirm" = "删除「%@」？";
+"settings.library.delete" = "删除";
+"settings.library.remove.detail" = "只删除这份布局收藏，当前窗口保持原位。";
+"settings.library.placeholder" = "布局名称，例如「双窗阅读」";
+"settings.library.loading" = "正在读取当前屏幕…";
+"settings.library.unavailable" = "当前屏幕没有可调整的窗口。";
+"settings.library.select" = "选择要保存位置的窗口";
+"settings.library.deselectAll" = "全不选";
+"settings.library.selectAll" = "全选";
+"settings.library.size" = "%ld × %ld";
+"settings.library.privacy" = "窗口标题只用于此处辨认。收藏中不保存标题和画面。";
+"settings.library.saveOne" = "保存 %ld 扇窗口";
+"settings.library.saveCount" = "保存 %ld 扇窗口";
+
+"settings.slider.percent" = "%ld%%";
+"settings.slider.milliseconds" = "%ld ms";
+"settings.slider.seconds" = "%@ 秒";
+"settings.slider.points" = "%ld 点";

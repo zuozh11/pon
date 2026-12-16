@@ -38,7 +38,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             contentRect: rect,
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
-        window.title = "窗屿设置"
+        window.title = L10n.text("settings.window.title", L10n.brand)
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false

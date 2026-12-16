@@ -20,14 +20,14 @@
             check(
                 menu.testPopover.isShown && menu.testTarget == b,
                 "status popover remembers previously focused window")
-            let picked = await Self.press("左半屏", popover: menu.testPopover)
+            let picked = await Self.press(Action.left.title, popover: menu.testPopover)
             let landed = await within { second.frame == Tile.left.frame(self.area) }
             check(picked && landed && first.frame == start, "left tile button affects only the remembered target")
             await pause(500)
             if menu.testPopover.isShown { menu.testPopover.close() }
             menu.testShow()
             await pause(370)
-            let restored = await Self.press("撤销", popover: menu.testPopover)
+            let restored = await Self.press(L10n.text("app.menu.undo"), popover: menu.testPopover)
             let back = await within { second.frame == self.other }
             check(restored && back && first.frame == start, "popover undo restores exact frame")
             if menu.testPopover.isShown { menu.testPopover.close() }
@@ -36,7 +36,7 @@
             await pause(300)
             menu.testShow()
             await pause(350)
-            let opened = await Self.press("设置…", popover: menu.testPopover)
+            let opened = await Self.press(L10n.text("app.menu.settings"), popover: menu.testPopover)
             await pause(440)
             check(
                 opened && host.window?.isVisible == true && host.navigation.pane == .home, "popover opens settings")
@@ -46,31 +46,31 @@
                 await pause(300)
             }
             for pane in Pane.allCases {
-                let selected = await Self.press(pane.rawValue)
+                let selected = await Self.press(pane.title)
                 await pause(120)
                 check(selected && host.navigation.pane == pane, "settings sidebar · " + pane.rawValue)
             }
-            let paused = await Self.press("暂停窗屿")
+            let paused = await Self.press(L10n.text("settings.pause", L10n.brand))
             await pause(200)
             let stopped = settings.paused
-            let resumed = await Self.press("恢复运行")
+            let resumed = await Self.press(L10n.text("settings.resume"))
             await pause(200)
             check(paused && stopped && resumed && !settings.paused, "pause and resume controls")
             settings.paused = false
             host.show(.shortcuts)
             await pause(200)
-            let recording = await Self.press("录制居中快捷键")
+            let recording = await Self.press(L10n.text("settings.shortcuts.record.label", Action.center.title))
             await pause(200)
             let started = settings.recording == .center
             host.navigation.pane = .library
             await pause(300)
             check(recording && started && settings.recording == nil, "shortcut recorder disarms after navigation")
 
-            let opening = await Self.press("选择窗口…")
+            let opening = await Self.press(L10n.text("settings.library.choose"))
             await pause(600)
             let edited = await Self.press("AXTextField", setText: "并肩阅读")
             await pause(160)
-            let saved = await Self.press("保存 2 扇窗口")
+            let saved = await Self.press(L10n.text("settings.library.saveCount", 2))
             await pause(450)
             check(
                 opening && edited && saved && settings.library.layouts.first?.slots.count == 2,
@@ -84,7 +84,7 @@
             first.apply(start)
             second.apply(other)
             await pause(250)
-            let applied = await Self.press("应用")
+            let applied = await Self.press(L10n.text("settings.library.apply"))
             let matching = await within {
                 first.frame == Tile.left.frame(self.area) && second.frame == Tile.right.frame(self.area)
             }
@@ -95,13 +95,13 @@
             settings.options.ignored = [a.owner?.bundleIdentifier ?? ""]
             hub.tiling.placement.recall(layout, display: display)
             check(
-                first.frame == start && second.frame == other && settings.library.message?.contains("缺少") == true,
+                first.frame == start && second.frame == other && settings.library.message == L10n.text("app.layout.missing", a.owner?.localizedName ?? ""),
                 "missing or excluded app aborts before moving any window")
             settings.options.ignored = []
-            let openedGuide = await Self.press("操作指南")
+            let openedGuide = await Self.press(L10n.text("settings.guide.title"))
             await pause(450)
             let isOpen = host.window?.attachedSheet != nil
-            let done = await Self.press("完成")
+            let done = await Self.press(L10n.text("settings.guide.done"))
             await pause(350)
             check(openedGuide && isOpen && done && host.window?.attachedSheet == nil, "guide opens and dismisses")
             host.window?.close()

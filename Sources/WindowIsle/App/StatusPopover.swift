@@ -20,7 +20,7 @@ final class StatusController: NSObject, NSPopoverDelegate {
         item.button?.target = self
         item.button?.action = #selector(clicked(_:))
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        item.button?.setAccessibilityLabel("窗屿")
+        item.button?.setAccessibilityLabel(L10n.brand)
         popover.behavior = .transient
         popover.delegate = self
         hub.tiling.placement.notify = { [weak self] in self?.toast.show($0) }
@@ -69,9 +69,9 @@ final class StatusController: NSObject, NSPopoverDelegate {
         let name = warning ? "exclamationmark.triangle" : "pause.circle"
         item.button?.image =
             warning || settings.paused
-            ? NSImage(systemSymbolName: name, accessibilityDescription: "窗屿")
+            ? NSImage(systemSymbolName: name, accessibilityDescription: L10n.brand)
             : Self.glyph
-        item.button?.toolTip = "窗屿 · " + settings.status
+        item.button?.toolTip = L10n.text("app.popover.status", L10n.brand, settings.status)
     }
 
     #if DEBUG || ISLE_LAB
@@ -146,15 +146,18 @@ final class StatusController: NSObject, NSPopoverDelegate {
             item.tag = tag
             if let on { item.state = on ? .on : .off }
         }
-        add("窗屿设置…", 0, key: ",")
-        add(settings.paused ? "恢复运行" : "暂停窗屿", 1)
+        add(L10n.text("app.menu.preferences", L10n.brand), 0, key: ",")
+        add(settings.paused ? L10n.text("app.menu.resume") : L10n.text("app.menu.pause", L10n.brand), 1)
         menu.addItem(.separator())
-        add("Control 拖动", 2, on: settings.options.controlDrag)
-        add("边缘吸附", 3, on: settings.options.edge)
-        add("分屏岛", 4, on: settings.options.island)
-        add("⌘Tab 窗口切换", 5, on: settings.options.commandTab)
+        add(L10n.text("app.menu.controlDrag"), 2, on: settings.options.controlDrag)
+        add(L10n.text("app.menu.edge"), 3, on: settings.options.edge)
+        add(L10n.text("app.menu.island"), 4, on: settings.options.island)
+        add(L10n.text("app.menu.switcher"), 5, on: settings.options.commandTab)
         menu.addItem(.separator())
-        add(settings.willHandBack ? "退出窗屿并恢复旧工具" : "退出窗屿", 6, key: "q")
+        add(
+            settings.willHandBack
+                ? L10n.text("app.menu.quitRestore", L10n.brand) : L10n.text("app.menu.quit", L10n.brand),
+            6, key: "q")
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY - 4), in: button)
     }
 
@@ -185,7 +188,7 @@ struct StatusPopover: View {
             HStack(spacing: 8) {
                 Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 39, height: 39)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("窗屿").font(.system(size: 15, weight: .bold))
+                    Text(L10n.brand).font(.system(size: 15, weight: .bold))
                     HStack(spacing: 4) {
                         StatusDot(on: settings.running && !settings.waitingForTap && !settings.secure)
                         Text(settings.status).font(.caption).foregroundStyle(.secondary)
@@ -196,26 +199,32 @@ struct StatusPopover: View {
                     settings.paused.toggle()
                 } label: {
                     Image(systemName: settings.paused ? "play.fill" : "pause.fill").imageScale(.small)
-                }.buttonStyle(PlainIcon()).help(settings.paused ? "恢复" : "暂停")
+                }.buttonStyle(PlainIcon())
+                    .help(settings.paused ? L10n.text("app.popover.resume") : L10n.text("app.popover.pause"))
                 Button {
                     show(.home)
                 } label: {
                     Image(systemName: "gearshape")
                 }
-                .buttonStyle(PlainIcon()).help("设置").keyboardShortcut(",", modifiers: .command)
+                .buttonStyle(PlainIcon())
+                .help(L10n.text("app.popover.settings")).keyboardShortcut(",", modifiers: .command)
             }
             if settings.running {
                 DividerLine()
                 HStack {
-                    Text(focused ?? "请先选中窗口").font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                    Text(focused ?? L10n.text("app.popover.select"))
+                        .font(.system(size: 12.5, weight: .medium)).lineLimit(1)
                     Spacer()
                     Button {
                         run(.undo)
                     } label: {
-                        Label("撤销", systemImage: "arrow.uturn.backward").font(.system(size: 12))
+                        Label(L10n.text("app.menu.undo"), systemImage: "arrow.uturn.backward")
+                            .font(.system(size: 12))
                     }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
                         .disabled(settings.undoTitle == nil).opacity(settings.undoTitle == nil ? 0.52 : 1)
-                        .help(settings.undoTitle.map { "撤销「" + $0 + "」" } ?? "还没有可撤销的布局")
+                        .help(
+                            settings.undoTitle.map { L10n.text("app.popover.undo", $0) }
+                                ?? L10n.text("app.history.empty"))
                 }
                 VStack(spacing: 6) {
                     tileRow(Action.halves)
@@ -249,20 +258,22 @@ struct StatusPopover: View {
                     }
                 }
             } else if settings.takeoverError != nil {
-                Button("检查接管设置…") { show(.general) }.buttonStyle(.borderedProminent)
+                Button(L10n.text("app.popover.takeover")) { show(.general) }.buttonStyle(.borderedProminent)
             } else if !settings.trusted {
-                Button("允许辅助功能…") { settings.requestAccess?() }.buttonStyle(.borderedProminent)
+                Button(L10n.text("app.popover.access")) { settings.requestAccess?() }.buttonStyle(.borderedProminent)
             }
             DividerLine()
             HStack(spacing: 8) {
                 Button {
                     show(.library)
                 } label: {
-                    Label("布局收藏", systemImage: "bookmark")
+                    Label(L10n.text("app.popover.layouts"), systemImage: "bookmark")
                 }.buttonStyle(.plain)
                 Spacer()
-                Button("设置…") { show(.home) }.buttonStyle(.plain)
-                Button(settings.willHandBack ? "退出并交还" : "退出") { NSApp.terminate(nil) }.buttonStyle(.plain)
+                Button(L10n.text("app.menu.settings")) { show(.home) }.buttonStyle(.plain)
+                Button(settings.willHandBack ? L10n.text("app.popover.quitRestore") : L10n.text("app.popover.quit")) {
+                    NSApp.terminate(nil)
+                }.buttonStyle(.plain)
                     .keyboardShortcut("q")
             }.font(.system(size: 12.5)).foregroundStyle(.secondary).padding(.horizontal, 4)
         }.padding(16).frame(width: 306).fixedSize(horizontal: false, vertical: true)

@@ -19,7 +19,7 @@ final class LegacySession {
     private let session: String
     private var held: Set<String>
     var count: Int { held.count }
-    var summary: String { held.sorted().joined(separator: "、") }
+    var summary: String { held.sorted().joined(separator: L10n.text("app.list.separator")) }
     private var closed = false
     private static var boot: String {
         var value = [CChar](repeating: 0, count: 64)

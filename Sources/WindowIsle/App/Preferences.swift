@@ -6,6 +6,13 @@ enum Appearance: String, Codable, CaseIterable {
     case system = "跟随系统"
     case light = "浅色"
     case dark = "深色"
+    var title: String {
+        switch self {
+        case .system: L10n.text("app.appearance.system")
+        case .light: L10n.text("app.appearance.light")
+        case .dark: L10n.text("app.appearance.dark")
+        }
+    }
     var value: NSAppearance? {
         switch self {
         case .system: return nil
@@ -21,6 +28,15 @@ enum Tint: String, Codable, CaseIterable {
     case lagoon = "湖绿"
     case dusk = "落日"
     case system = "系统"
+    var title: String {
+        switch self {
+        case .sea: L10n.text("app.tint.sea")
+        case .iris: L10n.text("app.tint.iris")
+        case .lagoon: L10n.text("app.tint.lagoon")
+        case .dusk: L10n.text("app.tint.dusk")
+        case .system: L10n.text("app.tint.system")
+        }
+    }
     var color: NSColor {
         switch self {
         case .sea: return NSColor(srgbRed: 0.10, green: 0.48, blue: 0.96, alpha: 1)
@@ -38,9 +54,9 @@ enum EdgeWidth: Int, Codable, CaseIterable {
     case generous = 24
     var title: String {
         switch self {
-        case .precise: "窄"
-        case .regular: "标准"
-        case .generous: "宽"
+        case .precise: L10n.text("app.edge.precise")
+        case .regular: L10n.text("app.edge.regular")
+        case .generous: L10n.text("app.edge.generous")
         }
     }
 }
@@ -182,13 +198,13 @@ final class Settings: ObservableObject {
         running && ((options.requiresMouse && !mouseReady) || (options.requiresKeyboard && !keysReady))
     }
     var status: String {
-        if takeoverError != nil { return "等待接管" }
-        if paused { return "已暂停" }
-        if !trusted { return "需要辅助功能权限" }
-        if suspended { return "会话暂停" }
-        if secure { return "安全输入中" }
-        if waitingForTap { return "正在恢复监听" }
-        return "运行中"
+        if takeoverError != nil { return L10n.text("app.status.waiting") }
+        if paused { return L10n.text("app.status.paused") }
+        if !trusted { return L10n.text("app.status.access") }
+        if suspended { return L10n.text("app.status.suspended") }
+        if secure { return L10n.text("app.status.secure") }
+        if waitingForTap { return L10n.text("app.status.reconnecting") }
+        return L10n.text("app.status.running")
     }
 
     func syncLogin() {
@@ -204,7 +220,7 @@ final class Settings: ObservableObject {
         do {
             if active { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            loginError = "登录项未更新。请在「系统设置 → 通用 → 登录项与扩展」中检查。"
+            loginError = L10n.text("app.login.error")
         }
         syncLogin()
     }

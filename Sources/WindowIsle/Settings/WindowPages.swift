@@ -5,30 +5,44 @@ struct MotionPage: View {
     var body: some View {
         VStack(spacing: 22) {
             ZoneDemo(fraction: settings.options.centerFraction)
-            GroupLabel("按住 Control 拖动") {
-                OptionRow("移动与缩放", "只按 ⌃ 再拖动。原地点击仍交给应用。", $settings.options.controlDrag)
+            GroupLabel(L10n.text("gestures.move.group")) {
+                OptionRow(
+                    L10n.text("gestures.move.enabled"), L10n.text("gestures.move.enabled.detail"),
+                    $settings.options.controlDrag)
                 Rule()
-                OptionRow("显示九宫格", "起拖时锁定区域，途中越过格线不会改变操作。", $settings.options.grid)
+                OptionRow(
+                    L10n.text("gestures.move.grid"), L10n.text("gestures.move.grid.detail"),
+                    $settings.options.grid)
                     .disabled(!settings.options.controlDrag)
                 Rule()
-                LineItem("中央移动区", "按窗口宽度和高度的相同比例计算") {
+                LineItem(L10n.text("gestures.move.center"), L10n.text("gestures.move.center.detail")) {
                     ValueSlider(
                         amount: $settings.options.centerFraction, range: 0.15...0.50, step: 0.05,
-                        label: "中央移动区", display: "\(Int((settings.options.centerFraction * 100).rounded()))%")
+                        label: L10n.text("gestures.move.center"),
+                        display: L10n.text(
+                            "gestures.value.percent", Int((settings.options.centerFraction * 100).rounded())))
                 }.disabled(!settings.options.controlDrag)
             }
-            GroupLabel("和分屏配合") {
-                OptionRow("中央拖动时允许分屏", "途中按住 ⌥ 可临时跳过吸附，按 Esc 还原。", $settings.options.controlSnap)
+            GroupLabel(L10n.text("gestures.move.tiling")) {
+                OptionRow(
+                    L10n.text("gestures.move.snap"), L10n.text("gestures.move.snap.detail"),
+                    $settings.options.controlSnap)
                 Rule()
-                OptionRow("空格呼出随手岛", "按一下空格，把布局带到指针旁。", $settings.options.quickIsland)
+                OptionRow(
+                    L10n.text("gestures.move.quick"), L10n.text("gestures.move.quick.detail"),
+                    $settings.options.quickIsland)
                     .disabled(!settings.options.controlSnap || !settings.options.island)
                 Rule()
-                OptionRow("拖到边缘后按 Tab 找搭档", "预览同屏最近窗口，按 ⇧Tab 反向挑选。", $settings.options.partnerTab)
+                OptionRow(
+                    L10n.text("gestures.move.partner"), L10n.text("gestures.move.partner.detail"),
+                    $settings.options.partnerTab)
                     .disabled(!settings.options.controlSnap || !settings.options.edge)
                 Rule()
-                OptionRow("缩放接缝时联动相邻窗口", "只影响靠近接缝的一边，四个角仍独立缩放。", $settings.options.linkedControlResize)
+                OptionRow(
+                    L10n.text("gestures.move.link"), L10n.text("gestures.move.link.detail"),
+                    $settings.options.linkedControlResize)
             }.disabled(!settings.options.controlDrag)
-            Footnote("窗口处于原生全屏、正在显示对话框，或应用不支持调整时，窗屿会把手势交还给原应用。")
+            Footnote(L10n.text("gestures.move.note", L10n.brand))
         }
     }
 }
@@ -37,13 +51,31 @@ private struct ZoneDemo: View {
     let fraction: CGFloat
     @State private var hover = ResizeTarget.move
     @Environment(\.colorScheme) var scheme
-    private var description: (String, String) {
-        let x = hover.column.rawValue
-        let y = hover.row.rawValue
-        if x == 0 && y == 0 { return ("中央移动", "按住 ⌃ 拖动，不用先找到标题栏。") }
-        let edge = (x < 0 ? "左" : (x > 0 ? "右" : "")) + (y < 0 ? "上" : (y > 0 ? "下" : ""))
-        return (edge + (x * y == 0 ? "边缩放" : "角缩放"), x * y == 0 ? "只改变这条边，对边保持原位。" : "同时调整宽高，对角保持原位。")
+    private var zoneTitle: String {
+        switch (hover.column, hover.row) {
+        case (.middle, .middle): L10n.text("gestures.zone.center")
+        case (.start, .middle): L10n.text("gestures.zone.left")
+        case (.end, .middle): L10n.text("gestures.zone.right")
+        case (.middle, .start): L10n.text("gestures.zone.top")
+        case (.middle, .end): L10n.text("gestures.zone.bottom")
+        case (.start, .start): L10n.text("gestures.zone.topLeft")
+        case (.end, .start): L10n.text("gestures.zone.topRight")
+        case (.start, .end): L10n.text("gestures.zone.bottomLeft")
+        case (.end, .end): L10n.text("gestures.zone.bottomRight")
+        }
     }
+
+    private var zoneDetail: String {
+        switch (hover.column, hover.row) {
+        case (.middle, .middle):
+            L10n.text("gestures.zone.center.detail")
+        case (.middle, _), (_, .middle):
+            L10n.text("gestures.zone.edge.detail")
+        default:
+            L10n.text("gestures.zone.corner.detail")
+        }
+    }
+
     private func arrow(_ target: ResizeTarget) -> String {
         switch (target.column, target.row) {
         case (.start, .start), (.end, .end): "arrow.up.left.and.arrow.down.right"
@@ -78,7 +110,9 @@ private struct ZoneDemo: View {
                                         in: RoundedRectangle(cornerRadius: 5))
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(t == .move ? "中央移动" : "缩放区域 \(i + 1)")
+                            .accessibilityLabel(
+                                t == .move ? L10n.text("gestures.zone.center")
+                                    : L10n.text("gestures.zone.resize", i + 1))
                             .position(region.center)
                         }
                     }
@@ -96,10 +130,10 @@ private struct ZoneDemo: View {
                     .shadow(color: Color.black.opacity(0.2), radius: 9, y: 4)
                 }.frame(width: 280, height: 160).clipShape(RoundedRectangle(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 11) {
-                    Text("移到九宫格上试试").font(.system(size: 12)).foregroundStyle(.secondary)
-                    Label(description.0, systemImage: arrow(hover)).foregroundStyle(Color.accentColor)
+                    Text(L10n.text("gestures.zone.hint")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Label(zoneTitle, systemImage: arrow(hover)).foregroundStyle(Color.accentColor)
                         .font(.system(size: 17, weight: .semibold))
-                    Text(description.1).font(.system(size: 13)).lineSpacing(3)
+                    Text(zoneDetail).font(.system(size: 13)).lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -114,41 +148,53 @@ struct SnapPage: View {
         VStack(spacing: 22) {
             IslandDemo(
                 spacing: settings.options.gap, tint: settings.options.tint, animated: settings.options.animate)
-            GroupLabel("分屏入口") {
-                OptionRow("屏幕边缘吸附", "两侧半屏，四角四分屏，顶部铺满。", $settings.options.edge)
+            GroupLabel(L10n.text("gestures.tile.group")) {
+                OptionRow(
+                    L10n.text("gestures.tile.edges"), L10n.text("gestures.tile.edges.detail"),
+                    $settings.options.edge)
                 Rule()
-                LineItem("边缘触发范围", "底边支持三等分，从两侧滑到中间可选三分之二。") {
-                    Picker("边缘范围", selection: $settings.options.sensitivity) {
+                LineItem(L10n.text("gestures.tile.range"), L10n.text("gestures.tile.range.detail")) {
+                    Picker(L10n.text("gestures.tile.range.picker"), selection: $settings.options.sensitivity) {
                         ForEach(EdgeWidth.allCases, id: \.self) { width in Text(width.title).tag(width) }
-                    }.labelsHidden().pickerStyle(.segmented).frame(width: 165)
+                    }.labelsHidden().pickerStyle(.segmented).frame(minWidth: 165).fixedSize()
                 }.disabled(!settings.options.edge)
                 Rule()
-                OptionRow("顶部中央的分屏岛", "拖入顶部短条，选中布局里的任一格。", $settings.options.island)
+                OptionRow(
+                    L10n.text("gestures.tile.island"), L10n.text("gestures.tile.island.detail"),
+                    $settings.options.island)
                 Rule()
-                LineItem("分屏间距", "同时调整新布局的外边距和窗口间隔。") {
+                LineItem(L10n.text("gestures.tile.gap"), L10n.text("gestures.tile.gap.detail")) {
                     ValueSlider(
                         amount: $settings.options.gap, range: 4...24, step: 2,
-                        label: "分屏间距", display: "\(Int(settings.options.gap)) 点")
+                        label: L10n.text("gestures.tile.gap"),
+                        display: L10n.text("gestures.value.points", Int(settings.options.gap)))
                 }
             }
-            GroupLabel("补位与调整") {
-                OptionRow("从岛选好布局后显示候选窗口", "边缘吸附默认只移动当前窗口。", $settings.options.companions)
+            GroupLabel(L10n.text("gestures.tile.fill")) {
+                OptionRow(
+                    L10n.text("gestures.tile.candidates"), L10n.text("gestures.tile.candidates.detail"),
+                    $settings.options.companions)
                     .disabled(!settings.options.island)
                 Rule()
-                OptionRow("只剩一个位置和一扇窗口时自动补齐", $settings.options.autoFill)
+                OptionRow(L10n.text("gestures.tile.autoFill"), $settings.options.autoFill)
                     .disabled(!settings.options.island || !settings.options.companions)
                 Rule()
                 OptionRow(
-                    "显示候选窗口缩略图", settings.capture ? "只在选窗时临时读取，不写入磁盘。" : "尚无屏幕录制权限，当前显示应用图标。",
+                    L10n.text("gestures.tile.thumbnails"),
+                    settings.capture ? L10n.text("gestures.tile.capture") : L10n.text("gestures.tile.noCapture"),
                     $settings.options.thumbnails)
                 Rule()
-                OptionRow("用分隔条联动调整", "拖动接缝中的白条，整行或整列一起调整。", $settings.options.divider)
+                OptionRow(
+                    L10n.text("gestures.tile.divider"), L10n.text("gestures.tile.divider.detail"),
+                    $settings.options.divider)
                 Rule()
-                OptionRow("在分屏窗口之间拖动换位", "看到双向箭头后松手，保留各格原有尺寸。", $settings.options.swap)
+                OptionRow(
+                    L10n.text("gestures.tile.swap"), L10n.text("gestures.tile.swap.detail"),
+                    $settings.options.swap)
                 Rule()
-                OptionRow("拖离分屏时恢复原大小", $settings.options.restoreOnDrag)
+                OptionRow(L10n.text("gestures.tile.restore"), $settings.options.restoreOnDrag)
             }
-            Footnote("拖动标题栏时按住 ⌃ 可以取消分屏。用 ⌃ 从窗口中央开始拖动时，改按 ⌥ 暂时绕过吸附。")
+            Footnote(L10n.text("gestures.tile.note"))
         }
     }
 }
@@ -161,7 +207,14 @@ private struct IslandDemo: View {
     @Environment(\.colorScheme) private var scheme
     private let model = Island(screen: .init(x: 0, y: 0, width: 660, height: 440), notch: false)
     private var group: Int { [0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 3][current] }
-    private var title: String { ["左右均分", "一宽一窄", "左一右二", "四宫格"][group] }
+    private var title: String {
+        switch group {
+        case 0: L10n.text("gestures.layout.halves")
+        case 1: L10n.text("gestures.layout.wide")
+        case 2: L10n.text("gestures.layout.stack")
+        default: L10n.text("gestures.layout.grid")
+        }
+    }
     var body: some View {
         Surface {
             VStack(spacing: 12) {
@@ -197,7 +250,7 @@ private struct IslandDemo: View {
                         HStack {
                             Text(title).font(.system(size: 15, weight: .semibold))
                             Spacer()
-                            Text("滑过任一格预览").font(.system(size: 12)).foregroundStyle(.secondary)
+                            Text(L10n.text("gestures.layout.preview")).font(.system(size: 12)).foregroundStyle(.secondary)
                         }
                         GeometryReader { geo in
                             let w = geo.size.width
@@ -215,7 +268,7 @@ private struct IslandDemo: View {
                                     }
                                     .buttonStyle(.plain)
                                     .onHover { inside in if inside { current = i } }
-                                    .accessibilityLabel("分屏岛第 \(i + 1) 格")
+                                    .accessibilityLabel(L10n.text("gestures.layout.tile", i + 1))
                                     .position(x: (r.midX - 33) / 594 * w, y: (r.midY - 16) / 128 * h)
                                 }
                             }
@@ -250,14 +303,16 @@ struct MissionPage: View {
                                 ?? CGRect(
                                     x: area.width * 0.44, y: area.height * 0.36, width: area.width * 0.51,
                                     height: area.height * 0.57)
-                            block("出发", rect: a, selected: false)
-                            block("选中", rect: b, selected: true)
+                            block(L10n.text("gestures.mission.original"), rect: a, selected: false)
+                            block(L10n.text("gestures.mission.selected"), rect: b, selected: true)
                         }.padding(12)
                     }.frame(width: 229, height: 133).clipShape(RoundedRectangle(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(direction == nil ? "松开 ⌘，只切换窗口" : "松开 ⌘，两窗并排").font(
-                            .system(size: 15.5, weight: .semibold))
-                        Text("在调度中心按方向键，决定选中窗口放在哪一边。再按同一键取消并排。")
+                        Text(
+                            direction == nil ? L10n.text("gestures.mission.switch")
+                                : L10n.text("gestures.mission.tile"))
+                            .font(.system(size: 15.5, weight: .semibold))
+                        Text(L10n.text("gestures.mission.preview"))
                             .lineSpacing(2).font(.system(size: 12.5)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 6) {
@@ -276,68 +331,94 @@ struct MissionPage: View {
                                         .background(
                                             direction == d ? Color.accentColor : Color.primary.opacity(0.065),
                                             in: RoundedRectangle(cornerRadius: 6))
-                                }.buttonStyle(.plain).help("预览方向 \(d.arrow)")
+                                }.buttonStyle(.plain)
+                                    .help(L10n.text("gestures.mission.direction", d.arrow))
+                                    .accessibilityLabel(L10n.text("gestures.mission.direction", d.arrow))
                             }
                         }
                     }.padding(.trailing, 6)
                     Spacer(minLength: 0)
                 }.padding(12)
             }
-            GroupLabel("切换窗口") {
-                OptionRow("接管 ⌘Tab", "短按回到最近的另一扇窗口，长按打开原生调度中心。", $settings.options.commandTab)
+            GroupLabel(L10n.text("gestures.mission.group")) {
+                OptionRow(
+                    L10n.text("gestures.mission.commandTab"), L10n.text("gestures.mission.commandTab.detail"),
+                    $settings.options.commandTab)
                 Rule()
-                LineItem("长按时间", settings.options.holdDelay == 0 ? "按下后立刻进入调度中心" : "可以先松开 Tab，继续按住 ⌘。") {
+                LineItem(
+                    L10n.text("gestures.mission.hold"),
+                    settings.options.holdDelay == 0
+                        ? L10n.text("gestures.mission.immediate") : L10n.text("gestures.mission.hold.detail")
+                ) {
                     ValueSlider(
-                        amount: $settings.options.holdDelay, range: 0...0.6, step: 0.01, label: "长按时间",
-                        display: "\(Int((settings.options.holdDelay * 1000).rounded())) ms")
+                        amount: $settings.options.holdDelay, range: 0...0.6, step: 0.01,
+                        label: L10n.text("gestures.mission.hold"),
+                        display: L10n.text(
+                            "gestures.value.milliseconds", Int((settings.options.holdDelay * 1000).rounded())))
                 }.disabled(!settings.options.commandTab)
                 Rule()
-                OptionRow("用方向键并排", "按住 ⌘ 时，把选中窗口和出发窗口放在同一块屏幕。", $settings.options.arrowPair)
+                OptionRow(
+                    L10n.text("gestures.mission.arrowPair"), L10n.text("gestures.mission.arrowPair.detail"),
+                    $settings.options.arrowPair)
                     .disabled(!settings.options.commandTab)
             }
-            GroupLabel("显示与操作") {
-                OptionRow("暖光标记出发窗口", $settings.options.originGlow).disabled(!settings.options.commandTab)
+            GroupLabel(L10n.text("gestures.mission.appearance")) {
+                OptionRow(L10n.text("gestures.mission.glow"), $settings.options.originGlow)
+                    .disabled(!settings.options.commandTab)
                 Rule()
-                OptionRow("高亮选中窗口", $settings.options.blueSelection).disabled(!settings.options.commandTab)
+                OptionRow(L10n.text("gestures.mission.highlight"), $settings.options.blueSelection)
+                    .disabled(!settings.options.commandTab)
                 Rule()
-                OptionRow("显示应用图标", "系统已按应用分组时，沿用系统图标。", $settings.options.appIcons)
+                OptionRow(
+                    L10n.text("gestures.mission.icons"), L10n.text("gestures.mission.icons.detail"),
+                    $settings.options.appIcons)
                 Rule()
-                OptionRow("悬停后用 × 或 ⌘W 关闭窗口", "只关闭鼠标实际指向的那扇窗口。", $settings.options.closeControls)
+                OptionRow(
+                    L10n.text("gestures.mission.close"), L10n.text("gestures.mission.close.detail"),
+                    $settings.options.closeControls)
                 Rule()
-                OptionRow("用 ⌘Q 退出指向的应用", "会影响该应用的所有窗口，应用可提示保存。", $settings.options.quitShortcut)
+                OptionRow(
+                    L10n.text("gestures.mission.quit"), L10n.text("gestures.mission.quit.detail"),
+                    $settings.options.quitShortcut)
             }
-            DisclosureGroup("更多切换设置", isExpanded: $more) {
+            DisclosureGroup(L10n.text("gestures.mission.more"), isExpanded: $more) {
                 Surface {
                     VStack(spacing: 0) {
-                        LineItem("反向选择键", "按住 ⌘ 时，⇧Tab 也可反向选择。") {
-                            Picker("反向选择键", selection: $settings.options.reverseKeyCode) {
-                                Text("反引号  ｀").tag(UInt16(50))
-                                Text("逗号  ,").tag(UInt16(43))
-                                Text("句号  .").tag(UInt16(47))
+                        LineItem(L10n.text("gestures.mission.reverse"), L10n.text("gestures.mission.reverse.detail")) {
+                            Picker(L10n.text("gestures.mission.reverse"), selection: $settings.options.reverseKeyCode) {
+                                Text(L10n.text("gestures.mission.grave")).tag(UInt16(50))
+                                Text(L10n.text("gestures.mission.comma")).tag(UInt16(43))
+                                Text(L10n.text("gestures.mission.period")).tag(UInt16(47))
                             }.labelsHidden().frame(width: 144)
                         }
                         Rule()
-                        LineItem("悬停刷新延迟") {
+                        LineItem(L10n.text("gestures.mission.hoverDelay")) {
                             ValueSlider(
                                 amount: $settings.options.hoverDelay, range: 0...0.6, step: 0.05,
-                                label: "悬停刷新延迟", display: String(format: "%.2f 秒", settings.options.hoverDelay))
+                                label: L10n.text("gestures.mission.hoverDelay"),
+                                display: L10n.text(
+                                    "gestures.value.seconds", String(format: "%.2f", settings.options.hoverDelay)))
                         }
                         Rule()
-                        LineItem("打开超时") {
+                        LineItem(L10n.text("gestures.mission.openTimeout")) {
                             ValueSlider(
                                 amount: $settings.options.openTimeout, range: 0.5...5, step: 0.25,
-                                label: "打开超时", display: String(format: "%.2f 秒", settings.options.openTimeout))
+                                label: L10n.text("gestures.mission.openTimeout"),
+                                display: L10n.text(
+                                    "gestures.value.seconds", String(format: "%.2f", settings.options.openTimeout)))
                         }
                         Rule()
-                        LineItem("关闭超时") {
+                        LineItem(L10n.text("gestures.mission.closeTimeout")) {
                             ValueSlider(
                                 amount: $settings.options.closeTimeout, range: 0.5...5, step: 0.25,
-                                label: "关闭超时", display: String(format: "%.2f 秒", settings.options.closeTimeout))
+                                label: L10n.text("gestures.mission.closeTimeout"),
+                                display: L10n.text(
+                                    "gestures.value.seconds", String(format: "%.2f", settings.options.closeTimeout)))
                         }
                     }
                 }.padding(.top, 10)
             }.frame(maxWidth: .infinity, alignment: .leading)
-            Footnote("按 Tab 逐列前进，按 ⇧Tab 后退。移动鼠标可以随时接管，按 Esc 回到出发窗口。")
+            Footnote(L10n.text("gestures.mission.note"))
         }
     }
 

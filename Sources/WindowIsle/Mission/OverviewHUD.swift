@@ -284,7 +284,7 @@ private final class MarkView: NSView {
     private func drawPair(_ direction: Direction, source: NSImage, selected: NSImage, tint: NSColor) {
         let horizontal = direction.horizontal
         let label = NSAttributedString(
-            string: horizontal ? "松开 ⌘ 并排" : "松开 ⌘ 上下排列",
+            string: horizontal ? L10n.text("app.mission.horizontal") : L10n.text("app.mission.vertical"),
             attributes: [
                 .font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.white,
             ])

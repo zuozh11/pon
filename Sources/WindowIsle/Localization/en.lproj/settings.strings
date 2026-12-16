@@ -1,0 +1,187 @@
+"settings.pane.home" = "Overview";
+"settings.pane.motion" = "Move & Resize";
+"settings.pane.snap" = "Tiling";
+"settings.pane.mission" = "Mission Control";
+"settings.pane.library" = "Saved Layouts";
+"settings.pane.shortcuts" = "Shortcuts";
+"settings.pane.ignored" = "App Exceptions";
+"settings.pane.general" = "General";
+"settings.pane.about" = "About %@";
+
+"settings.window.title" = "%@ Settings";
+
+"settings.guide.title" = "User Guide";
+"settings.guide.open" = "Open User Guide";
+
+"settings.sidebar.subtitle" = "Window Manager";
+"settings.sidebar.windows" = "Windows";
+"settings.sidebar.preferences" = "Preferences";
+
+"settings.resume" = "Resume";
+
+"settings.pause" = "Pause %@";
+
+"settings.sidebar.authorize" = "Allow";
+
+"settings.home.paused" = "macOS now handles all gestures and shortcuts.";
+"settings.home.access" = "Allow %@ to manage windows in other apps.";
+"settings.home.review" = "Review Settings";
+"settings.home.permissions" = "Check Permissions";
+"settings.home.features" = "Quick Access";
+"settings.home.move" = "Hold ⌃. Drag the center to move, or an edge or corner to resize.";
+"settings.home.tile" = "Drag to the top center, choose a layout, then fill the other tiles.";
+"settings.home.island" = "Split Island";
+"settings.home.switch" = "Tap ⌘Tab to switch windows or hold to choose one.";
+"settings.home.switcher" = "⌘Tab Window Switcher";
+"settings.home.open" = "Open %@";
+
+"settings.about.version" = "Version %@  ·  Apple silicon";
+"settings.about.mac" = "On This Mac";
+"settings.about.tools" = "Three Tools, One Set of Gestures";
+"settings.about.tools.detail" = "Combines EdgeIsland, MissionTab, and cursor-resize-window.";
+"settings.about.licenses" = "Licenses";
+"settings.about.privacy" = "On-Device Processing";
+"settings.about.privacy.detail" = "Works offline and never records what you type. Window previews stay in memory.";
+"settings.about.diagnostics" = "Diagnostics";
+"settings.about.diagnostics.detail" = "Includes only versions, display count, permissions, and feature status.";
+"settings.about.compatibility" = "Mission Control integration and some pointer effects use internal macOS APIs. Major macOS updates may require changes to these features.";
+
+"settings.diagnostics.copied" = "Copied";
+"settings.diagnostics.copy" = "Copy Diagnostics";
+"settings.diagnostics.yes" = "Yes";
+"settings.diagnostics.no" = "No";
+"settings.diagnostics.version" = "%@ %@";
+"settings.diagnostics.displays" = "Displays %ld";
+"settings.diagnostics.access" = "Accessibility %@   Thumbnails %@";
+"settings.diagnostics.input" = "Keyboard %@   Mouse %@   Secure Input %@";
+"settings.diagnostics.windows" = "Window IDs %@   Native Mission Control %@";
+"settings.diagnostics.status" = "Status %@";
+
+"settings.guide.done" = "Done";
+"settings.guide.dragging" = "Dragging Windows";
+"settings.guide.drag.keys" = "⌃ + Drag";
+"settings.guide.drag" = "Drag the center to move a window, an edge to resize in one direction, or a corner to adjust both dimensions.";
+"settings.guide.space.keys" = "⌃ Drag · Space";
+"settings.guide.space" = "Open Quick Island at the pointer. Drag onto a saved layout below to restore the group. Press Space again to dismiss.";
+"settings.guide.partner.keys" = "⌃ Edge Drag · Tab";
+"settings.guide.partner" = "Drag to an edge and press Tab to preview a Partner on this display. Press ⇧Tab to cycle backward. Release the mouse button to tile both windows.";
+"settings.guide.cancel" = "While dragging with ⌃, hold ⌥ to skip snapping or press Esc to cancel.";
+"settings.guide.tiling" = "Snapping and Filling Tiles";
+"settings.guide.sides.keys" = "Sides and Corners";
+"settings.guide.sides" = "Drag to a side for half the display or a corner for a quarter. Drag along a side near the top or bottom to tile vertically.";
+"settings.guide.edges.keys" = "Top and Bottom";
+"settings.guide.edges" = "Drag to the top to fill the display, or to the top center for Split Island. The bottom edge selects thirds. Slide from either end to the middle for two thirds.";
+"settings.guide.fill" = "In Split Island, press Tab to choose a window, ↑ or ↓ to switch tiles, and Return to place the window.";
+"settings.guide.swap.keys" = "Two-Way Arrow";
+"settings.guide.swap" = "Drag a tiled window onto another tile and release to swap them. Drag the divider to adjust their sizes.";
+"settings.guide.switch" = "Tap to return to the previous window. Hold to choose a window with Tab, ⇧Tab, or the mouse.";
+"settings.guide.arrows" = "Keep holding ⌘ after choosing a window. Press an arrow key to position it. Press the same key again to cancel tiling.";
+"settings.guide.close" = "In Mission Control, hover over a window and press ⌘W to close it or ⌘Q to ask its app to quit.";
+"settings.guide.undo" = "Undo a whole layout from the menu bar. Choose “%@” to fill the display with one window, then choose it again to restore the previous proportions.";
+
+"settings.general.waiting" = "Waiting to Take Over";
+"settings.general.takeover" = "Take Over Temporarily";
+"settings.general.check" = "Check Permissions…";
+"settings.general.startup" = "Startup and Appearance";
+"settings.general.login" = "Open at Login";
+"settings.general.login.detail" = "Run %@ in the menu bar when you log in to your Mac.";
+"settings.general.login.pending" = "Allow this login item in System Settings.";
+"settings.general.login.open" = "Open Login Items";
+"settings.general.legacy" = "Pause previous tools at launch";
+"settings.general.legacy.restore" = "%@ will resume when you quit. Changes take effect at the next launch.";
+"settings.general.legacy.detail" = "At the next launch, pause any of the three previous tools that are running. They’ll resume when you quit. Login items won’t change.";
+"settings.general.appearance" = "Appearance";
+"settings.general.accent" = "Accent color";
+"settings.general.accent.detail" = "Used for tiling previews, the 3×3 grid, and highlights in Mission Control.";
+"settings.general.animations" = "Animations";
+"settings.general.animations.reduced" = "Reduce motion is on in macOS, so animations are disabled.";
+"settings.general.animations.detail" = "Turn off to show tiles and highlights in place without animation.";
+
+"settings.permissions.title" = "System Permissions";
+"settings.permissions.accessibility" = "Accessibility";
+"settings.permissions.accessibility.detail" = "Required to move, resize, and switch windows.";
+"settings.permissions.allow" = "Grant Access…";
+"settings.permissions.capture" = "Screen Recording";
+"settings.permissions.capture.detail" = "Optional. Shows a still preview of each available window.";
+"settings.permissions.thumbnails" = "Allow Thumbnails…";
+"settings.permissions.input" = "Input Monitoring";
+"settings.permissions.input.detail" = "Couldn’t start monitoring the mouse or keyboard.";
+"settings.permissions.granted" = "Allowed";
+
+"settings.general.status" = "Mac Status";
+"settings.general.management" = "Window Management";
+"settings.general.displays" = "Displays connected: %ld";
+"settings.general.defaults" = "Restore Default Settings";
+"settings.general.defaults.detail" = "Keep saved layouts, app exceptions, and custom shortcuts.";
+"settings.general.defaults.open" = "Restore Defaults…";
+"settings.general.conflict" = "If windows snap twice, check tiling options in System Settings → Desktop & Dock or pause snapping in other window managers.";
+"settings.general.defaults.confirm" = "Restore Default Settings?";
+
+"settings.cancel" = "Cancel";
+
+"settings.general.defaults.restore" = "Restore Defaults";
+"settings.general.defaults.message" = "This resets gestures, appearance, and Mission Control options. Saved layouts, app exceptions, shortcuts, and login settings won’t change.";
+
+"settings.exceptions.detail" = "These apps keep their own drag gestures and shortcuts. Their windows won’t appear as choices for empty tiles.";
+"settings.exceptions.add" = "Add Apps…";
+"settings.exceptions.empty" = "No App Exceptions";
+"settings.exceptions.empty.detail" = "You can exclude an app that has its own window gestures.";
+"settings.exceptions.choose" = "Choose Apps…";
+"settings.exceptions.remove" = "Remove Exception";
+"settings.exceptions.remove.label" = "Remove %@ from App Exceptions";
+"settings.exceptions.mission" = "Mission Control still shows these windows. %@ won’t close them or quit their apps.";
+"settings.exceptions.prompt" = "Add";
+"settings.exceptions.invalid" = "Choose another Mac app with a bundle identifier.";
+
+"settings.shortcuts.detail" = "Click Record, then press a key combination. Press Esc to cancel or Delete to clear.";
+"settings.shortcuts.clearAll" = "Clear All…";
+"settings.shortcuts.tools" = "Window Actions";
+"settings.shortcuts.halves" = "Halves";
+"settings.shortcuts.corners" = "Corners";
+"settings.shortcuts.thirds" = "Thirds";
+"settings.shortcuts.hint" = "Try using two modifier keys for frequent actions. %@ leaves common system shortcuts available. You can also run actions without shortcuts from the menu bar.";
+"settings.shortcuts.confirm" = "Clear All Custom Shortcuts?";
+"settings.shortcuts.clear" = "Clear";
+"settings.shortcuts.solo" = "Press again to restore the layout";
+"settings.shortcuts.remove" = "Clear Shortcut";
+"settings.shortcuts.remove.label" = "Clear shortcut for %@";
+"settings.shortcuts.recording" = "Press keys";
+"settings.shortcuts.record" = "Record";
+"settings.shortcuts.record.label" = "Record shortcut for %@";
+"settings.shortcuts.invalid" = "Choose a different combination with ⌃, ⌥, or ⌘. Avoid common system shortcuts.";
+"settings.shortcuts.duplicate" = "“%@” already uses this shortcut. Choose another combination or clear the existing shortcut first.";
+
+"settings.library.display" = "Target display";
+"settings.library.create" = "Save Current Layout";
+"settings.library.empty" = "Save Your Favorite Window Layouts";
+"settings.library.empty.detail" = "Arrange your windows, then choose which ones to save.\nRestore their positions and sizes from the menu bar.";
+"settings.library.choose" = "Choose Windows…";
+"settings.library.apply" = "Apply";
+"settings.library.rename" = "Rename…";
+"settings.library.remove" = "Delete…";
+"settings.library.more" = "More Actions";
+"settings.library.shelf" = "Show saved layouts in Quick Island";
+"settings.library.shelf.detail" = "Hold ⌃, drag from the center of a window, and press Space. Drag over a layout name to preview it, then release to arrange the windows.";
+"settings.library.storage" = "Layouts stay on this Mac. Quick Island shows up to three layouts that include the window you’re dragging and have all their windows available on this display. Apps won’t open automatically. If an app has several windows, the original window takes priority, followed by the most recently used ones.";
+"settings.library.access" = "Resume and allow Accessibility access to use Saved Layouts.";
+"settings.library.rename.title" = "Rename Layout";
+"settings.library.name" = "Layout name";
+"settings.library.save" = "Save";
+"settings.library.remove.confirm" = "Delete “%@”?";
+"settings.library.delete" = "Delete";
+"settings.library.remove.detail" = "This deletes only the saved layout. Your windows will stay in place.";
+"settings.library.placeholder" = "Layout name, such as “Side-by-Side Reading”";
+"settings.library.loading" = "Finding windows on this display…";
+"settings.library.unavailable" = "No windows on this display can be resized.";
+"settings.library.select" = "Choose windows to include";
+"settings.library.deselectAll" = "Deselect All";
+"settings.library.selectAll" = "Select All";
+"settings.library.size" = "%ld × %ld";
+"settings.library.privacy" = "Window titles help you identify windows here. Layouts don’t store titles or images.";
+"settings.library.saveOne" = "Save %ld Window";
+"settings.library.saveCount" = "Save %ld Windows";
+
+"settings.slider.percent" = "%ld%%";
+"settings.slider.milliseconds" = "%ld ms";
+"settings.slider.seconds" = "%@ s";
+"settings.slider.points" = "%ld pt";

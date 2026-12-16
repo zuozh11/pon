@@ -1,24 +1,42 @@
 import SwiftUI
 
-enum Lesson: String, CaseIterable {
-    case partner = "拖窗配对"
-    case quick = "随手岛"
-    case mission = "调度中心"
+enum Lesson: CaseIterable {
+    case partner, quick, mission
+
+    var rawValue: String {
+        switch self {
+        case .partner: L10n.text("gestures.lesson.partner")
+        case .quick: L10n.text("gestures.lesson.quick")
+        case .mission: L10n.text("gestures.lesson.mission")
+        }
+    }
 
     func instruction(_ stage: Int) -> (String, String) {
         switch (self, stage) {
-        case (.partner, 0): ("⌃  拖动", "按住 Control，从窗口正中央起拖。")
-        case (.partner, 1): ("移到边缘", "看到分屏预览，直接松手就只吸附这一扇。")
-        case (.partner, 2): ("Tab", "按 Tab 预览另一扇窗口，按 ⇧Tab 往回挑。")
-        case (.partner, _): ("松开鼠标", "两窗一起落位，拖动中间的白条调整比例。")
-        case (.quick, 0): ("⌃  拖动", "从窗口中央起拖，指针保持在屏幕中间。")
-        case (.quick, 1): ("空格", "轻按空格，分屏岛就在指针旁展开。")
-        case (.quick, 2): ("拖入布局", "选中宽窄分屏的左侧，松手后在右侧选搭档。")
-        case (.quick, _): ("完成", "只剩一个位置和一扇候选窗时，自动补齐。")
-        case (.mission, 0): ("⌘ Tab", "短按回到最近的窗口，保持按住 ⌘ 进入调度中心。")
-        case (.mission, 1): ("Tab", "暖光标出出发窗口，蓝色标出将要切换的窗口。")
-        case (.mission, 2): ("←", "仍按着 ⌘ 时按 ←，让选中窗口排在左边。")
-        case (.mission, _): ("松开 ⌘", "两窗并排，键盘焦点落在刚才选中的窗口。")
+        case (.partner, 0):
+            (L10n.text("gestures.key.drag"), L10n.text("gestures.lesson.partner.drag"))
+        case (.partner, 1):
+            (L10n.text("gestures.key.edge"), L10n.text("gestures.lesson.partner.edge"))
+        case (.partner, 2):
+            (L10n.text("gestures.key.tab"), L10n.text("gestures.lesson.partner.tab"))
+        case (.partner, _):
+            (L10n.text("gestures.key.release"), L10n.text("gestures.lesson.partner.release"))
+        case (.quick, 0):
+            (L10n.text("gestures.key.drag"), L10n.text("gestures.lesson.quick.drag"))
+        case (.quick, 1):
+            (L10n.text("gestures.key.space"), L10n.text("gestures.lesson.quick.space"))
+        case (.quick, 2):
+            (L10n.text("gestures.key.layout"), L10n.text("gestures.lesson.quick.layout"))
+        case (.quick, _):
+            (L10n.text("gestures.key.done"), L10n.text("gestures.lesson.quick.done"))
+        case (.mission, 0):
+            (L10n.text("gestures.key.commandTab"), L10n.text("gestures.lesson.mission.commandTab"))
+        case (.mission, 1):
+            (L10n.text("gestures.key.tab"), L10n.text("gestures.lesson.mission.tab"))
+        case (.mission, 2):
+            (L10n.text("gestures.key.left"), L10n.text("gestures.lesson.mission.left"))
+        case (.mission, _):
+            (L10n.text("gestures.key.releaseCommand"), L10n.text("gestures.lesson.mission.releaseCommand"))
         }
     }
 }
@@ -36,7 +54,12 @@ struct GestureStudio: View {
 
     private var motion: Bool { animate && !reduceMotion }
 
+    private var playbackLabel: String {
+        playing ? L10n.text("gestures.demo.pause") : L10n.text("gestures.demo.play")
+    }
+
     var body: some View {
+        let instruction = lesson.instruction(stage)
         Surface(radius: 17) {
             VStack(spacing: 0) {
                 DemoDesktop(lesson: lesson, step: stage, night: scheme == .dark)
@@ -44,15 +67,16 @@ struct GestureStudio: View {
                     .clipped()
                     .animation(motion ? .spring(response: 0.42, dampingFraction: 0.86) : nil, value: stage)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("第 \(stage + 1) 步，共 4 步。\(lesson.instruction(stage).1)")
+                    .accessibilityLabel(
+                        L10n.text("gestures.demo.progress", stage + 1, instruction.1))
                 VStack(spacing: 13) {
                     HStack(spacing: 14) {
-                        Picker("手势演示", selection: $lesson) {
+                        Picker(L10n.text("gestures.demo.title"), selection: $lesson) {
                             ForEach(Lesson.allCases, id: \.self) { item in Text(item.rawValue).tag(item) }
                         }
                         .labelsHidden().pickerStyle(.segmented).fixedSize()
                         .onChange(of: lesson) { _ in replay() }
-                        Spacer()
+                        Spacer(minLength: 0)
                         HStack(spacing: 2) {
                             ForEach(0..<4, id: \.self) { i in
                                 Button {
@@ -63,7 +87,7 @@ struct GestureStudio: View {
                                         .frame(width: 19, height: 4).padding(.vertical, 9)
                                         .contentShape(Rectangle())
                                 }
-                                .accessibilityLabel("第 \(i + 1) 步").buttonStyle(.plain)
+                                .accessibilityLabel(L10n.text("gestures.demo.step", i + 1)).buttonStyle(.plain)
                             }
                         }
                         Button {
@@ -79,13 +103,13 @@ struct GestureStudio: View {
                                 systemName: playing
                                     ? "pause.fill" : (stage == 3 ? "arrow.counterclockwise" : "play.fill"))
                         }.buttonStyle(PlainIcon(active: true))
-                            .help(playing ? "暂停演示" : "播放演示")
-                            .accessibilityLabel(playing ? "暂停演示" : "播放演示")
+                            .help(playbackLabel)
+                            .accessibilityLabel(playbackLabel)
                     }
                     HStack(spacing: 9) {
-                        Keycap(lesson.instruction(stage).0)
-                        Text(lesson.instruction(stage).1)
-                            .font(.system(size: 13)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        Keycap(instruction.0)
+                        Text(instruction.1)
+                            .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 2)
                         Button {
                             playing = false
@@ -93,7 +117,9 @@ struct GestureStudio: View {
                         } label: {
                             Image(systemName: "chevron.right.circle").font(.system(size: 17))
                                 .foregroundStyle(.secondary).frame(width: 27, height: 23)
-                        }.buttonStyle(.plain).help("下一步").accessibilityLabel("下一步")
+                        }.buttonStyle(.plain)
+                            .help(L10n.text("gestures.demo.next"))
+                            .accessibilityLabel(L10n.text("gestures.demo.next"))
                     }.frame(minHeight: 24)
                 }.padding(.horizontal, 18).padding(.vertical, 15)
             }

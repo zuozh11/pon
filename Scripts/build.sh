@@ -29,6 +29,7 @@ fi
 cp Resources/Info.plist "$candidate/Contents/"
 plutil -replace CFBundleIdentifier -string "$bundle" "$candidate/Contents/Info.plist"
 cp Resources/*LICENSE* "$candidate/Contents/Resources/"
+cp -R Sources/WindowIsle/Localization/*.lproj "$candidate/Contents/Resources/"
 for file in AppIcon.icns AppIcon.png; do
     if [[ -f "Resources/$file" ]]; then cp "Resources/$file" "$candidate/Contents/Resources/"; fi
 done

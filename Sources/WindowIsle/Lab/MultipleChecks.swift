@@ -135,7 +135,7 @@
             await pause(220)
             check(
                 seen && matches([start, other, altered, originals[3]])
-                    && settings.library.message?.contains("取消") == true,
+                    && settings.library.message == L10n.text("app.layout.canceled"),
                 "a changed member cancels the drop without substituting its sibling")
             if let layout = settings.library.layouts.first { settings.library.remove(layout.id) }
             controller.interrupt()

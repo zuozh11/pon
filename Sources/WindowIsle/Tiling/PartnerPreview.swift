@@ -116,8 +116,9 @@ final class PartnerPreview {
         selected = target
         background.tint = options.tint.color
         let index = (cycle.items.firstIndex(of: target) ?? 0) + 1
-        title.stringValue = (app.localizedName ?? "窗口") + "    \(index) / \(cycle.items.count)"
-        hint.stringValue = cycle.items.count > 1 ? "Tab 换一个    松手一起放入" : "松手一起放入"
+        let appName = app.localizedName ?? L10n.text("app.window.fallback")
+        title.stringValue = L10n.text("app.partner.app", appName, index, cycle.items.count)
+        hint.stringValue = cycle.items.count > 1 ? L10n.text("app.partner.cycle") : L10n.text("app.partner.drop")
         layout(in: rect)
         image.image = app.icon
         if options.motion {
@@ -157,7 +158,7 @@ final class PartnerPreview {
                 }.value
                 guard !Task.isCancelled, self?.generation == ticket else { return }
                 if let name, !name.isEmpty {
-                    self?.title.stringValue = name + "   " + String(index) + " / " + String(cycle.items.count)
+                    self?.title.stringValue = L10n.text("app.partner.title", name, index, cycle.items.count)
                 }
             }
             guard #available(macOS 14, *), withPreview, !Task.isCancelled,
