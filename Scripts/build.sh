@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 mode="${1:-release}"
 case "$mode" in
     debug|release) flags=(-c "$mode") ;;
-    lab) flags=(-c release -Xswiftc -DISLE_LAB) ;;
+    lab) flags=(-c release --scratch-path "$PWD/.build/lab" -Xswiftc -DISLE_LAB) ;;
     *) echo "Usage: $0 [debug|release|lab]" >&2; exit 2;;
 esac
 identity="${WINDOWISLE_SIGN_IDENTITY:-EdgeIsland Local Signing}"
@@ -22,6 +22,10 @@ trap 'rm -rf "$stage"' EXIT
 candidate="$stage/WindowIsle.app"
 mkdir -p "$candidate/Contents/"{MacOS,Resources}
 cp "$dir/WindowIsle" "$candidate/Contents/MacOS/"
+if [[ "$mode" == release ]] && LC_ALL=C grep -aEq -- '--(simulate-no-taps|showcase|verify-windows|gallery|inspect-overview)|local.windowisle.fixture' "$candidate/Contents/MacOS/WindowIsle"; then
+    echo "正式版意外包含验收工具，已停止打包。" >&2
+    exit 1
+fi
 cp Resources/Info.plist "$candidate/Contents/"
 plutil -replace CFBundleIdentifier -string "$bundle" "$candidate/Contents/Info.plist"
 cp Resources/*LICENSE* "$candidate/Contents/Resources/"

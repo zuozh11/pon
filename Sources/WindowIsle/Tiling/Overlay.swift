@@ -7,11 +7,20 @@ func flip(_ r: CGRect) -> CGRect {
         height: r.height)
 }
 final class PickerView: NSView {
-    var tint: NSColor = .controlAccentColor
+    var tint: NSColor = .controlAccentColor {
+        didSet { if tint != oldValue { needsDisplay = true } }
+    }
+
     var sampleMode = false
     var animated = true
     var favorites: [SavedLayout.Match] = []
     var chosen: UUID?
+    #if DEBUG || ISLE_LAB
+        var sampleTime: CFTimeInterval?
+        private var animationTime: CFTimeInterval { sampleTime ?? CACurrentMediaTime() }
+    #else
+        private var animationTime: CFTimeInterval { CACurrentMediaTime() }
+    #endif
     private var clock: Timer?
     private var began: CFTimeInterval = -1
     private var previous: Int?
@@ -40,7 +49,7 @@ final class PickerView: NSView {
     func beginPresentation() {
         stopFlight()
         if playing {
-            began = CACurrentMediaTime()
+            began = animationTime
             refresh(until: began + 0.39)
         }
         needsDisplay = true
@@ -56,6 +65,9 @@ final class PickerView: NSView {
         arc = nil
     }
     private func refresh(until deadline: CFTimeInterval) {
+        #if DEBUG || ISLE_LAB
+            if sampleTime != nil { return }
+        #endif
         trailEnds = max(trailEnds, deadline)
         guard clock == nil else { return }
         let frequency = min(120, max(60, window?.screen?.maximumFramesPerSecond ?? 60))
@@ -77,7 +89,7 @@ final class PickerView: NSView {
             stopFlight()
             return
         }
-        let now = CACurrentMediaTime()
+        let now = animationTime
         if let old {
             previous = old
             departed = now
@@ -151,7 +163,7 @@ final class PickerView: NSView {
             let alpha = (1 - t) * (1 - t)
             let radius = 3 + 43 * (1 - pow(1 - t, 2))
             let mist = tint.blended(withFraction: 0.74, of: .white) ?? .white
-            context.setShadow(offset: .zero, blur: 3, color: mist.withAlphaComponent(alpha * 0.33).cgColor)
+            context.setShadow(offset: .zero, blur: 0, color: nil)
             for i in 0..<28 {
                 let phase = CGFloat((i * 11 + 3) % 29) / 29
                 let angle = CGFloat(i) * 2.39996323
@@ -166,7 +178,38 @@ final class PickerView: NSView {
         }
     }
     override var isFlipped: Bool { true }
+    var visualSize: CGSize? {
+        didSet {
+            guard let visualSize, visualSize != oldValue else { return }
+            if !wantsLayer { wantsLayer = true }
+            guard let layer else { return }
+            let expanded = visualSize.width > 210 && model != nil
+            let scale = expanded ? visualSize.width / 660 : 1
+            let dx: CGFloat = (expanded ? 33 : 6) * scale
+            let dy: CGFloat = expanded && model?.nearby != nil ? 16 * visualSize.height / (model?.height ?? 158) : 0
+            let tail: CGFloat = expanded ? 14 * visualSize.height / (model?.height ?? 158) : 2
+            let rect = CGRect(
+                x: (bounds.width - visualSize.width) * 0.5 + dx, y: dy,
+                width: max(1, visualSize.width - 2 * dx), height: max(1, visualSize.height - dy - tail))
+            let radius = min(expanded ? 21 : 9, rect.height / 2)
+            // An explicit small silhouette lets Core Animation reuse its shadow.
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.shadowPath = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+            layer.shadowColor = NSColor.black.cgColor
+            layer.shadowOpacity = 0.32
+            layer.shadowRadius = 8
+            layer.shadowOffset = .zero
+            CATransaction.commit()
+        }
+    }
     override func draw(_ dirtyRect: NSRect) {
+        let bounds = CGRect(origin: .zero, size: visualSize ?? self.bounds.size)
+        if let visualSize {
+            let offset = NSAffineTransform()
+            offset.translateX(by: (self.bounds.width - visualSize.width) / 2, yBy: 0)
+            offset.concat()
+        }
         let big = model != nil && (sampleMode || bounds.width > 210)
         if big {
             let transform = NSAffineTransform()
@@ -207,16 +250,20 @@ final class PickerView: NSView {
                 CGRect(x: left, y: 16, width: right - left, height: bottom - 16), xRadius: 24, yRadius: 24)
         }
         NSGraphicsContext.saveGraphicsState()
-        let shadow = NSShadow()
-        shadow.shadowColor = NSColor.black.withAlphaComponent(0.45)
-        shadow.shadowBlurRadius = sampleMode ? 0 : 14
-        if !sampleMode { shadow.set() }
+        #if DEBUG || ISLE_LAB
+            if !sampleMode && visualSize == nil {
+                let shadow = NSShadow()
+                shadow.shadowColor = NSColor.black.withAlphaComponent(0.32)
+                shadow.shadowBlurRadius = 12
+                shadow.set()
+            }
+        #endif
         NSColor(white: model?.nearby != nil ? 0.075 : 0.0, alpha: 1).setFill()
         path.fill()
         NSGraphicsContext.restoreGraphicsState()
         guard big, let model else { return }
         let cells = model.cells
-        let now = CACurrentMediaTime()
+        let now = animationTime
         let warm = tint.blended(withFraction: 0.3, of: .white) ?? tint
         for group in Island.layouts.indices {
             let groupRect = CGRect(
@@ -269,6 +316,24 @@ final class Overlay: NSPanel {
     var target: CGRect?
     private var motion: Timer?
     private var spring: PreviewSpring?
+    private var islandFrame: CGRect?
+    var displayedFrame: CGRect { islandFrame ?? frame }
+
+    // Scale the island inside a stable click-through surface. Bounds changes
+    // on every display tick allocate new WindowServer backing surfaces.
+    private func displayFrame(_ rect: CGRect) {
+        guard let view = contentView as? PickerView else {
+            if frame != rect { setFrame(rect, display: true) }
+            return
+        }
+        let canvas = CGRect(x: (rect.midX - 360).rounded(), y: (rect.maxY - 226).rounded(), width: 720, height: 226)
+        if frame != canvas { setFrame(canvas, display: false) }
+        if islandFrame != rect {
+            islandFrame = rect
+            view.visualSize = rect.size
+            view.needsDisplay = true
+        }
+    }
     init(_ view: NSView, level: Int) {
         super.init(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
@@ -314,7 +379,7 @@ final class Overlay: NSPanel {
     }
     private func animate(_ kind: Transition, to dest: CGRect, opacity: CGFloat) {
         motion?.invalidate()
-        let start = frame
+        let start = displayedFrame
         let initial = alphaValue
         let begin = CACurrentMediaTime()
         let size = kind.values
@@ -323,7 +388,7 @@ final class Overlay: NSPanel {
         if reduced {
             spring = nil
             alphaValue = opacity
-            setFrame(dest, display: true)
+            displayFrame(dest)
             if opacity == 0 { orderOut(nil) }
             motion = nil
             return
@@ -363,7 +428,7 @@ final class Overlay: NSPanel {
                 ?? CGRect(x: x - width / 2, y: y - height, width: width, height: height)
             let fade = self.spring == nil ? at(alpha) : min(1, elapsed / 0.095)
             self.alphaValue = initial + (opacity - initial) * fade
-            if self.frame != rect { self.setFrame(rect, display: true) }
+            self.displayFrame(rect)
             if self.spring == nil ? t >= Double(max(size.count, alpha.count) - 1) : elapsed >= 0.28 {
                 timer.invalidate()
                 self.motion = nil
@@ -382,13 +447,14 @@ final class Overlay: NSPanel {
         let dest = flip(rect)
         let picker = contentView is PickerView
         let fresh =
-            target == nil && (!isVisible || alphaValue < 0.02) || (picker && abs(frame.midX - dest.midX) > 1)
+            target == nil && (!isVisible || alphaValue < 0.02)
+            || (picker && abs(displayedFrame.midX - dest.midX) > 1)
         if fresh {
             let anchor =
                 cursor.map { flip(CGRect(origin: $0, size: .zero)).origin }
                 ?? CGPoint(x: dest.midX, y: dest.maxY)
             let w: CGFloat = picker ? 120 : 2
-            setFrame(CGRect(x: anchor.x - w / 2, y: anchor.y - 2, width: w, height: 2), display: true)
+            displayFrame(CGRect(x: anchor.x - w / 2, y: anchor.y - 2, width: w, height: 2))
             alphaValue = 0
             orderFrontRegardless()
         }
@@ -411,7 +477,8 @@ final class Overlay: NSPanel {
         if contentView is PickerView {
             animate(
                 released ? .release : .disappear,
-                to: CGRect(x: frame.midX - 60, y: frame.maxY - 2, width: 120, height: 2), opacity: 0)
+                to: CGRect(x: displayedFrame.midX - 60, y: displayedFrame.maxY - 2, width: 120, height: 2),
+                opacity: 0)
         } else {
             animate(released ? .drop : .fade, to: frame, opacity: 0)
         }
@@ -468,7 +535,7 @@ final class HUD {
         } else {
             if picker.model?.nearby != m.nearby { island.clear() }
             let changed = picker.selection != h.index || (h.expanded && picker.model?.screen != m.screen)
-            if h.expanded { picker.model = m } else if island.frame.width < 400 { picker.model = nil }
+            if h.expanded { picker.model = m } else if island.displayedFrame.width < 400 { picker.model = nil }
             picker.selection = h.index
             if changed { picker.needsDisplay = true }
             let w: CGFloat = m.notch ? 210 : 196

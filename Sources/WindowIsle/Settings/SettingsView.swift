@@ -190,14 +190,17 @@ private struct HomePage: View {
     @ObservedObject var navigation: SettingsNavigation
     var body: some View {
         VStack(alignment: .leading, spacing: 21) {
-            if !settings.trusted || settings.paused || settings.waitingForTap {
+            if !settings.trusted || settings.paused || settings.waitingForTap || settings.takeoverError != nil {
                 Surface {
                     LineItem(
                         settings.status,
-                        settings.paused ? "所有手势与快捷键已交还给系统。" : "允许后，窗屿才能控制其他应用的窗口。",
+                        settings.takeoverError ?? (settings.paused ? "所有手势与快捷键已交还给系统。" : "允许后，窗屿才能控制其他应用的窗口。"),
                         symbol: "hand.raised", color: .orange
                     ) {
-                        Button(settings.paused ? "恢复运行" : "检查权限") {
+                        Button(
+                            settings.takeoverError != nil && settings.trusted
+                                ? "查看设置" : settings.paused ? "恢复运行" : "检查权限"
+                        ) {
                             if settings.paused {
                                 settings.paused = false
                             } else if !settings.trusted {

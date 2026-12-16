@@ -83,6 +83,8 @@ struct Preferences: Equatable, Codable {
     var hotkeys: [String: Shortcut] = [:]
 
     var hasOverview: Bool { commandTab || appIcons || closeControls || quitShortcut }
+    var requiresMouse: Bool { controlDrag || closeControls }
+    var requiresKeyboard: Bool { controlDrag || tileDrag || divider || hasOverview || !hotkeys.isEmpty }
     var tileDrag: Bool { edge || island || swap }
     var spacing: CGFloat { CGFloat(gap) }
     var motion: Bool { animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -151,6 +153,13 @@ final class Settings: ObservableObject {
     @Published var secure = false
     @Published var suspended = false
     @Published var recording: Action?
+    @Published var manageLegacy = false {
+        didSet { defaults?.set(manageLegacy, forKey: LegacySession.setting) }
+    }
+    @Published var legacySummary = ""
+    @Published var takeoverError: String?
+    var retryTakeover: (() -> Void)?
+    var willHandBack: Bool { !legacySummary.isEmpty }
     @Published var login = false
     @Published var loginPending = false
     @Published var loginError: String?
@@ -164,16 +173,16 @@ final class Settings: ObservableObject {
         self.defaults = defaults
         library = LayoutLibrary(defaults: defaults)
         options = defaults.map(Preferences.load) ?? Preferences()
+        manageLegacy = defaults?.bool(forKey: LegacySession.setting) ?? false
         syncLogin()
     }
 
-    var running: Bool { trusted && !paused && !suspended }
+    var running: Bool { trusted && !paused && !suspended && takeoverError == nil }
     var waitingForTap: Bool {
-        running
-            && ((options.controlDrag && !mouseReady)
-                || ((options.hasOverview || !options.hotkeys.isEmpty || options.controlDrag) && !keysReady))
+        running && ((options.requiresMouse && !mouseReady) || (options.requiresKeyboard && !keysReady))
     }
     var status: String {
+        if takeoverError != nil { return "等待接管" }
         if paused { return "已暂停" }
         if !trusted { return "需要辅助功能权限" }
         if suspended { return "会话暂停" }

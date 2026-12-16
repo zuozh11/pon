@@ -312,3 +312,21 @@ private final class MarkView: NSView {
         label.draw(at: CGPoint(x: card.minX + 75, y: floor(card.midY - size.height / 2)))
     }
 }
+
+#if DEBUG || ISLE_LAB
+    extension OverviewHUD {
+        static func sample(in frame: CGRect, origin: Bool) {
+            guard let context = NSGraphicsContext.current?.cgContext else { return }
+            let view = MarkView()
+            let box = origin ? frame.insetBy(dx: -18, dy: -18) : frame
+            let mark = Mark(frame: box, art: origin ? .glow([], nil, nil) : .selection(.sea))
+            view.update(mark)
+            context.saveGState()
+            context.translateBy(x: box.minX, y: box.minY)
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            view.draw(view.bounds)
+            context.endTransparencyLayer()
+            context.restoreGState()
+        }
+    }
+#endif

@@ -8,6 +8,15 @@ struct GeneralPage: View {
     @State private var resets = false
     var body: some View {
         VStack(spacing: 22) {
+            if let error = settings.takeoverError {
+                Surface {
+                    LineItem("等待接管", error, symbol: "hand.raised.fill", color: .orange) {
+                        Button(settings.trusted ? "临时接管" : "检查权限…") {
+                            if settings.trusted { settings.retryTakeover?() } else { settings.requestAccess?() }
+                        }.buttonStyle(.borderedProminent)
+                    }
+                }
+            }
             GroupLabel("启动与外观") {
                 LineItem("登录时启动", "登录 Mac 后在菜单栏运行窗屿。") {
                     Toggle("登录时启动", isOn: .init(get: { settings.login }, set: settings.setLogin))
@@ -18,6 +27,15 @@ struct GeneralPage: View {
                     LineItem(settings.loginError ?? "需要在系统设置中允许登录项") {
                         Button("打开登录项") { SMAppService.openSystemSettingsLoginItems() }
                     }
+                }
+                if settings.manageLegacy || settings.willHandBack || LegacySession.available {
+                    Rule()
+                    OptionRow(
+                        "启动时临时接管旧工具",
+                        settings.willHandBack
+                            ? "退出时恢复 " + settings.legacySummary + "。更改将在下次启动时生效。"
+                            : "下次启动时暂停正在运行的三个旧工具，退出时恢复。保留原有登录配置。",
+                        $settings.manageLegacy)
                 }
                 Rule()
                 LineItem("外观") {

@@ -9,6 +9,13 @@ if CommandLine.arguments.contains("--check-access") {
     exit(0)
 }
 #if DEBUG || ISLE_LAB
+    if CommandLine.arguments.contains("--showcase") {
+        do { try Showcase().render() } catch {
+            FileHandle.standardError.write(Data("Showcase: \(error)\n".utf8))
+            exit(1)
+        }
+        exit(0)
+    }
     if let i = CommandLine.arguments.firstIndex(of: "--gallery"), CommandLine.arguments.indices.contains(i + 1) {
         let folder = URL(fileURLWithPath: CommandLine.arguments[i + 1])
         Task { @MainActor in
@@ -37,22 +44,15 @@ if CommandLine.arguments.contains("--check-access") {
 #endif
 
 let bundleID = Bundle.main.bundleIdentifier ?? "local.zuozhi.EdgeIsland"
-if let existing = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first(where: {
+let peers = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).filter {
     $0.processIdentifier != getpid() && !$0.isTerminated
-}) {
-    if existing.executableURL?.lastPathComponent == "WindowIsle" {
-        if !CommandLine.arguments.contains("--background") {
-            DistributedNotificationCenter.default().postNotificationName(
-                .init("local.zuozhi.WindowIsle.showSettings"), object: nil, userInfo: nil, deliverImmediately: true)
-        }
-    } else {
-        print("EdgeIsland is still running. Close it before starting WindowIsle.")
-        if !CommandLine.arguments.contains("--background") && !CommandLine.arguments.contains("--status-once") {
-            let alert = NSAlert()
-            alert.messageText = "请先退出旧版 EdgeIsland"
-            alert.informativeText = "窗屿沿用原应用的授权。退出旧版再打开窗屿，就能避免同一次拖动被处理两次。"
-            alert.runModal()
-        }
+}
+let args = CommandLine.arguments
+let background = args.contains("--background") || args.contains("--status-once")
+if peers.contains(where: { $0.executableURL?.lastPathComponent == "WindowIsle" }) {
+    if !background {
+        DistributedNotificationCenter.default().postNotificationName(
+            .init("local.zuozhi.WindowIsle.showSettings"), object: nil, userInfo: nil, deliverImmediately: true)
     }
     exit(0)
 }

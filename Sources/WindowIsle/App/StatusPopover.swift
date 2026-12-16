@@ -65,7 +65,7 @@ final class StatusController: NSObject, NSPopoverDelegate {
     }()
 
     func sync() {
-        let warning = !settings.trusted || settings.waitingForTap
+        let warning = !settings.trusted || settings.waitingForTap || settings.takeoverError != nil
         let name = warning ? "exclamationmark.triangle" : "pause.circle"
         item.button?.image =
             warning || settings.paused
@@ -93,8 +93,8 @@ final class StatusController: NSObject, NSPopoverDelegate {
         {
             return showMenu(sender)
         }
-        let target = SystemWindow.frontmost()
-        previous = target?.pid == getpid() ? nil : target
+        let target = settings.running ? SystemWindow.frontmost() : nil
+        previous = target.flatMap { settings.options.excludes($0.pid) ? nil : $0 }
         screen = (NSScreen.at(MainLoop.pointer) ?? NSScreen.main)?.displayID ?? 0
         popover.animates = settings.options.motion
         popover.appearance = settings.options.appearance.value
@@ -154,7 +154,7 @@ final class StatusController: NSObject, NSPopoverDelegate {
         add("分屏岛", 4, on: settings.options.island)
         add("⌘Tab 窗口切换", 5, on: settings.options.commandTab)
         menu.addItem(.separator())
-        add("退出窗屿", 6, key: "q")
+        add(settings.willHandBack ? "退出窗屿并恢复旧工具" : "退出窗屿", 6, key: "q")
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY - 4), in: button)
     }
 
@@ -248,6 +248,8 @@ struct StatusPopover: View {
                         }.buttonStyle(PopoverRow())
                     }
                 }
+            } else if settings.takeoverError != nil {
+                Button("检查接管设置…") { show(.general) }.buttonStyle(.borderedProminent)
             } else if !settings.trusted {
                 Button("允许辅助功能…") { settings.requestAccess?() }.buttonStyle(.borderedProminent)
             }
@@ -260,7 +262,8 @@ struct StatusPopover: View {
                 }.buttonStyle(.plain)
                 Spacer()
                 Button("设置…") { show(.home) }.buttonStyle(.plain)
-                Button("退出") { NSApp.terminate(nil) }.buttonStyle(.plain).keyboardShortcut("q")
+                Button(settings.willHandBack ? "退出并交还" : "退出") { NSApp.terminate(nil) }.buttonStyle(.plain)
+                    .keyboardShortcut("q")
             }.font(.system(size: 12.5)).foregroundStyle(.secondary).padding(.horizontal, 4)
         }.padding(16).frame(width: 306).fixedSize(horizontal: false, vertical: true)
             .tint(Color(nsColor: settings.options.tint.color)).accentColor(

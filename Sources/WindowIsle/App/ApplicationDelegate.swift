@@ -4,6 +4,11 @@ import Darwin
 @MainActor
 final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     let settings = Settings()
+    private var legacy: LegacySession?
+    private var checkingLegacy = false
+    private var loginChecks: [Timer] = []
+    private var terminating = false
+    private var logout = false
     private lazy var settingsWindow = SettingsWindow(settings)
     private lazy var hub = EventHub(settings: settings)
     private var status: StatusController?
@@ -18,7 +23,45 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private var starting = true
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        for code in [SIGINT, SIGTERM] {
+            signal(code, SIG_IGN)
+            let handler = DispatchSource.makeSignalSource(signal: code, queue: .main)
+            handler.setEventHandler { NSApp.terminate(nil) }
+            handler.resume()
+            signals.append(handler)
+        }
+        let args = CommandLine.arguments
         screenLayout = geometry()
+        var rememberRequest = args.contains("--take-over") && !args.contains("--status-once")
+        #if DEBUG || ISLE_LAB
+            if args.contains("--transient-test") { rememberRequest = false }
+        #endif
+        let restoreOnly = args.contains("--restore-originals")
+        let takeover = args.contains("--take-over") || (settings.manageLegacy && !args.contains("--status-once"))
+        let previous = LegacySession()
+        if restoreOnly || (!takeover && previous.count > 0) {
+            let ok = previous.restore()
+            if restoreOnly || args.contains("--background") {
+                print("Restored=\(ok)")
+                fflush(stdout)
+                NSApp.terminate(nil)
+                return
+            }
+            settings.takeoverError = ok ? "已恢复旧工具。需要窗屿管理窗口时，可以重新接管。" : "部分旧工具暂时无法恢复，请检查运行状态。"
+        } else if takeover {
+            takeOver(save: rememberRequest)
+        } else if !LegacySession.edgeInstances.isEmpty || LegacySession.cursorRunning
+            || LegacySession.missionRunning() == true
+        {
+            settings.takeoverError = "检测到其他窗口工具。接管后，退出窗屿会恢复原工具。"
+        }
+        settings.retryTakeover = { [weak self] in
+            guard let self else { return }
+            self.takeOver(save: true)
+            self.permissionsAt = 0
+            self.starting = true
+            self.refresh()
+        }
         setupMenu()
         status = StatusController(settings: settings, host: settingsWindow, hub: hub)
         settings.changed = { [weak self] previous in
@@ -45,15 +88,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         refresh()
         timer = MainLoop.timer(0.5, repeats: true) { [weak self] _ in self?.refresh() }
         timer?.tolerance = 0.08
-        for code in [SIGINT, SIGTERM] {
-            signal(code, SIG_IGN)
-            let handler = DispatchSource.makeSignalSource(signal: code, queue: .main)
-            handler.setEventHandler { NSApp.terminate(nil) }
-            handler.resume()
-            signals.append(handler)
-        }
-        let args = CommandLine.arguments
         if args.contains("--settings")
+            || (settings.takeoverError != nil && !args.contains("--background") && !args.contains("--status-once"))
             || (!args.contains("--background") && !UserDefaults.standard.bool(forKey: "WindowIsle.welcome"))
         {
             settingsWindow.show(.home)
@@ -61,7 +97,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }
         if args.contains("--status-once") {
             print(
-                "WindowIsle \(UI.version) status=\(settings.status) trusted=\(settings.trusted) thumbnails=\(settings.capture) keyboard=\(settings.keysReady) mouse=\(settings.mouseReady) screens=\(screenLayout.count)"
+                "WindowIsle \(UI.version) status=\(settings.status) trusted=\(settings.trusted) thumbnails=\(settings.capture) keyboard=\(settings.keysReady) mouse=\(settings.mouseReady) screens=\(screenLayout.count) temporary=\(legacy?.count ?? 0)"
             )
             fflush(stdout)
             NSApp.terminate(nil)
@@ -74,13 +110,82 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        terminating = true
         timer?.invalidate()
+        loginChecks.forEach { $0.invalidate() }
         for source in signals { source.cancel() }
         hub.stop()
         AXFrameApplier.finishPendingUpdates()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         NotificationCenter.default.removeObserver(self)
         DistributedNotificationCenter.default().removeObserver(self)
+        if let legacy, !legacy.restore(logout: logout) {
+            NSLog("WindowIsle could not restart %@", legacy.summary)
+        }
+    }
+
+    private func takeOver(save: Bool) {
+        guard !terminating else { return }
+        if legacy != nil {
+            hub.stop()
+            AXFrameApplier.finishPendingUpdates()
+        }
+        // Create the actual ports disabled first. A failed port installation
+        // must never displace a working legacy tool.
+        guard hub.prepareTakeover() else {
+            return handBack("监听暂不可用。请检查辅助功能和输入监听权限，然后重试。")
+        }
+        let peers = LegacySession.edgeInstances
+        let session = legacy ?? LegacySession()
+        legacy = session
+        guard peers.count <= 1, session.begin(edge: peers.first) else {
+            return handBack("检测到其他窗口工具仍在运行。请检查手动启动的缩放工具或 Hammerspoon 状态。")
+        }
+        if save { settings.manageLegacy = true }
+        settings.takeoverError = nil
+        settings.legacySummary = session.summary
+        starting = true
+        permissionsAt = 0
+        scheduleConflictChecks()
+    }
+
+    private func handBack(_ reason: String) {
+        loginChecks.forEach { $0.invalidate() }
+        settings.takeoverError = reason
+        hub.stop()
+        AXFrameApplier.finishPendingUpdates()
+        if !(legacy ?? LegacySession()).restore() {
+            settings.takeoverError = "未能恢复全部旧工具。请检查原应用与服务是否仍在。"
+        }
+        legacy = nil
+        settings.legacySummary = ""
+    }
+
+    private func scheduleConflictChecks() {
+        guard legacy != nil, !terminating else { return }
+        loginChecks.forEach { $0.invalidate() }
+        loginChecks = [1.5, 6.0, 20.0].map { delay in
+            MainLoop.timer(delay) { [weak self] _ in self?.checkConflict() }
+        }
+    }
+
+    // Only recheck during login or after a legacy application relaunch.
+    // The IPC query stays off the event-tap thread.
+    private func checkConflict() {
+        guard !checkingLegacy, !terminating, let active = legacy else { return }
+        checkingLegacy = true
+        Task { [weak self, weak active] in
+            let conflict = await Task.detached {
+                LegacySession.cursorRunning || LegacySession.missionRunning() == true
+            }.value
+            guard let self else { return }
+            self.checkingLegacy = false
+            guard let active, self.legacy === active, !self.terminating, !self.logout,
+                conflict || !LegacySession.edgeInstances.isEmpty
+            else { return }
+            self.takeOver(save: false)
+            self.refresh()
+        }
     }
 
     private func syncStatus() {
@@ -96,6 +201,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             let trusted = AXIsProcessTrusted()
             let capture = CGPreflightScreenCaptureAccess()
             if settings.capture != capture { settings.capture = capture }
+            if !trusted && legacy != nil {
+                handBack("辅助功能权限已变化。重新授权后可以恢复接管。")
+            }
             if settings.trusted != trusted || starting {
                 starting = false
                 settings.trusted = trusted
@@ -104,11 +212,19 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             permissionsAt = now + (trusted && settingsWindow.window == nil ? 5.0 : 1.5)
         }
         hub.health()
+        if legacy != nil && settings.running && settings.waitingForTap {
+            handBack("无法建立输入监听，已停止接管。请检查辅助功能和输入监听权限。")
+        }
         syncStatus()
     }
 
     private func subscribe() {
         let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(
+            self, selector: #selector(launched(_:)),
+            name: NSWorkspace.didLaunchApplicationNotification, object: nil)
+        workspace.addObserver(
+            self, selector: #selector(logoutBegan), name: NSWorkspace.willPowerOffNotification, object: nil)
         for name in [
             NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
             NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification,
@@ -128,6 +244,17 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             self, selector: #selector(active),
             name: NSApplication.didBecomeActiveNotification, object: nil)
     }
+
+    @objc private func launched(_ notification: Notification) {
+        guard legacy != nil,
+            let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+            ["org.hammerspoon.Hammerspoon", "local.zuozhi.EdgeIsland"].contains(app.bundleIdentifier ?? ""),
+            app.processIdentifier != getpid()
+        else { return }
+        scheduleConflictChecks()
+    }
+
+    @objc private func logoutBegan() { logout = true }
 
     @objc private func reopen() { settingsWindow.show() }
 

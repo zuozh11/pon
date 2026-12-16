@@ -5,7 +5,7 @@ final class TilingEngine {
     /// Ordinary clicks have already reached their app. Reading AX here on the
     /// main run loop would still hold up unrelated key taps in a slow app.
     private static let lookup = DispatchQueue(label: "WindowIsle.passive-hit", qos: .userInitiated)
-    private final class Press {
+    @MainActor private final class Press {
         var point: CGPoint?
         var release: CGPoint?
         var task: DispatchWorkItem?
@@ -37,13 +37,18 @@ final class TilingEngine {
         var partners = PartnerCycle()
 
         @MainActor
-        init(_ window: Window, _ frame: CGRect, _ press: CGPoint, controlled: Bool, options: Preferences) {
+        init(
+            _ window: Window, _ frame: CGRect, _ press: CGPoint, controlled: Bool, options: Preferences,
+            atPress: [WindowSwap.Surface]? = nil
+        ) {
             self.window = window
             self.start = frame
             self.press = press
             self.point = press
             self.controlled = controlled
-            swap = options.swap ? WindowSwap(window, frame: frame, down: press, gap: options.spacing) : nil
+            swap =
+                options.swap
+                ? WindowSwap(window, frame: frame, down: press, gap: options.spacing, atPress: atPress) : nil
         }
     }
 
@@ -126,22 +131,40 @@ final class TilingEngine {
     }
 
     private func observePress(at point: CGPoint) {
+        // Freeze identity and stacking order at mouse down. AX delivery may
+        // trail a fast title-bar drag by several compositor frames.
+        let surfaces = WindowTarget.visible()
+        guard let front = surfaces.first(where: { $0.frame.contains(point) }),
+            !options.excludes(front.target.pid)
+        else { return }
         let press = Press()
         pending = press
         let began = CACurrentMediaTime()
-        let work = DispatchWorkItem { [weak self, weak press] in
+        let work = DispatchWorkItem { @Sendable [weak self, weak press] in
             // The AX element is only read on this queue until delivery to main.
-            nonisolated(unsafe) let hit = Window(point)
-            let frame = hit?.frame
+            let atPoint = Window(point)
+            nonisolated(unsafe) let hit: Window?
+            if let atPoint, atPoint.pid == front.target.pid,
+                atPoint.target.map({ $0 == front.target }) ?? true
+            {
+                hit = atPoint
+            } else if let current = front.target.currentFrame, current.size == front.frame.size,
+                current.origin != front.frame.origin, !current.contains(point)
+            {
+                hit = front.target.axElement().flatMap { Window(element: $0) }
+            } else {
+                hit = nil
+            }
+            let accepted = hit?.frame?.size == front.frame.size
             DispatchQueue.main.async { [weak self, weak press] in
                 guard let self, let press, self.pending === press else { return }
                 self.pending = nil
                 guard self.settings.running, self.options.tileDrag, !self.settings.secure,
                     CACurrentMediaTime() - began < 0.18,
-                    let window = hit, !self.options.excludes(window.pid),
-                    let initial = frame, initial.contains(point)
+                    accepted, let window = hit, !self.options.excludes(window.pid)
                 else { return }
-                let drag = Move(window, initial, point, controlled: false, options: self.options)
+                let drag = Move(
+                    window, front.frame, point, controlled: false, options: self.options, atPress: surfaces)
                 self.move = drag
                 if let latest = press.point { self.follow(drag, point: latest, released: false) }
                 if let release = press.release, self.move === drag {
@@ -158,7 +181,9 @@ final class TilingEngine {
     func ordinary(_ event: NSEvent) {
         guard settings.running, move?.controlled != true else { return }
         if event.type == .mouseMoved {
-            if (move != nil || pending != nil) && NSEvent.pressedMouseButtons & 1 == 0 { cancelMove() }
+            if pending?.release == nil && (move != nil || pending != nil) && NSEvent.pressedMouseButtons & 1 == 0 {
+                cancelMove()
+            }
             if options.divider && move == nil && pending == nil && !companion.active { divider.moved() }
             return
         }
@@ -264,7 +289,12 @@ final class TilingEngine {
                 !self.options.excludes(driver.owner), AXIsProcessTrusted()
             else { return }
             if driver.target == .move && driver.window.frame?.size == driver.initial.size {
-                _ = driver.window.setPosition(driver.initial.origin)
+                let placed = driver.window.setPosition(driver.initial.origin)
+                #if DEBUG || ISLE_LAB
+                    Trace.note("restore \(driver.initial.origin) AX=\(String(describing: placed?.origin))")
+                #else
+                    _ = placed
+                #endif
             } else if let window = Window(element: driver.window) {
                 window.apply(driver.initial)
             }

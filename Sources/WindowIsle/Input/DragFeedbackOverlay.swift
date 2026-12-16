@@ -53,7 +53,7 @@ final class DragFeedbackOverlay {
     }
 }
 
-private final class ResizeRegionPreviewView: NSView {
+final class ResizeRegionPreviewView: NSView {
     var centerFraction: CGFloat = 0.25
     var accent = NSColor.controlAccentColor
     var target: ResizeTarget = .move {

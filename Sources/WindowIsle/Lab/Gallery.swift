@@ -137,6 +137,13 @@
             }
             print("App active=\(NSApp.isActive) settings key=\(window.isKeyWindow)")
             for mode in [Appearance.light, Appearance.dark] {
+                let coast = ImageRenderer(
+                    content: IsleLandscape(night: mode == .dark).frame(width: 896, height: 378))
+                coast.scale = 2
+                if let cg = coast.cgImage {
+                    try NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?.write(
+                        to: directory.appendingPathComponent(mode == .dark ? "night.png" : "day.png"))
+                }
                 settings.options.appearance = mode
                 window.appearance = mode.value
                 for pane in Pane.allCases {

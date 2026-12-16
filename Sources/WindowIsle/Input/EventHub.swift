@@ -41,6 +41,7 @@ final class EventHub {
                 userInfo: Unmanaged.passUnretained(self).toOpaque()),
             let source = CFMachPortCreateRunLoopSource(nil, tap, 0)
         else { return nil }
+        if !isStarted { CGEvent.tapEnable(tap: tap, enable: false) }
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         return tap
     }
@@ -74,11 +75,9 @@ final class EventHub {
         isStarted = true
         lastOptions = options
         tiling.sync()
-        if options.hasOverview || options.companions || options.hotkeys[Action.pair.rawValue] != nil {
-            mission.start()
-        } else {
-            mission.stop()
-        }
+        // The status menu's Pair action and saved layouts need window recency
+        // even when both Mission Control and the companion picker are disabled.
+        mission.start()
         if passive == nil {
             passive = NSEvent.addGlobalMonitorForEvents(matching: [
                 .leftMouseDown, .leftMouseDragged, .leftMouseUp, .mouseMoved,
@@ -87,24 +86,37 @@ final class EventHub {
             }
         }
         ensureTaps()
+        if let keyboard, !CGEvent.tapIsEnabled(tap: keyboard) { CGEvent.tapEnable(tap: keyboard, enable: true) }
         lastControl = DragGesture.controlOnly(CGEventSource.flagsState(.combinedSessionState))
         refreshMouse()
     }
 
+    func prepareTakeover() -> Bool {
+        #if DEBUG || ISLE_LAB
+            if CommandLine.arguments.contains("--simulate-no-taps") { return false }
+        #endif
+        guard !isStarted && AXIsProcessTrusted() else { return false }
+        ensureTaps()
+        for tap in [keyboard, mouse].compactMap({ $0 }) { CGEvent.tapEnable(tap: tap, enable: false) }
+        return (!settings.options.requiresKeyboard || keyboard != nil)
+            && (!settings.options.requiresMouse || mouse != nil)
+    }
+
     private func ensureTaps() {
         let options = settings.options
-        let needed =
-            options.controlDrag || options.tileDrag || options.divider || options.hasOverview
-            || !options.hotkeys.isEmpty
+        let needed = options.requiresKeyboard
         if needed && keyboard == nil {
             keyboard = install([.keyDown, .keyUp, .flagsChanged], callback: keyboardCallback)
         } else if !needed {
             invalidate(&keyboard)
         }
-        if options.controlDrag || options.closeControls {
+        if options.requiresMouse {
             if mouse == nil {
                 mouse = install(
-                    [.leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown, .otherMouseDown],
+                    [
+                        .leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown, .otherMouseDown, .keyDown,
+                        .keyUp,
+                    ],
                     callback: mouseCallback)
             }
         } else {
@@ -115,7 +127,7 @@ final class EventHub {
     }
 
     func stop() {
-        guard isStarted else { return }
+        guard isStarted || keyboard != nil || mouse != nil else { return }
         isStarted = false
         drag.end()
         if let passive { NSEvent.removeMonitor(passive) }
@@ -139,11 +151,13 @@ final class EventHub {
 
     func health() {
         guard settings.running, isStarted else { return }
-        if let keyboard, !CFMachPortIsValid(keyboard) { self.keyboard = nil }
+        let keyboardLost = keyboard.map { !CFMachPortIsValid($0) } ?? true
+        if keyboardLost { self.keyboard = nil }
         if let mouse, !CFMachPortIsValid(mouse) { self.mouse = nil }
         if keyboard == nil || mouse == nil { ensureTaps() }
         let secure = SystemWindow.secureInput
-        if secure != settings.secure {
+        let securityChanged = secure != settings.secure
+        if securityChanged {
             settings.secure = secure
             if secure {
                 drag.end()
@@ -151,12 +165,13 @@ final class EventHub {
                 tiling.interrupt(immediate: true)
             }
         }
-        if let keyboard, !CGEvent.tapIsEnabled(tap: keyboard) {
+        // A healthy flagsChanged stream is authoritative. A polled snapshot
+        // can be older than the event we just handled (notably with remappers).
+        if let keyboard, keyboardLost || securityChanged || !CGEvent.tapIsEnabled(tap: keyboard) {
             CGEvent.tapEnable(tap: keyboard, enable: true)
-            mission.released(Self.recoveredFlags(), now: CACurrentMediaTime())
-        }
-        if !drag.active {
-            lastControl = DragGesture.controlOnly(CGEventSource.flagsState(.combinedSessionState))
+            let flags = Self.recoveredFlags()
+            mission.released(flags, now: CACurrentMediaTime())
+            lastControl = DragGesture.controlOnly(flags)
         }
         refreshMouse()
         tiling.health()
@@ -189,7 +204,24 @@ final class EventHub {
             return true
         }
         guard settings.running && !settings.secure else { return true }
+        // While dragging, route the three gesture keys on this same Mach port.
+        // Separate run-loop sources can deliver mouse-up before a preceding Esc,
+        // Tab or Space when both events arrive within one display frame. Only
+        // consumed chords stop here. Other keys continue to the keyboard tap.
+        if type == .keyDown || type == .keyUp {
+            guard drag.active else { return true }
+            switch event.getIntegerValueField(.keyboardEventKeycode) {
+            case 48, 49, 53: return routeKey(type, event: event)
+            default: return true
+            }
+        }
         defer { refreshMouse() }
+        #if DEBUG || ISLE_LAB
+            if type == .leftMouseUp || type == .leftMouseDown {
+                Trace.event(type == .leftMouseUp ? "up" : "down", event)
+            }
+        #endif
+        if type == .leftMouseDown && !drag.active { lastControl = DragGesture.controlOnly(event.flags) }
         if mission.actions.mouse(type, at: event.location) { return false }
         guard !mission.showing && !mission.switching else { return true }
         return drag.handle(type, event, post: post)
@@ -221,6 +253,9 @@ final class EventHub {
         }
         guard type == .keyDown, settings.recording == nil, !SystemWindow.secureInput else { return true }
         let repeating = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+        #if DEBUG || ISLE_LAB
+            if code == 53 { Trace.event("escape active=\(drag.active) repeating=\(repeating)", event) }
+        #endif
         if repeating && swallowed.contains(code) { return false }
         let taken = consume(code, flags: flags, repeated: repeating, now: now)
         if taken { swallowed.insert(code) }

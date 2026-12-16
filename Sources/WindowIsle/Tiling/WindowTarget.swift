@@ -55,7 +55,7 @@ struct WindowSwap {
     private let behind: [Surface]
     private let gap: CGFloat
 
-    init?(_ window: Window, frame: CGRect, down: CGPoint, gap: CGFloat = 10) {
+    init?(_ window: Window, frame: CGRect, down: CGPoint, gap: CGFloat = 10, atPress: [Surface]? = nil) {
         self.gap = gap
         guard let screen = NSScreen.screens.first(where: { flip($0.frame).contains(down) }) else {
             return nil
@@ -63,7 +63,7 @@ struct WindowSwap {
         let area = flip(screen.visibleFrame)
         guard frame.isSplitSlot(in: area, gap: gap) else { return nil }
         var pid: pid_t = 0
-        let list = WindowTarget.visible()
+        let list = atPress ?? WindowTarget.visible()
         guard AXUIElementGetPid(window.element, &pid) == .success,
             let front = list.first(where: { $0.frame.contains(down) }),
             front.target.pid == pid, window.target.map({ $0 == front.target }) ?? true,

@@ -43,6 +43,7 @@ struct PartnerCycle {
 @MainActor
 final class PartnerPreview {
     private let background = NSVisualEffectView()
+    private let card = NSView()
     private let title = NSTextField(labelWithString: "")
     private let hint = NSTextField(labelWithString: "")
     private let image = NSImageView()
@@ -62,12 +63,44 @@ final class PartnerPreview {
         image.imageScaling = .scaleProportionallyUpOrDown
         title.font = .systemFont(ofSize: 18, weight: .semibold)
         hint.font = .systemFont(ofSize: 13, weight: .medium)
-        hint.textColor = .secondaryLabelColor
         for field in [title, hint] {
             field.alignment = .center
             field.lineBreakMode = .byTruncatingTail
         }
-        for view in [image, title, hint] { background.addSubview(view) }
+        card.wantsLayer = true
+        card.layer?.cornerRadius = 22
+        card.layer?.cornerCurve = .continuous
+        card.layer?.borderWidth = 0.8
+        card.layer?.borderColor = NSColor(white: 1, alpha: 0.17).cgColor
+        card.layer?.backgroundColor = NSColor(white: 0.05, alpha: 0.58).cgColor
+        title.textColor = .white
+        hint.textColor = NSColor(white: 1, alpha: 0.78)
+        image.wantsLayer = true
+        image.layer?.masksToBounds = true
+        image.layer?.cornerRadius = 10
+        background.addSubview(card)
+        for view in [image, title, hint] { card.addSubview(view) }
+    }
+
+    private func layout(in rect: CGRect, preview: CGSize? = nil) {
+        let width = max(20, rect.width - 56)
+        let height = max(15, rect.height - 129)
+        var w = min(width, height, 99)
+        var h = w
+        if let preview {
+            let scale = min(
+                width / preview.width, height / preview.height, 560 / preview.width, 350 / preview.height)
+            w = (preview.width * scale).rounded()
+            h = (preview.height * scale).rounded()
+        }
+        let cardWidth = min(rect.width - 16, max(w + 36, 264))
+        let cardHeight = h + 98
+        card.frame = CGRect(
+            x: ((rect.width - cardWidth) / 2).rounded(),
+            y: ((rect.height - cardHeight) / 2).rounded(), width: cardWidth, height: cardHeight)
+        image.frame = .init(x: (cardWidth - w) / 2, y: 80, width: w, height: h)
+        title.frame = .init(x: 10, y: 41, width: cardWidth - 20, height: 25)
+        hint.frame = .init(x: 10, y: 17, width: cardWidth - 20, height: 19)
     }
 
     func hide() {
@@ -76,6 +109,7 @@ final class PartnerPreview {
         selected = nil
         capture?.cancel()
         capture = nil
+        title.stringValue = ""
         image.image = nil
         panel.clear()
     }
@@ -91,14 +125,8 @@ final class PartnerPreview {
         let index = (cycle.items.firstIndex(of: target) ?? 0) + 1
         title.stringValue = (app.localizedName ?? "窗口") + "    \(index) / \(cycle.items.count)"
         hint.stringValue = cycle.items.count > 1 ? "Tab 换一个    松手一起放入" : "松手一起放入"
-        let height = max(32, min(350, rect.height * 0.55))
-        let y = (rect.height - height - 62) / 2
-        title.frame = CGRect(x: 8, y: y + 25, width: rect.width - 16, height: 25)
-        hint.frame = CGRect(x: 8, y: y, width: rect.width - 16, height: 19)
-        let size = min(height, rect.width - 24, 100)
-        image.frame = CGRect(x: (rect.width - size) / 2, y: y + 65 + (height - size) / 2, width: size, height: size)
+        layout(in: rect)
         image.image = app.icon
-        image.wantsLayer = true
         if options.motion {
             let offset: CGFloat = oldIndex.map { $0 < index - 1 ? 16 : -16 } ?? 0
             let distance = CABasicAnimation(keyPath: "transform")
@@ -123,18 +151,32 @@ final class PartnerPreview {
         panel.setFrame(flip(rect), display: true)
         panel.alphaValue = 1
         panel.orderFrontRegardless()
-        guard #available(macOS 14, *), options.thumbnails, CGPreflightScreenCaptureAccess() else { return }
+        let withPreview = options.thumbnails && CGPreflightScreenCaptureAccess()
+        let duplicate = cycle.items.filter { $0.pid == target.pid }.count > 1
+        guard withPreview || duplicate else { return }
         capture = Task(priority: .userInitiated) { [weak self] in
             // Avoid scheduling captures for candidates that are just being skipped.
             try? await Task.sleep(for: .milliseconds(50))
-            guard !Task.isCancelled,
+            guard !Task.isCancelled else { return }
+            if duplicate {
+                let name = await Task.detached {
+                    target.axElement().flatMap { attribute($0, kAXTitleAttribute) as? String }
+                }.value
+                guard !Task.isCancelled, self?.generation == ticket else { return }
+                if let name, !name.isEmpty {
+                    self?.title.stringValue = name + "   " + String(index) + " / " + String(cycle.items.count)
+                }
+            }
+            guard #available(macOS 14, *), withPreview, !Task.isCancelled,
                 let content = try? await SCShareableContent.excludingDesktopWindows(
                     true, onScreenWindowsOnly: true),
-                let window = content.windows.first(where: { $0.windowID == target.number }),
+                let window = content.windows.first(where: {
+                    $0.windowID == target.number && $0.owningApplication?.processID == target.pid
+                }),
                 let picture = await Companion.capture(window), !Task.isCancelled,
                 let self, self.generation == ticket
             else { return }
-            self.image.frame = CGRect(x: 24, y: y + 65, width: rect.width - 48, height: height)
+            self.layout(in: rect, preview: CGSize(width: picture.width, height: picture.height))
             self.image.image = NSImage(cgImage: picture, size: CGSize(width: picture.width, height: picture.height))
         }
     }

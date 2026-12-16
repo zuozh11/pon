@@ -1,6 +1,18 @@
 #if DEBUG || ISLE_LAB
     import AppKit
 
+    @MainActor
+    enum Trace {
+        static var enabled = false
+        static var notes: [String] = []
+        static func event(_ what: String, _ event: CGEvent) {
+            if enabled { note(what + " ts=\(event.timestamp)") }
+        }
+        static func note(_ what: @autoclosure () -> String) {
+            if enabled { notes.append(String(format: "%.3f", CACurrentMediaTime()) + " " + what()) }
+        }
+    }
+
     /// Integration harness. Window mutations are restricted to the fixture bundle
     /// identifiers both here and in Preferences.excludes. No screen contents saved.
     @MainActor
@@ -74,6 +86,32 @@
                     return false
                 }
             }
+            let peers = NSRunningApplication.runningApplications(
+                withBundleIdentifier: Bundle.main.bundleIdentifier ?? "local.zuozhi.EdgeIsland")
+            guard
+                !peers.contains(where: {
+                    $0.processIdentifier != getpid() && $0.executableURL?.lastPathComponent == "WindowIsle"
+                        && !$0.isTerminated
+                })
+            else {
+                print("Please quit the installed WindowIsle before testing global input.")
+                return false
+            }
+            let isolated = argv.contains("--isolate") ? LegacySession() : nil
+            if let isolated {
+                let originals = LegacySession.edgeInstances
+                guard originals.count <= 1, isolated.begin(edge: originals.first) else {
+                    isolated.restore()
+                    print("Could not isolate the fixtures from legacy shortcuts.")
+                    return false
+                }
+            } else if argv.contains("--system-input")
+                && (!LegacySession.edgeInstances.isEmpty || LegacySession.cursorRunning
+                    || LegacySession.missionRunning() == true)
+            {
+                print("Use --isolate to temporarily pause the detected legacy tools during the run.")
+                return false
+            }
             let initialFocus = SystemWindow.frontmost()
             let initialPoint = MainLoop.pointer
             area = flip(screen.visibleFrame)
@@ -103,7 +141,9 @@
                 await pause(100)
                 check(first.frame == start && second.frame == other, "two live windows at requested frames")
                 hub.mission.start()
-                if argv.contains("--multi") {
+                if argv.contains("--visuals") {
+                    try await verifyOverlays(first, second, root: root)
+                } else if argv.contains("--multi") {
                     await verifyMultiple(first, second)
                 } else if argv.contains("--interface") {
                     await verifyInterface(first, second, display: screen.displayID)
@@ -132,6 +172,7 @@
             CGWarpMouseCursorPosition(initialPoint)
             initialFocus?.focus()
             await pause(150)
+            if let isolated { check(isolated.restore(), "restore any paused legacy tools") }
             print("RESULT \(failures == 0 ? "PASS" : "FAIL") checks=\(checks) failures=\(failures)")
             fflush(stdout)
             return failures == 0
@@ -314,6 +355,40 @@
             first.apply(start)
             second.apply(other)
             await pause(180)
+            if let a = first.target, let b = second.target {
+                func observed(_ kind: CGEventType, _ point: CGPoint) {
+                    guard
+                        let click = CGEvent(
+                            mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point, mouseButton: .left)
+                    else { return }
+                    click.flags = []
+                    if let event = NSEvent(cgEvent: click) { hub.tiling.ordinary(event) }
+                }
+                a.focus()
+                first.apply(left)
+                second.apply(right)
+                _ = await within { a.currentFrame == left && b.currentFrame == right }
+                let bar = CGPoint(x: left.midX, y: left.minY + 15)
+                let over = CGPoint(x: right.midX, y: right.minY + 15)
+                observed(.leftMouseDown, bar)
+                first.apply(left.offsetBy(dx: over.x - bar.x, dy: 0))
+                observed(.leftMouseDragged, over)
+                observed(.leftMouseUp, over)
+                observed(.mouseMoved, over)
+                check(
+                    await within {
+                        first.frame == right && second.frame == left && a.currentFrame == right
+                            && b.currentFrame == left
+                    },
+                    "queued passive drag retains mouse-down geometry and swaps after release")
+                hub.tiling.placement.undo()
+                check(
+                    await within { first.frame == left && second.frame == right },
+                    "fast passive swap restores the original slots")
+                first.apply(start)
+                second.apply(other)
+                await pause(100)
+            }
             let after = attribute(SystemWindow.application(first.pid), "AXEnhancedUserInterface") as? Bool
             check(
                 enhanced == true && after == enhanced,
@@ -543,6 +618,17 @@
                             task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
                         }
                     }
+                    if result == KERN_SUCCESS {
+                        let mib = 1_048_576.0
+                        print(
+                            String(
+                                format:
+                                    "LEDGER peak=%.1f graphics=%.1f internal=%.1f device=%.1f compressed=%.1f MiB",
+                                Double(info.ledger_phys_footprint_peak) / mib,
+                                Double(info.ledger_tag_graphics_footprint) / mib,
+                                Double(info.internal) / mib, Double(info.device) / mib,
+                                Double(info.compressed) / mib))
+                    }
                     return result == KERN_SUCCESS ? info.phys_footprint : 0
                 }
                 func memory(_ i: Int) {
@@ -554,142 +640,147 @@
                     fflush(stdout)
                 }
                 let p = start.center
-                let left = Tile.left.frame(area)
-                let edge = CGPoint(x: full.minX + 1, y: full.midY)
-                var latency: [Double] = []
-                var resize: [Double] = []
-                var visible: [Double] = []
-                var firstPreview: [Double] = []
-                var snap: [Double] = []
-                var short: [Double] = []
-                var holds: [Double] = []
-                var long: [Double] = []
-                guard await beginDrag(p) else {
-                    check(false, "benchmark press")
-                    return
-                }
-                var last = p
-                for index in 0..<32 {
-                    let dx: CGFloat = index.isMultiple(of: 2) ? 82 : 11
-                    last = CGPoint(x: p.x + dx, y: p.y + 10)
-                    pointer(.leftMouseDragged, last, .maskControl)
-                    let expected = start.offsetBy(dx: dx, dy: 10)
-                    let ax = await delay { first.frame == expected }
-                    latency.append(ax)
-                    let server = await delay { notes.currentFrame == expected }
-                    visible.append(ax + server)
-                    if !hub.drag.active { break }
-                    await pause(12)
-                }
-                await endDrag(last)
-                metrics("moveAX", latency)
-                metrics("moveWindowServer", visible)
-                check(latency.count == 32 && (latency.max() ?? 1000) < 600, "32 alternating moves arrive")
-                let corner = CGPoint(x: start.maxX - 30, y: start.maxY - 30)
-                guard await reset(), await beginDrag(corner) else {
-                    check(false, "resize press")
-                    return
-                }
-                for i in 0..<24 {
-                    let change: CGFloat = i.isMultiple(of: 2) ? 55 : -35
-                    last = CGPoint(x: corner.x + change, y: corner.y + change)
-                    pointer(.leftMouseDragged, last, .maskControl)
-                    let expected = CGRect(
-                        x: start.minX, y: start.minY, width: start.width + change, height: start.height + change)
-                    resize.append(await delay { first.frame == expected })
-                    await pause(13)
-                }
-                await endDrag(last)
-                metrics("reverseResizeAX", resize)
-                check((resize.max() ?? 1000) < 600, "24 reversal resizes arrive")
-                guard await reset(), await beginDrag(p) else {
-                    check(false, "flick press")
-                    return
-                }
-                let burst = now
-                for i in 0..<300 {
-                    last = CGPoint(x: p.x + CGFloat(i % 130), y: p.y + CGFloat(i % 43))
-                    pointer(.leftMouseDragged, last, .maskControl)
-                    await pause(3)
-                }
-                let final = CGPoint(x: p.x + 105, y: p.y - 42)
-                pointer(.leftMouseDragged, final, .maskControl)
-                pointer(.leftMouseUp, final, .maskControl)
-                let finalTime = await delay { first.frame == start.offsetBy(dx: 105, dy: -42) }
-                await control(false)
-                print(
-                    String(
-                        format: "METRIC burst samples=300 actualHz=%.1f releaseToAX=%.2f ms", 300 / (now - burst),
-                        finalTime))
-                check(
-                    first.frame == start.offsetBy(dx: 105, dy: -42), "300 rapid move samples end at latest release")
-                for _ in 0..<12 {
+                if !CommandLine.arguments.contains("--cancels-only") {
+                    let left = Tile.left.frame(area)
+                    let edge = CGPoint(x: full.minX + 1, y: full.midY)
+                    var latency: [Double] = []
+                    var resize: [Double] = []
+                    var visible: [Double] = []
+                    var firstPreview: [Double] = []
+                    var snap: [Double] = []
+                    var short: [Double] = []
+                    var holds: [Double] = []
+                    var long: [Double] = []
+                    guard await beginDrag(p) else {
+                        check(false, "benchmark press")
+                        return
+                    }
+                    var last = p
+                    for index in 0..<32 {
+                        let dx: CGFloat = index.isMultiple(of: 2) ? 82 : 11
+                        last = CGPoint(x: p.x + dx, y: p.y + 10)
+                        pointer(.leftMouseDragged, last, .maskControl)
+                        let expected = start.offsetBy(dx: dx, dy: 10)
+                        let ax = await delay { first.frame == expected }
+                        latency.append(ax)
+                        let server = await delay { notes.currentFrame == expected }
+                        visible.append(ax + server)
+                        if !hub.drag.active { break }
+                        await pause(12)
+                    }
+                    await endDrag(last)
+                    metrics("moveAX", latency)
+                    metrics("moveWindowServer", visible)
+                    check(latency.count == 32 && (latency.max() ?? 1000) < 600, "32 alternating moves arrive")
+                    let corner = CGPoint(x: start.maxX - 30, y: start.maxY - 30)
+                    guard await reset(), await beginDrag(corner) else {
+                        check(false, "resize press")
+                        return
+                    }
+                    for i in 0..<24 {
+                        let change: CGFloat = i.isMultiple(of: 2) ? 55 : -35
+                        last = CGPoint(x: corner.x + change, y: corner.y + change)
+                        pointer(.leftMouseDragged, last, .maskControl)
+                        let expected = CGRect(
+                            x: start.minX, y: start.minY, width: start.width + change, height: start.height + change
+                        )
+                        resize.append(await delay { first.frame == expected })
+                        await pause(13)
+                    }
+                    await endDrag(last)
+                    metrics("reverseResizeAX", resize)
+                    check((resize.max() ?? 1000) < 600, "24 reversal resizes arrive")
                     guard await reset(), await beginDrag(p) else {
-                        check(false, "snap press")
+                        check(false, "flick press")
                         return
                     }
-                    pointer(.leftMouseDragged, edge, .maskControl)
-                    firstPreview.append(await delay { hub.tiling.hud.preview.alphaValue > 0.03 })
-                    await pause(65)
-                    pointer(.leftMouseUp, edge, .maskControl)
-                    snap.append(await delay { first.frame == left })
+                    let burst = now
+                    for i in 0..<300 {
+                        last = CGPoint(x: p.x + CGFloat(i % 130), y: p.y + CGFloat(i % 43))
+                        pointer(.leftMouseDragged, last, .maskControl)
+                        await pause(3)
+                    }
+                    let final = CGPoint(x: p.x + 105, y: p.y - 42)
+                    pointer(.leftMouseDragged, final, .maskControl)
+                    pointer(.leftMouseUp, final, .maskControl)
+                    let finalTime = await delay { first.frame == start.offsetBy(dx: 105, dy: -42) }
                     await control(false)
-                }
-                metrics("previewAlpha", firstPreview)
-                metrics("snapAX", snap)
-                check((snap.max() ?? 1000) < 600, "12 edge snaps")
-                guard await reset() else {
-                    check(false, "focus reset")
-                    return
-                }
-                canvas.focus()
-                await pause(140)
-                notes.focus()
-                await pause(150)
-                for i in 0..<18 {
-                    let expected = i.isMultiple(of: 2) ? canvas : notes
-                    let current = i.isMultiple(of: 2) ? notes : canvas
-                    guard SystemWindow.frontmost() == current else {
-                        check(false, "short switch starting focus")
-                        return
+                    print(
+                        String(
+                            format: "METRIC burst samples=300 actualHz=%.1f releaseToAX=%.2f ms",
+                            300 / (now - burst),
+                            finalTime))
+                    check(
+                        first.frame == start.offsetBy(dx: 105, dy: -42),
+                        "300 rapid move samples end at latest release")
+                    for _ in 0..<12 {
+                        guard await reset(), await beginDrag(p) else {
+                            check(false, "snap press")
+                            return
+                        }
+                        pointer(.leftMouseDragged, edge, .maskControl)
+                        firstPreview.append(await delay { hub.tiling.hud.preview.alphaValue > 0.03 })
+                        await pause(65)
+                        pointer(.leftMouseUp, edge, .maskControl)
+                        snap.append(await delay { first.frame == left })
+                        await control(false)
                     }
-                    key(55, true, .maskCommand)
-                    key(48, true, .maskCommand)
-                    await pause(35)
-                    key(48, false, .maskCommand)
-                    key(55, false)
-                    short.append(await delay { SystemWindow.frontmost() == expected })
-                    _ = await within(800) { !hub.mission.switching }
-                    await pause(65)
-                }
-                metrics("shortTabFocus", short)
-                check((short.max() ?? 1000) < 600, "18 short switches without a mismatch")
-                for _ in 0..<5 {
+                    metrics("previewAlpha", firstPreview)
+                    metrics("snapAX", snap)
+                    check((snap.max() ?? 1000) < 600, "12 edge snaps")
                     guard await reset() else {
-                        check(false, "long-hold focus reset")
+                        check(false, "focus reset")
                         return
                     }
-                    key(55, true, .maskCommand)
-                    key(48, true, .maskCommand)
-                    let pressed = now
-                    await pause(45)
-                    key(48, false, .maskCommand)
-                    _ = await within(1400) { hub.mission.showing }
-                    holds.append((now - pressed) * 1000)
-                    _ = await within(1500) {
-                        hub.mission.navigating
-                            && (OverviewSnapshot.read()?.items.first { $0.target == canvas })?.landed == true
+                    canvas.focus()
+                    await pause(140)
+                    notes.focus()
+                    await pause(150)
+                    for i in 0..<18 {
+                        let expected = i.isMultiple(of: 2) ? canvas : notes
+                        let current = i.isMultiple(of: 2) ? notes : canvas
+                        guard SystemWindow.frontmost() == current else {
+                            check(false, "short switch starting focus")
+                            return
+                        }
+                        key(55, true, .maskCommand)
+                        key(48, true, .maskCommand)
+                        await pause(35)
+                        key(48, false, .maskCommand)
+                        key(55, false)
+                        short.append(await delay { SystemWindow.frontmost() == expected })
+                        _ = await within(800) { !hub.mission.switching }
+                        await pause(65)
                     }
-                    long.append((now - pressed) * 1000)
-                    key(53, true, .maskCommand)
-                    key(53, false, .maskCommand)
-                    key(55, false)
-                    _ = await within(1600) { !hub.mission.switching && !OverviewSnapshot.isPresent() }
-                    await pause(300)
+                    metrics("shortTabFocus", short)
+                    check((short.max() ?? 1000) < 600, "18 short switches without a mismatch")
+                    for _ in 0..<5 {
+                        guard await reset() else {
+                            check(false, "long-hold focus reset")
+                            return
+                        }
+                        key(55, true, .maskCommand)
+                        key(48, true, .maskCommand)
+                        let pressed = now
+                        await pause(45)
+                        key(48, false, .maskCommand)
+                        _ = await within(1400) { hub.mission.showing }
+                        holds.append((now - pressed) * 1000)
+                        _ = await within(1500) {
+                            hub.mission.navigating
+                                && (OverviewSnapshot.read()?.items.first { $0.target == canvas })?.landed == true
+                        }
+                        long.append((now - pressed) * 1000)
+                        key(53, true, .maskCommand)
+                        key(53, false, .maskCommand)
+                        key(55, false)
+                        _ = await within(1600) { !hub.mission.switching && !OverviewSnapshot.isPresent() }
+                        await pause(300)
+                    }
+                    metrics("holdToOverview", holds)
+                    metrics("holdToLanded", long)
+                    check((long.max() ?? 2000) < 1600, "5 native overview entries and cancels")
                 }
-                metrics("holdToOverview", holds)
-                metrics("holdToLanded", long)
-                check((long.max() ?? 2000) < 1600, "5 native overview entries and cancels")
                 guard await reset() else {
                     check(false, "repeat phase setup")
                     return
@@ -697,8 +788,20 @@
                 await pause(360)
                 memory(0)
                 var stable = 0
+                var usage = rusage()
+                getrusage(RUSAGE_SELF, &usage)
+                let userTime = Double(usage.ru_utime.tv_sec) + 1e-6 * Double(usage.ru_utime.tv_usec)
+                let systemTime = Double(usage.ru_stime.tv_sec) + 1e-6 * Double(usage.ru_stime.tv_usec)
+                let began = now
+                Trace.enabled = true
+                defer { Trace.enabled = false }
                 for i in 1...80 {
+                    Trace.notes = []
                     guard await beginDrag(p) else {
+                        print("TRACE failed start " + Trace.notes.joined(separator: " | "))
+                        print(
+                            "focus=\(SystemWindow.frontmost() == notes) verified=\(verified(p)) keys=\(settings.keysReady) mouse=\(settings.mouseReady)"
+                        )
                         check(false, "repeat press #\(i)")
                         return
                     }
@@ -710,20 +813,52 @@
                     await pause(46)
                     pointer(.leftMouseDragged, CGPoint(x: p.x - 125, y: p.y + 92), .maskControl)
                     await pause(24)
+                    let active = hub.drag.active
+                    let seen = hub.tiling.previewing
+                    let ticket = hub.tiling.placement.token
                     key(53, true, .maskControl)
                     key(53, false, .maskControl)
-                    await endDrag(next)
+                    if CommandLine.arguments.contains("--queued-release") {
+                        pointer(.leftMouseUp, next, .maskControl)
+                        usleep(9_000)
+                        await pause(21)
+                        await control(false)
+                    } else {
+                        await endDrag(next)
+                    }
+                    if i == 1 { print("FIRST " + Trace.notes.joined(separator: " | ")) }
                     if await within(
                         700, { first.frame == start && notes.currentFrame == start && !hub.drag.active })
                     {
                         stable += 1
+                    } else {
+                        print("TRACE " + Trace.notes.joined(separator: " | "))
+                        print(
+                            "MISS escape #\(i) begin=\(active) preview=\(seen) active=\(hub.drag.active) token=\(ticket) -> \(hub.tiling.placement.token) expected=\(start) AX=\(String(describing:first.frame)) server=\(String(describing:notes.currentFrame))"
+                        )
+                        fflush(stdout)
+                        guard await reset() else {
+                            check(false, "repeat reset failed")
+                            return
+                        }
                     }
                     if i.isMultiple(of: 20) {
                         await pause(650)
                         memory(i)
+                    } else if i == 1 || i == 4 || i == 10 || i == 30 {
+                        memory(i)
                     }
                 }
-                check(stable == 80, "80 repeated island/preview/cancel cycles")
+                getrusage(RUSAGE_SELF, &usage)
+                let userDelta = Double(usage.ru_utime.tv_sec) + 1e-6 * Double(usage.ru_utime.tv_usec) - userTime
+                let systemDelta = Double(usage.ru_stime.tv_sec) + 1e-6 * Double(usage.ru_stime.tv_usec) - systemTime
+                print(
+                    String(
+                        format: "CYCLES elapsed=%.2fs user=%.2f sys=%.2f msCPUperCycle=%.2f",
+                        now - began, userDelta, systemDelta, (userDelta + systemDelta) * 1000 / 80))
+                check(stable == 80, "\(stable)/80 repeated island/preview/cancel cycles")
+                await pause(2600)
+                memory(81)
                 if verified(p) {
                     await stalledInput(notes, at: p, source: source)
                 } else {
@@ -808,6 +943,38 @@
                 islandPlaced,
                 "posted Space drop and auto-fill a=\(String(describing: first.frame)) b=\(String(describing: second.frame)) companion=\(hub.tiling.companion.active)"
             )
+            if CommandLine.arguments.contains("--stress-chords") {
+                // Queue drag, key and release within a single paint interval. The
+                // gesture key must not arrive after the mouse-up it preceded.
+                var matched = 0
+                for i in 0..<24 {
+                    guard await reset(), await beginDrag(p) else {
+                        check(false, "chord setup \(i)")
+                        return
+                    }
+                    let pairing = i.isMultiple(of: 2)
+                    pointer(.leftMouseDragged, pairing ? edge : q, .maskControl)
+                    let code: CGKeyCode = pairing ? 48 : 49
+                    key(code, true, .maskControl)
+                    key(code, false, .maskControl)
+                    if !pairing { pointer(.leftMouseDragged, islandPoint, .maskControl) }
+                    pointer(.leftMouseUp, pairing ? edge : islandPoint, .maskControl)
+                    usleep(7000)
+                    await pause(48)
+                    await control(false)
+                    if await within(
+                        1100, { first.frame == Tile.left.frame(area) && second.frame == Tile.right.frame(area) })
+                    {
+                        matched += 1
+                    } else {
+                        print(
+                            "MISS overlapping chord \(i) pairing=\(pairing), first=\(String(describing: first.frame)) second=\(String(describing: second.frame))"
+                        )
+                    }
+                }
+                check(matched == 24, "\(matched)/24 back-to-back drag + Tab or Space + release")
+                return
+            }
             if CommandLine.arguments.contains("--stress-space") {
                 for i in 0..<30 {
                     guard await reset(), await beginDrag(p) else {
