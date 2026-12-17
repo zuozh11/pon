@@ -1,338 +1,471 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>窗屿 WindowIsle · 使用指南</title>
+<title>Pull</title>
 <link id="favicon" rel="icon" type="image/png" href="data:,">
 <style>
-*{box-sizing:border-box}
-:root{--paper:#f6f7fb;--card:#fff;--ink:#142039;--sub:#55657c;--faint:#78869b;--line:#dfe5ef;--tint:#1069d8;--wash:#e6f0ff;--top:#f6f7fbeb;--key:#fff;--shade:0 12px 36px #102e5610;--grad:#1979ef;scroll-padding-top:108px}
-:root[data-tone=night]{color-scheme:dark;--paper:#101319;--ink:#eff4ff;--card:#1b2029;--sub:#b7c2d6;--faint:#9aa9c2;--line:#303846;--tint:#83baff;--wash:#243d5e;--top:#101319eb;--key:#262d38;--shade:0 16px 44px #0003;--grad:#1779f1}
-*{scrollbar-width:thin}body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.68 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
-button,input,a{font:inherit;color:inherit}button,a{cursor:pointer}button{padding:0;border:0;background:none}button:enabled:hover,a:hover{color:var(--tint)}button:active{transform:translateY(1px)}:focus-visible{outline:3px solid #f9a14a;outline-offset:3px}[hidden]{display:none!important}
-.wrap{width:min(1170px,92%);margin:auto}header{background:var(--top);backdrop-filter:blur(22px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.bar,.brand,nav,.end,.row,.action,.metric,.screen-tabs,.step,.book{display:flex;align-items:center}
-.bar{justify-content:space-between;min-height:76px;gap:18px}.brand,.end,.row,.action,.step,.book{gap:12px}
-.brand img{width:50px;height:50px}.brand b{font-size:21px;letter-spacing:.01em}.brand small,.end small{font-size:13px;font-weight:550;color:var(--sub)}
-.end{gap:16px}.end button,.soft{border:1px solid var(--line);border-radius:22px;padding:7px 15px;font-size:13px;font-weight:550;background:var(--card)}
-nav{gap:30px}nav button{font-weight:560;font-size:14.5px;min-height:76px;position:relative;white-space:nowrap;color:var(--sub)}
-nav button[aria-selected=true]{color:var(--tint)}nav button[aria-selected=true]:after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:3px;border-radius:5px;background:var(--tint)}
-main{padding:clamp(34px,4vw,58px) 0 46px}h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.33;letter-spacing:-.025em}h1{font-size:clamp(28px,3.15vw,43px)}h2{font-size:24px}h3{font-size:17px}
-p,dd,li{color:var(--sub)}strong{color:var(--ink)}.lead{margin-top:10px;font-size:16px;max-width:740px}
-.eyebrow{font-weight:650;font-size:12px;letter-spacing:.13em;color:var(--tint);margin:0 0 12px;text-transform:uppercase}.pair{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(290px,1fr);align-items:center;gap:clamp(22px,3.3vw,44px);margin:30px 0}
-.film{border-radius:22px;overflow:hidden;background:#f7f9fd;box-shadow:0 0 0 1px var(--line),var(--shade);position:relative;isolation:isolate}video{width:100%;display:block;aspect-ratio:16/9}#filmCover{position:absolute;inset:0;display:grid;place-items:center;background:#0617310e;transition:background .16s}#filmCover:hover{background:#07153023}
-#filmCover svg{width:74px;height:74px;padding:23px;overflow:visible;border-radius:50%;background:#0a162dbf;backdrop-filter:blur(10px);box-shadow:0 8px 26px #1019313d;color:white;border:1px solid #ffffff52}
-.legend{justify-content:space-between;margin-top:14px;color:var(--sub);font-size:13px}.legend button,.link{color:var(--tint);font-weight:550}
-.chapters{display:grid;gap:12px}.step{border:1px solid var(--line);background:var(--card);text-align:left;padding:19px;border-radius:18px;align-items:flex-start;transition:background .16s,border-color .18s}
-.step[aria-pressed=true]{background:var(--wash);border-color:color-mix(in srgb,var(--tint) 40%,var(--line))}.number{display:grid;flex:none;place-items:center;background:var(--paper);border-radius:12px;width:38px;height:38px;color:var(--sub);font-weight:660;font-size:14px}
-.step[aria-pressed=true] .number{color:white;background:var(--grad)}.step b{font-size:17px;line-height:1.45}.step em{display:block;font-style:normal;font-size:14px;line-height:1.68;color:var(--sub);margin-top:4px}
-.tips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}.note,.panel,details{border-radius:17px;border:1px solid var(--line);background:var(--card);padding:21px 23px}
-.note p{font-size:14px;margin-top:9px}.note h3{font-size:16px}.note kbd{margin-right:7px}kbd,code{font:500 13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
-kbd{display:inline-block;min-width:28px;text-align:center;color:var(--ink);padding:3px 7px;background:var(--key);border:1px solid var(--line);border-radius:7px;box-shadow:0 1.5px var(--line);white-space:nowrap}
-code{overflow-wrap:anywhere;color:var(--ink)}.section-title{margin:37px 0 18px}.panel>:first-child{margin-top:0}summary{cursor:pointer;font-weight:600}details{margin-top:13px;padding:16px 21px}details p{margin-top:11px;font-size:14px}
-.explore{display:grid;grid-template-columns:1.7fr 1fr;gap:28px;align-items:center;margin-top:32px}.desk{position:relative;aspect-ratio:1.94;overflow:hidden;background-size:cover;background-position:center;box-shadow:var(--shade);border-radius:20px}
-.slot{position:absolute;display:grid;place-items:center;border-radius:12px;color:#15243b;font-weight:600;border:1px solid #ffffffc9;background:#f4f9ffc9;backdrop-filter:blur(9px);transition:all .25s cubic-bezier(.22,.75,.23,1);box-shadow:0 5px 18px #08153724;font-size:15px}
-.slot.hot{background:linear-gradient(140deg,#4aa4ffef,#146be8ee);color:white}.slot.hot:hover{color:white}.slot::before{content:'';position:absolute;left:12px;top:11px;border-radius:50%;background:#ff6858;width:7px;height:7px;box-shadow:11px 0 #ffbc43,22px 0 #41cb63}
-.island{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;border-radius:20px;padding:13px;margin-bottom:20px;background:#121316;box-shadow:0 6px 19px #0002}
-.cluster{display:grid;border-radius:9px;overflow:hidden;gap:2px;padding:2px;background:#242529;border:1px solid #515154;aspect-ratio:1.39}
-.cluster button{border-radius:5px;min-width:0;min-height:0;background:linear-gradient(160deg,#4c4e51,#292c30);box-shadow:inset 0 0 0 1px #fff1;transition:background .2s,opacity .2s}
-.cluster button:hover,.cluster button:focus-visible{box-shadow:inset 0 0 0 2px #ffffffb3;outline-offset:-3px}.cluster button[aria-pressed=true]{background:linear-gradient(140deg,#75b5ff,#0b6ee3);box-shadow:inset 0 0 0 1px #add4ff}
-.range{display:flex;gap:14px;align-items:center;font-size:14px;font-weight:550;margin-top:19px}.range input{width:auto;min-width:80px;flex:1;accent-color:var(--grad)}.range output{font-variant-numeric:tabular-nums;color:var(--tint);width:48px}
-.labcopy p{margin-top:9px}.labcopy .hint{border-top:1px solid var(--line);padding-top:20px;margin-top:20px;font-size:14px}.matrix,.report{border-spacing:0;width:100%;background:var(--card);border:1px solid var(--line);border-radius:17px;overflow:hidden;font-size:14px}
-td,th{text-align:left;vertical-align:middle;padding:15px 20px;border-bottom:1px solid var(--line);font-weight:450}th{color:var(--sub);font-weight:600;background:var(--wash)}tr:last-child td{border:0}td:first-child{color:var(--ink);font-weight:600;min-width:128px}td{color:var(--sub)}
-.gallery{display:grid;grid-template-columns:minmax(185px,.36fr) 1fr;gap:32px;align-items:start;margin-top:29px}.screen-tabs{flex-direction:column;align-items:stretch;gap:5px;padding:11px;border-radius:18px;border:1px solid var(--line);background:var(--card)}
-.screen-tabs button{padding:10px 14px;text-align:left;line-height:1.45;border-radius:10px;font-weight:550}.screen-tabs button[aria-pressed=true]{background:var(--wash);color:var(--tint)}
-.screenImage{display:block;width:100%;height:auto;border-radius:15px;box-shadow:var(--shade);border:1px solid var(--line)}.gallery .caption{margin:16px 0 0;color:var(--sub);font-size:14px}
-.metric{gap:15px;margin:28px 0;align-items:stretch}.metric article{background:var(--card);border:1px solid var(--line);padding:19px 21px;border-radius:16px;flex:1}.metric span{color:var(--sub);font-size:13px}.metric b{display:block;font:650 29px/1.4 -apple-system,sans-serif;margin-top:4px;letter-spacing:-.02em;color:var(--tint)}.report td:not(:first-child){font-variant-numeric:tabular-nums;white-space:nowrap}.foot{font-size:13px;padding:12px 2px}.book{justify-content:space-between;align-items:flex-start}.book p{margin:8px 0 0}.panel+.panel{margin-top:12px}
-footer{border-top:1px solid var(--line);padding:23px 0 42px;display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between;color:var(--sub);font-size:13px}
-@media(max-width:950px){.bar{gap:13px}.brand small,.end small{display:none}nav{gap:22px}.pair{grid-template-columns:1.55fr 1fr}.step{padding:13px;gap:9px}.step em{font-size:13px}.step b{font-size:15px}.number{width:32px;height:32px;font-size:13px}.tips{gap:11px}.note{padding:16px}.note h3{font-size:15px}.explore{grid-template-columns:1fr}.labcopy{max-width:620px;margin:auto}.metric{display:grid;grid-template-columns:1fr 1fr}.metric article{padding:15px}}
-@media(max-width:740px){.wrap{width:91%}.bar{flex-wrap:wrap;gap:0;padding-top:8px}.brand img{width:42px;height:42px}.brand b{font-size:19px}.brand small{display:inline}.brand{gap:7px}nav{width:100%;order:3;justify-content:space-between;gap:6px}nav button{min-height:47px;font-size:14px}.end button{padding:5px 12px}.pair,.tips,.gallery{grid-template-columns:1fr;gap:16px}.lead{font-size:15px}.film{border-radius:15px}.pair{margin:23px 0}.chapters{gap:8px}.step{padding:14px;gap:12px}.step em{margin-top:3px;font-size:14px}.note p{margin-top:6px}.tips{gap:9px}.screen-tabs{display:grid;grid-template-columns:repeat(3,1fr);padding:7px;gap:4px}.screen-tabs button{text-align:center;padding:8px 1px;font-size:13px}.slot{border-radius:8px;font-size:13px}.slot::before{transform:scale(.72);left:6px;top:7px}.desk{border-radius:13px}.report,table.matrix{font-size:13px;line-height:1.56}td,th{padding:11px 9px}td:first-child{min-width:90px}.metric b{font-size:23px}.metric span{font-size:12px}.metric{gap:10px}.book{flex-direction:column}.panel{padding:18px}.report td:not(:first-child){white-space:normal}.island{gap:5px;padding:9px;border-radius:13px}.end small{display:none}.legend{font-size:12px}#filmCover svg{width:52px;height:52px;padding:16px}.section-title{margin:28px 0 14px}h2{font-size:21px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.showcase{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,268px);padding:clamp(19px,4vw,42px);align-items:center;gap:clamp(22px,6vw,90px)}.showcase h3{display:flex;align-items:center;gap:12px;font-size:21px;margin-bottom:20px}.showcase h3 svg{flex:none}.showcase p{margin:0 0 14px}.showcase .action{margin-top:23px;flex-wrap:wrap}.showcase .link{font-size:14px}.showcase img{border-radius:17px;display:block;width:100%;background:var(--paper);box-shadow:0 0 0 1px var(--line),var(--shade)}:root[data-tone=night] .showcase img{background:#303035}
-.glyph{width:34px;height:34px;padding:6px;color:var(--ink);background:var(--wash);border-radius:10px}
-@media(max-width:740px){.showcase{grid-template-columns:1fr;padding:20px}.showcase h3{font-size:17px;gap:8px}.showcase img{width:min(268px,100%);margin:auto}footer{flex-wrap:wrap;gap:10px}.metric article{min-width:0}}
-h1{text-wrap:balance}.controls{margin-top:12px;gap:12px;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}.controls input{flex:1;min-width:30px;accent-color:var(--grad)}.controls button{color:var(--tint);font-weight:550;min-height:30px}.controls output{white-space:nowrap}.film video{cursor:pointer}
-@media(max-width:760px){.report th:not(:first-child){white-space:nowrap}.report td,.report th{padding:10px 7px}.controls{font-size:12px;gap:8px}}
-.panel p{margin-top:10px}details .report{margin-top:18px}.report{table-layout:fixed}.report th:first-child{width:38%}.report th:nth-child(2){width:15%}.report th:nth-child(n+3){width:23.5%}details{overflow-wrap:anywhere}
-@media(max-width:740px){.report th:first-child{width:36%}.report th:nth-child(2){width:14%}.report th:nth-child(n+3){width:25%}details .report{font-size:12px}details{padding:15px 13px}.report th,.report td{min-width:0!important;word-break:normal}.report td:not(:first-child){overflow-wrap:normal}details .report th,details .report td{padding-left:4px;padding-right:4px}}
-.report td:first-child{text-wrap:balance}
-</style></head>
+:root{color-scheme:light;--paper:#f8f8f5;--ink:#222221;--sub:#62615c;--line:#deded8;--card:#fff;--yellow:#ffd12c;--graphite:#20201e;--shadow:0 12px 36px #29220a10}
+:root[data-tone=night]{color-scheme:dark;--paper:#171716;--ink:#f8f8f4;--sub:#bebeb6;--line:#41413c;--card:#232321;--shadow:0 12px 40px #0003}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.58 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit;cursor:pointer}
+button{border:0;background:transparent;padding:0;font-weight:560}
+button:hover{filter:brightness(.95);text-decoration:underline;text-underline-offset:3px}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid #bd8411;outline-offset:3px}
+h1,h2,h3,p,dl,dd{margin:0}
+h1,h2,h3{line-height:1.24;letter-spacing:-.026em;text-wrap:balance}
+h1{font-size:clamp(28px,3.65vw,46px);font-weight:720}
+h2{font-size:clamp(21px,2.3vw,28px)}
+h3{font-size:17px}
+p,dd,small,footer{color:var(--sub)}
+.wrap{width:min(1150px,91%);margin:auto}
+.row,.brand,.tools,nav,.bar,footer{display:flex;align-items:center;gap:12px}
+header{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line)}
+.bar,footer{justify-content:space-between}
+.bar{min-height:74px}
+.brand{font-size:23px;font-weight:750;letter-spacing:-.03em;gap:8px}
+.brand img{width:46px;height:46px}
+.brand small{font-size:12px;font-weight:500;letter-spacing:0}
+nav{gap:4px}
+nav button,.tools button,.soft{font-size:14px;border-radius:11px;padding:8px 16px;white-space:nowrap}
+.tools button,.soft{background:var(--card);border:1px solid var(--line)}
+.tools{gap:7px}
+.tools button{padding:7px 12px;font-size:13px}
+nav button[aria-selected=true],.screen-tabs button[aria-pressed=true],.step[aria-pressed=true],.glyph,.slot.hot,#filmCover svg{background:var(--yellow);color:var(--graphite)}
+main{padding:clamp(28px,4vw,58px) 0 54px}
+.lead{margin-top:12px;max-width:840px;font-size:16px}
+.eyebrow{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:680}
+.eyebrow:before{content:"";width:20px;height:4px;border-radius:3px;background:var(--yellow)}
+.pair,.explore,.gallery,.showcase,.tips,.metric{display:grid;gap:clamp(18px,2.6vw,34px);margin-top:30px}
+.pair,.explore{grid-template-columns:1.9fr 1fr;align-items:center}
+.player{background:#151514;color:white;overflow:hidden;border-radius:20px;box-shadow:var(--shadow)}
+.film{position:relative}
+video{display:block;aspect-ratio:16/9;width:100%;object-fit:contain;cursor:pointer}
+#filmCover{position:absolute;inset:0;display:grid;place-items:center;background:#18150a0a}
+#filmCover svg{width:clamp(48px,6vw,74px);padding:clamp(14px,1.8vw,23px);border-radius:50%;box-shadow:0 6px 21px #17140c42}
+.controls{padding:10px 16px;gap:15px;font-size:13px;min-height:50px}
+.controls output{white-space:nowrap;font-variant-numeric:tabular-nums}
+.controls button{min-height:30px;white-space:nowrap}
+input[type=range]{width:0;flex:1;margin:0;accent-color:var(--yellow);min-height:28px}
+.player:fullscreen{display:flex;flex-direction:column;background:black;border-radius:0}
+.player:fullscreen .film{min-height:0;flex:1}
+.player:fullscreen video{height:100%}
+.chapters{display:grid;gap:10px}
+.step,.panel,.note,.metric article,dl,.screen-tabs{border:1px solid var(--line);background:var(--card);border-radius:17px}
+.step{text-align:left;padding:clamp(14px,1.5vw,21px);line-height:1.5}
+.step[aria-pressed=true]{border-color:var(--yellow)}
+.step b{font-size:17px}
+.step time{font:600 12px ui-monospace,monospace;margin-right:12px}
+.step span{display:block;font-size:14px;font-weight:430;margin-top:6px;color:var(--sub)}
+.step[aria-pressed=true] span{color:#413611}
+.step:hover{text-decoration:none;border-color:#c9a427}
+.tips{grid-template-columns:repeat(3,1fr);gap:15px}
+.note,.panel,.metric article{padding:22px}
+.note p,.panel p,.labcopy p{margin-top:9px;font-size:14px}
+.showcase{grid-template-columns:1fr minmax(244px,314px);align-items:center;padding:clamp(22px,4vw,52px);gap:7%}
+.showcase h2{margin-bottom:18px}
+.glyph{width:36px;flex:none;border-radius:10px;padding:7px}
+.showcase img,.screenImage{display:block;width:100%;height:auto;border-radius:16px;box-shadow:var(--shadow);outline:1px solid var(--line)}
+.showcase img{max-width:314px;justify-self:center}
+.action{margin-top:22px;flex-wrap:wrap;gap:18px;font-size:14px}
+.desk{position:relative;aspect-ratio:1.94;background-size:cover;background-position:center;border-radius:18px;box-shadow:var(--shadow)}
+.slot{position:absolute;background:#fffffff0;color:var(--graphite);border-radius:11px;border:1px solid #ffffff8f;box-shadow:0 4px 12px #0001;transition:width .2s,height .2s,top .2s,left .2s}
+.slot:before{content:"";position:absolute;top:10px;left:12px;width:7px;height:7px;background:#ff6057;border-radius:50%;box-shadow:11px 0 #ffa622,22px 0 #29c840}
+.range{margin-top:14px;font-size:14px}
+.range output{font-variant-numeric:tabular-nums;min-width:3em}
+.island{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;border-radius:17px;background:#1d1d1c;padding:12px;margin-bottom:20px}
+.cluster{display:grid;grid-template-rows:1fr 1fr;aspect-ratio:1.32;gap:2px;border:1px solid #65655d;border-radius:9px;padding:2px}
+.cluster button{background:linear-gradient(145deg,#575753,#393939);border-radius:5px}
+.cluster button[aria-pressed=true]{background:var(--yellow)}
+.cluster button:focus-visible{outline:2px solid white;outline-offset:0}
+.labcopy h2{font-size:21px}
+.labcopy .hint{margin:19px 0;border-top:1px solid var(--line);padding-top:16px}
+.section-title{margin:40px 0 17px}
+dl>div{display:grid;grid-template-columns:minmax(105px,19%) 1fr;gap:15px;padding:16px 22px;font-size:14px}
+dl>div+div{border-top:1px solid var(--line)}
+dt{font-weight:600}
+.gallery{grid-template-columns:minmax(190px,.29fr) 1fr;align-items:start}
+.screen-tabs{display:grid;padding:10px;gap:4px}
+.screen-tabs button{padding:9px 13px;text-align:left;border-radius:10px;font-size:14px}
+#message{font-size:14px;margin:16px 6px 0}
+.metric{grid-template-columns:repeat(4,1fr);gap:14px}
+.metric span{font-size:14px;font-weight:550}
+.metric b{display:block;font-size:clamp(23px,2.5vw,31px);letter-spacing:-.04em;margin:6px 0}
+.foot{margin:14px 0;font-size:13px}
+footer{border-top:1px solid var(--line);padding:20px 0 34px;font-size:13px}
+@media(max-width:990px){
+  .brand small{display:none}nav button{padding:8px 10px}
+  .pair{grid-template-columns:1.5fr 1fr}.explore{grid-template-columns:1fr}
+  .step{padding:12px}.step span{font-size:13px}.step b{font-size:15px}
+  .labcopy{width:min(520px,100%);margin:auto}.metric{grid-template-columns:1fr 1fr}
+}
+@media(max-width:780px){
+  .bar{flex-wrap:wrap;padding:8px 0;gap:6px}.brand img{width:39px;height:39px}.brand{font-size:20px}
+  nav{order:3;width:100%;justify-content:space-between}
+  nav button{flex:1;padding:7px 2px;font-size:13px}.tools button{padding:5px 10px}
+  .pair,.tips,.gallery,.showcase{grid-template-columns:1fr;gap:16px;margin-top:22px}
+  .screen-tabs{grid-template-columns:repeat(3,1fr);gap:3px;padding:6px}
+  .screen-tabs button{padding:7px 2px;text-align:center;line-height:1.3;font-size:13px}
+  .chapters{gap:8px}.note,.panel,.metric article{padding:16px}
+  .player,.desk{border-radius:13px}.controls{padding:7px 10px;gap:9px;font-size:12px;min-height:42px}
+  .slot{border-radius:7px;font-size:12px}.slot:before{transform:scale(.68);top:5px;left:5px}
+  .island{gap:5px;padding:8px}.lead{font-size:15px}
+  dl>div{padding:14px;gap:4px;grid-template-columns:1fr}
+}
+@media(max-width:470px){
+  .metric{grid-template-columns:1fr}.screen-tabs{grid-template-columns:repeat(2,1fr)}
+  .desk{aspect-ratio:1.55}.controls{gap:7px}.controls output{font-size:11px}
+  .slot{font-size:11px}.slot:before{top:3px}
+  .island{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .cluster{aspect-ratio:1.48}
+}
+@media(min-width:991px) and (max-width:1220px){.explore{grid-template-columns:1fr minmax(380px,41%)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
 <body>
-<header><div class="bar wrap">
-  <div class="brand"><img id="icon" alt=""><b>窗屿</b><small>WindowIsle</small></div>
-  <nav role="tablist" aria-label="使用指南">
-    <button id="t0" role="tab" aria-controls="guide" aria-selected="true">快速上手</button>
-    <button id="t1" role="tab" aria-controls="lab" aria-selected="false">试试分屏</button>
-    <button id="t2" role="tab" aria-controls="screens" aria-selected="false">设置一览</button>
-    <button id="t3" role="tab" aria-controls="report" aria-selected="false">验收与回退</button>
-  </nav>
-  <div class="end"><small>1.0.0</small><button id="theme" type="button">深色外观</button></div>
-</div></header>
+<header>
+  <div class="bar wrap">
+    <div class="brand"><img id="icon" alt=""><b>Pull</b><small>1.1.0</small></div>
+    <nav role="tablist" data-label="title">
+      <button role="tab" id="t0" aria-controls="guide" data-text="t0"></button>
+      <button role="tab" id="t1" aria-controls="lab" data-text="t1"></button>
+      <button role="tab" id="t2" aria-controls="screens" data-text="t2"></button>
+      <button role="tab" id="t3" aria-controls="report" data-text="t3"></button>
+    </nav>
+    <div class="tools">
+      <button id="language" data-text="language"></button>
+      <button id="theme"></button>
+    </div>
+  </div>
+</header>
 <main class="wrap">
 <section id="guide" role="tabpanel" aria-labelledby="t0">
-  <p class="eyebrow">24 秒上手</p>
-  <h1>拖起一扇窗，给它找个搭档。</h1>
-  <p class="lead">按住 Control，从窗口正中央起拖。移到边缘直接松手，只摆好这一扇。想再放一扇，轻按 Tab。</p>
+  <p class="eyebrow" data-text="tour"></p>
+  <h1 data-text="headline"></h1>
+  <p class="lead" data-text="intro"></p>
   <div class="pair">
     <div>
-      <div class="film">
-        <video id="movie" muted playsinline preload="metadata" aria-label="24 秒操作演示，含键位字幕"></video>
-        <button id="filmCover" aria-label="播放操作演示"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 4Q5 1 8 2.8L22 11Q24 12 22 13L8 21.2Q5 23 5 20Z"/></svg></button>
+      <div id="player" class="player">
+        <div class="film">
+          <video id="movie" muted playsinline preload="metadata" data-label="movie"></video>
+          <button id="filmCover"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 4Q5 1 8 2.8L22 11Q24 12 22 13L8 21.2Q5 23 5 20Z"/></svg></button>
+        </div>
+        <div class="row controls" id="controls">
+          <button id="playPause"></button>
+          <input id="timeBar" data-label="progress" type="range" min="0" max="24" step=".05" value="0">
+          <output id="timeRead" for="timeBar">0:00 / 0:24</output>
+          <button id="restart" data-text="replay"></button>
+          <button id="large"></button>
+        </div>
       </div>
-      <div class="row controls" id="controls" hidden>
-        <button id="playPause" aria-label="播放或暂停">暂停</button>
-        <input id="timeBar" aria-label="演示进度（秒）" type="range" min="0" max="24" step=".05" value="0">
-        <output id="timeRead" for="timeBar">0:00 / 0:24</output>
-        <button id="large" aria-label="全屏播放">全屏</button>
-      </div>
-      <div class="row legend"><span>原生控件演示 · 示例窗口 · 无声</span><button id="restart">↺ 从头播放</button></div>
-      <p id="noVideo" hidden>浏览器没有启用 H.264 播放。可用 QuickTime 打开随附的「窗屿-24秒上手.mp4」。</p>
+      <p id="noVideo" hidden data-text="error"></p>
     </div>
-    <div class="chapters" aria-label="选择演示章节">
-      <button class="step" aria-pressed="true"><span class="number">01</span><span><b>贴边后按 Tab</b><em>继续按 Tab 换窗，⇧Tab 往回选。松开鼠标，两窗一起落位。</em></span></button>
-      <button class="step" aria-pressed="false"><span class="number">02</span><span><b>按一下空格，把岛带到手边</b><em>拖进布局格，或选下方的收藏。核对位置后松手。</em></span></button>
-      <button class="step" aria-pressed="false"><span class="number">03</span><span><b>按住 ⌘Tab，用方向键并排</b><em>暖光是出发窗，蓝色是选中窗。方向键决定蓝色窗口放在哪边。</em></span></button>
+    <div class="chapters" role="group" data-label="chapters">
+      <button class="step"><time datetime="PT0S">0:00</time><b data-text="pair"></b><span data-text="pairHint"></span></button>
+      <button class="step"><time datetime="PT8S">0:08</time><b data-text="quick"></b><span data-text="quickHint"></span></button>
+      <button class="step"><time datetime="PT16S">0:16</time><b data-text="mission"></b><span data-text="missionHint"></span></button>
     </div>
   </div>
   <div class="tips">
-    <article class="note"><h3><kbd>⌥</kbd> 暂时不吸附</h3><p>Control 移动途中按住 Option，自由摆放。按 Esc 取消这次拖动。</p></article>
-    <article class="note"><h3>接缝白条</h3><p>拖动白条，同一行或列跟着调整。拖动分屏窗到另一格，看到双箭头时松手换位。</p></article>
-    <article class="note"><h3>菜单栏里的「撤销」</h3><p>一次撤销整组操作。想临时铺满一扇窗，选「临时独享」，再选一次回到原比例。</p></article>
+    <article class="note"><h3 data-text="bypass"></h3><p data-text="bypassHint"></p></article>
+    <article class="note"><h3 data-text="swap"></h3><p data-text="swapHint"></p></article>
+    <article class="note"><h3 data-text="undo"></h3><p data-text="undoHint"></p></article>
   </div>
-  <h2 class="section-title">第一次打开</h2>
-  <div class="panel showcase"><div><h3>
-    <svg viewBox="0 0 19 18" fill="none" stroke="currentColor" stroke-width="1.55" class="glyph" aria-hidden="true"><rect x="1" y="2" width="7" height="12" rx="1.8"/><rect x="11" y="4" width="7" height="12" rx="1.8"/><path d="M1.7 9.7C4 9.3 5.5 11.3 7.7 10.8M11.1 10.5C13 10.4 15.9 7.9 17.6 8.8" stroke-width="1.25"/></svg>
-    在 Mac 菜单栏找到双窗图标</h3>
-    <p>先点一下想要摆放的窗口，再点菜单栏里的双窗图标。面板上方会显示应用名，下面是常用布局。点选一个小图，就能把这扇窗放到对应位置。</p>
-    <p>右键点图标，可以暂停窗屿，或单独关闭某个功能。打开「设置」能调整窗口间距、拖动区域、快捷键和应用例外。</p>
-    <p>窗屿常驻菜单栏，不占用程序坞。再次打开「应用程序」里的 WindowIsle 也能进设置。</p>
-    <div class="action"><button class="soft" data-for="screens">查看九个设置页</button><button class="link" data-for="lab">练习分屏 →</button></div>
-    </div><img id="menuPreview" alt="窗屿菜单栏操作面板，当前窗口为演示应用 IsleNotes"></div>
+  <div class="panel showcase">
+    <div>
+      <h2 class="row">
+        <svg viewBox="0 0 18 18" class="glyph" aria-hidden="true">
+          <rect x="1.5" y="6.5" width="10" height="10" rx="2.4" fill="currentColor"/>
+          <path d="M4.25 2.25H11.75C14.25 2.25 15.75 3.75 15.75 6.25V13.75" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.5"/>
+        </svg>
+        <span data-text="menuTitle"></span>
+      </h2>
+      <p data-text="menuHint"></p><p data-text="menuMore"></p>
+      <div class="row action">
+        <button class="soft" data-for="screens" data-text="seeSettings"></button>
+        <button data-for="lab"><span data-text="t1"></span> →</button>
+      </div>
+    </div>
+    <img id="menuPreview" width="314" height="413" alt="">
+  </div>
 </section>
 <section id="lab" role="tabpanel" aria-labelledby="t1" hidden>
-  <p class="eyebrow">分屏练习</p><h1>选一格，看看窗口怎么摆。</h1>
-  <p class="lead">在下方分屏岛里点选位置。蓝色代表正在拖动的窗口。这里的操作只改变演示画面。</p>
+  <p class="eyebrow" data-text="island"></p>
+  <h1 data-text="labTitle"></h1>
+  <p class="lead" data-text="labIntro"></p>
   <div class="explore">
-    <div><div class="desk" id="desk" aria-label="分屏结果预览"></div>
-      <label class="range">窗口间距<input type="range" min="4" max="24" step="2" value="10" id="gap" aria-label="窗口间距"><output id="pt" for="gap">10 点</output></label>
+    <div>
+      <div class="desk" id="desk" role="group" data-label="preview"></div>
+      <label class="row range"><span data-text="gap"></span>
+        <input type="range" min="4" max="24" step="2" value="10" id="gap" data-label="gap">
+        <output id="pt" for="gap"></output>
+      </label>
     </div>
     <div class="labcopy">
-      <div class="island" id="picker" aria-label="四组分屏布局"></div>
+      <div class="island" id="picker" role="group" data-label="picker"></div>
       <h2 id="choice" aria-live="polite"></h2><p id="why"></p>
-      <p class="hint">在真实桌面上，也可以直接拖标题栏到顶部中央打开分屏岛。选好一格后，在空位点候选窗，或用 Tab 选窗、↑ ↓ 切格、回车放入。同一应用有多扇窗口时，卡片会尝试显示窗口标题。</p>
-      <button id="reset" class="soft" style="margin-top:14px">恢复示例</button>
+      <div class="hint"><p data-text="activate"></p><p data-text="fill"></p></div>
+      <button id="reset" class="soft" data-text="reset"></button>
     </div>
   </div>
-  <h2 class="section-title">记住这几个动作</h2>
-  <table class="matrix"><tbody>
-    <tr><td>移动与缩放</td><td>按住 ⌃，中间移动，四边单向缩放，四角同时调宽高。起拖位置决定动作，原地单击仍交给原应用。</td></tr>
-    <tr><td>左右和四角</td><td>边缘左右半屏，四角四分屏。沿侧边靠近上端或下端可选上下半屏。</td></tr>
-    <tr><td>顶部和底部</td><td>顶部铺满，顶部正中展开分屏岛。底边分三段，沿底边从外侧滑到中间可选三分之二。</td></tr>
-    <tr><td>调度中心</td><td>轻按 ⌘Tab 回到上一扇窗。按下 ⌘Tab 并按住 ⌘，用 Tab、⇧Tab 或鼠标选窗。重复按同一方向键取消并排，松开 ⌘ 确认，Esc 取消。</td></tr>
-    <tr><td>关闭与退出</td><td>调度中心里指向窗口，用 × 或 ⌘W 关闭它。⌘Q 请求退出该应用，<strong>会影响该应用的所有窗口。</strong>这两个功能可分别关闭。</td></tr>
-    <tr><td>收藏布局</td><td>摆好窗口，在「布局收藏」勾选成员并命名。以后拖其中一扇按空格，选择同屏窗口齐全的收藏。最多显示三个，不会自行打开应用。</td></tr>
-  </tbody></table>
+  <h2 class="section-title" data-text="gestures"></h2>
+  <dl>
+    <div><dt data-text="drag"></dt><dd data-text="dragHint"></dd></div>
+    <div><dt data-text="sides"></dt><dd data-text="sidesHint"></dd></div>
+    <div><dt data-text="edges"></dt><dd data-text="edgesHint"></dd></div>
+    <div><dt>⌘Tab</dt><dd><span data-text="switchHint"></span> <span data-text="arrows"></span></dd></div>
+    <div><dt>⌘W / ⌘Q</dt><dd><p data-text="close"></p><p data-text="quit"></p><strong data-text="quitHint"></strong></dd></div>
+    <div><dt data-text="layouts"></dt><dd data-text="savedHint"></dd></div>
+  </dl>
 </section>
 <section id="screens" role="tabpanel" aria-labelledby="t2" hidden>
-  <p class="eyebrow">九个设置页</p><h1>按自己的习惯来。</h1>
-  <p class="lead">点选页面，右上角可以切换浅色或深色。这些画面取自原生设置窗口，使用演示偏好。</p>
-  <div class="gallery"><div><div class="screen-tabs" id="screenButtons"></div><p class="caption" id="message"></p></div><img id="screen" class="screenImage" width="936" height="720" alt="窗屿概览"></div>
+  <p class="eyebrow">Pull 1.1.0</p>
+  <h1 data-text="screensTitle"></h1>
+  <p class="lead" data-text="screensHint"></p>
+  <div class="gallery">
+    <div><div class="screen-tabs" id="screenButtons" role="group" data-label="screensTitle"></div>
+      <p id="message" aria-live="polite"></p></div>
+    <img id="screen" class="screenImage" width="936" height="720" alt="">
+  </div>
 </section>
 <section id="report" role="tabpanel" aria-labelledby="t3" hidden>
-  <p class="eyebrow">WindowIsle 1.0.0 · 2026 年 12 月 17 日</p><h1>在这台 Mac 上的表现</h1>
-  <p class="lead">Apple M5 Pro，macOS 27.2.1。下表是正式安装版的表现。展开下方详情可看优化验收版的测量结果。手势由程序发送，目标是真实的专用测试窗口。</p>
+  <p class="eyebrow">Pull 1.1.0</p>
+  <h1 data-text="performance"></h1>
+  <p class="lead" data-text="verified"></p>
   <div class="metric">
-    <article><span>后台冷启动 CPU</span><b>0.138%</b><span>60.22 秒均值 · 单核</span></article>
-    <article><span>冷启动后物理内存</span><b>19.14 MiB</b><span>未打开设置窗口</span></article>
-    <article><span>拖动更新中位数</span><b>10.14 ms</b><span>系统窗口服务读回</span></article>
-    <article><span>轻按 ⌘Tab</span><b>9.98 ms</b><span>松键到应用激活中位数</span></article>
+    <article><span data-text="cpu"></span><b>0.149%</b><small data-text="cpuNote"></small></article>
+    <article><span data-text="memory"></span><b>19.11 MiB</b><small data-text="memoryNote"></small></article>
+    <article><span data-text="moveTime"></span><b>11.00 ms</b><small data-text="moveTimeNote"></small></article>
+    <article><span data-text="tabTime"></span><b>9.32 ms</b><small data-text="tabTimeNote"></small></article>
   </div>
-  <h2 class="section-title">正式版 · 独立进程测量</h2>
-  <table class="report"><thead><tr><th>测试项</th><th>次数</th><th>中位数</th><th>95 分位</th></tr></thead><tbody>
-      <tr><td>移动 · 辅助功能读回</td><td>40</td><td>2.35 ms</td><td>5.55 ms</td></tr>
-      <tr><td>移动 · 窗口服务读回</td><td>40</td><td>10.14 ms</td><td>14.69 ms</td></tr>
-      <tr><td>左上角反向缩放</td><td>36</td><td>9.14 ms</td><td>17.94 ms</td></tr>
-      <tr><td>短按 ⌘Tab 切换应用</td><td>18</td><td>9.98 ms</td><td>14.10 ms</td></tr>
-      <tr><td>鼠标移入到白条出现</td><td>8</td><td>92.65 ms</td><td>93.95 ms</td></tr>
-    </tbody></table>
-  <p class="foot">读回以系统报告为准。鼠标硬件和显示器像素的延时未包含在内。短样本只反映本次环境，应用的窗口数、尺寸和响应速度都会影响实际表现。</p>
-  <div class="panel"><h3>连续拖动和日常使用</h3>
-  <p>600 次连续移动，投递频率约 271.2 Hz。松手后 2.24 毫秒读到最后位置。拖动分隔条 72 点后立即移开鼠标，窗口停留在松手时的位置。</p>
-  <p>移动、缩放、随手岛、搭档预览、贴边、短按切换与分隔条测试后，进程累计峰值 32.9 MiB。打开九个设置页并关闭，重复三轮后，峰值为 177.0 MiB。静置 60.22 秒，CPU 均值 0.154%，末次物理占用 62.84 MiB。</p>
-  <p>这两轮空闲采样记录到的处理器包空闲唤醒分别为 2 次和 0 次，中断唤醒分别为 123 次和 122 次。只统计窗屿进程。</p></div>
-  <details><summary>优化验收版的分屏与调度中心计时</summary><p>这一轮还测了首次预览和系统调度中心入场。长按包括默认的 180 毫秒等待。短按以指定窗口成为焦点为准，和上表的应用激活时间略有不同。</p>
-  <table class="report"><thead><tr><th>测试项</th><th>次数</th><th>中位数</th><th>95 分位</th></tr></thead><tbody>
-      <tr><td>移动 · 辅助功能读回</td><td>32</td><td>3.86 ms</td><td>5.99 ms</td></tr>
-      <tr><td>移动 · 窗口服务读回</td><td>32</td><td>14.27 ms</td><td>20.33 ms</td></tr>
-      <tr><td>右下角反向缩放</td><td>24</td><td>5.22 ms</td><td>9.59 ms</td></tr>
-      <tr><td>边缘预览开始显现</td><td>12</td><td>18.54 ms</td><td>21.04 ms</td></tr>
-      <tr><td>松手到单窗吸附</td><td>12</td><td>74.80 ms</td><td>100.96 ms</td></tr>
-      <tr><td>短按 ⌘Tab 切换窗口</td><td>18</td><td>20.98 ms</td><td>25.09 ms</td></tr>
-      <tr><td>长按到检测出调度中心</td><td>5</td><td>217.80 ms</td><td>218.98 ms</td></tr>
-      <tr><td>长按到目标缩略窗就位</td><td>5</td><td>383.51 ms</td><td>390.85 ms</td></tr>
-    </tbody></table>
-  <p>整轮优化验收版性能测试峰值 26.8 MiB。连续展开分屏岛、预览并取消 80 次后占用 19.06 MiB，四个可复用面板均已隐藏。指定客户端暂停响应时，普通点击处理约 0.932 毫秒，Control 点击约 26.77 毫秒后放行。</p></details>
-  <details><summary>通过的检查与尚未验证的环境</summary>
-    <p>44 项单元测试和 9 轮桌面回放中的 198 项检查通过。后者包含重复的环境和恢复检查。另测 36 轮取消移动后立即反向缩放，确认真实窗口、九宫格边缘和下一次拖动都保持一致。</p>
-    <p>桌面回放使用内建屏。另测了双屏、负坐标和不同尺寸的几何计算。未覆盖真实跨屏拖动、每一种鼠标与应用组合、整机重启、睡眠唤醒与多天驻留。</p>
-  </details>
-  <h2 class="section-title">如何交还原工具</h2>
-  <div class="panel"><h3>想暂时不用窗口管理</h3><p>从菜单栏选择「暂停窗屿」。暂停期间旧工具仍保持暂停，点恢复即可继续。</p></div>
-  <div class="panel"><h3>想切回原来的三个工具</h3><p>从菜单栏选择「退出并交还」，或右键选择「退出窗屿并恢复旧工具」。只重启本次被接管的程序和服务。原应用、Hammerspoon 配置和启动文件都留在原处。</p><p>若曾强制结束窗屿，双击随附的「恢复原工具.command」可读取同次开机的恢复记录。以后重新打开 WindowIsle 就能再次接管。</p></div>
-  <div class="panel"><h3>权限与登录</h3><p>这台 Mac 沿用 EdgeIsland 的本地签名，系统权限列表可能显示旧名称。辅助功能用于控制窗口，缩略图需要屏幕录制权限。关闭或拒绝缩略图时用应用图标代替。所有窗口预览只保留在内存中。</p>
-  <p>本次未开启新的登录项。如果希望以后登录后直接使用窗屿，可在「通用」中打开「登录时启动」。系统平铺和其他窗口工具的设置保持原样。</p></div>
-  <details><summary>版本与兼容性</summary><p>安装位置为 <code>/Applications/WindowIsle.app</code>。源码仓库为 <code>~/workspace/zuozhi/window-isle</code>，与原来三个仓库同级。本地签名没有进行 Apple 公证。系统调度中心、窗口身份及部分光标效果使用可选的私有接口，系统更新后需回归验证。</p></details>
+  <p class="foot" data-text="scope"></p>
+  <h2 class="section-title" data-text="install"></h2>
+  <div class="panel"><p data-text="sign"></p><p data-text="legacy"></p></div>
 </section>
 </main>
-<footer class="wrap"><span>窗屿 WindowIsle 1.0.0 · 本机使用指南</span><span>2026 年 12 月 17 日 · 离线可用</span></footer>
+<footer class="wrap"><span>Pull 1.1.0</span><span data-text="offline"></span></footer>
 <script>
+const copy = __COPY__;
 const media = __LOCAL_MEDIA__;
-const $=id=>document.getElementById(id);
-const tabs=Array.from(document.querySelectorAll('nav button'));
-const parts=Array.from(document.querySelectorAll('.step'));
-const video=$('movie');
+const $ = id => document.getElementById(id);
+const root = document.documentElement;
+const tabs = Array.from(document.querySelectorAll('nav button'));
+const parts = Array.from(document.querySelectorAll('.step'));
+const video = $('movie');
+const player = $('player');
+let lang = /^zh\b/i.test(navigator.language) ? 'zh-Hans' : 'en';
+let night = matchMedia('(prefers-color-scheme:dark)').matches;
+let t = copy[lang];
+
 function selectPage(key) {
-  tabs.forEach((tab,i)=>{
-    const active=tab.getAttribute('aria-controls')===key;
-    tab.setAttribute('aria-selected',active);
-    tab.tabIndex=active?0:-1;
-    $(tab.getAttribute('aria-controls')).hidden=!active;
+  for (const tab of tabs) {
+    const page = tab.getAttribute('aria-controls');
+    const active = page === key;
+    tab.setAttribute('aria-selected', active);
+    tab.tabIndex = active ? 0 : -1;
+    $(page).hidden = !active;
+  }
+  if (key !== 'guide') video.pause();
+  window.scrollTo(0, 0);
+}
+
+function navigate(event, index, count, move) {
+  const next = {ArrowLeft:index-1, ArrowRight:index+1, ArrowUp:index-1, ArrowDown:index+1, Home:0, End:count-1}[event.key];
+  if (next === undefined || event.metaKey || event.altKey || event.ctrlKey) return;
+  event.preventDefault();
+  move((next+count)%count);
+}
+tabs.forEach((tab,i) => {
+  tab.onclick = () => selectPage(tab.getAttribute('aria-controls'));
+  tab.onkeydown = e => navigate(e,i,tabs.length,j => { tabs[j].click(); tabs[j].focus(); });
+});
+document.querySelectorAll('[data-for]').forEach(b => {
+  b.onclick = () => {
+    selectPage(b.dataset.for);
+    document.querySelector('nav [aria-selected=true]').focus();
+  };
+});
+
+function syncPlayer() {
+  const time = video.currentTime;
+  const finished = video.ended || time >= 24;
+  const label = video.paused ? (finished ? t.replay : t.play) : t.pause;
+  $('playPause').textContent = label;
+  $('filmCover').hidden = !video.paused;
+  $('filmCover').setAttribute('aria-label', label);
+  $('timeBar').value = time;
+  $('timeRead').value = '0:' + String(Math.floor(time)).padStart(2,'0') + ' / 0:24';
+  parts.forEach((b,i) => b.setAttribute('aria-pressed', i === Math.min(2,Math.floor(time/8))));
+}
+
+function play(time) {
+  if (time !== undefined) video.currentTime = time;
+  syncPlayer();
+  video.play().catch(error => {
+    if (error.name !== 'AbortError') $('noVideo').hidden = false;
   });
-  if (key!=='guide') video.pause();
-  window.scrollTo(0,0);
 }
-tabs.forEach((item,i)=>{
-  item.onclick=()=>selectPage(item.getAttribute('aria-controls'));
-  item.onkeydown=e=>{
-    const next=({ArrowLeft:(i+tabs.length-1)%tabs.length,ArrowRight:(i+1)%tabs.length,Home:0,End:tabs.length-1})[e.key];
-    if(next!==undefined){e.preventDefault();tabs[next].click();tabs[next].focus()}
-  }
+function toggleVideo() {
+  if (!video.paused) video.pause();
+  else play(video.ended || video.currentTime >= 24 ? 0 : undefined);
+}
+for (const type of ['timeupdate','play','pause','ended','loadedmetadata']) video.addEventListener(type, syncPlayer);
+video.onerror = () => { $('noVideo').hidden = false; };
+video.onclick = $('filmCover').onclick = $('playPause').onclick = toggleVideo;
+$('timeBar').oninput = e => { video.currentTime = Number(e.target.value); syncPlayer(); };
+$('restart').onclick = () => play(0);
+parts.forEach((item,i) => item.onclick = () => {
+  const top = player.getBoundingClientRect().top;
+  const header = document.querySelector('header').getBoundingClientRect().bottom;
+  if (top < header || top + player.offsetHeight > innerHeight) window.scrollTo(0,scrollY+top-header-10);
+  play(i*8);
 });
-document.querySelectorAll('[data-for]').forEach(item=>item.onclick=()=>selectPage(item.dataset.for));
-$('icon').src=media.icon;
-$('favicon').href=media.icon;
-video.poster=media.poster;
-function chapter(n){parts.forEach((b,i)=>b.setAttribute('aria-pressed',i===n))}
-let playRequest=0;
-async function play(n=0){
-  const request=++playRequest;
-  if(n!==null)chapter(n);
-  const bounds=video.getBoundingClientRect(),top=document.querySelector("header").getBoundingClientRect().bottom;
-  if(bounds.top<top||bounds.bottom>innerHeight){
-    window.scrollTo({top:scrollY+bounds.top-top-12,behavior:"instant"});
-  }
+function syncFullscreen() {
+  $('large').textContent = document.fullscreenElement ? t.exit : t.full;
+}
+document.addEventListener('fullscreenchange',syncFullscreen);
+$('large').hidden = !(player.requestFullscreen || video.webkitEnterFullscreen);
+$('large').onclick = async () => {
   try {
-    if(n!==null)video.currentTime=n*8;
-    await video.play();
-  } catch(err){
-    if(request===playRequest && err.name!=="AbortError")$('noVideo').hidden=false;
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (player.requestFullscreen) await player.requestFullscreen();
+    else video.webkitEnterFullscreen();
+  } catch {
+    if (video.webkitSupportsFullscreen) video.webkitEnterFullscreen();
+    else $('large').hidden = true;
   }
-}
-function toggleVideo(){if(video.ended||video.currentTime>=video.duration-.025)play(0);else if(video.paused)play(null);else video.pause()}
-function markPlaying(){
-  const paused=video.paused;
-  $('controls').hidden=false;
-  $('filmCover').hidden=!paused;
-  $('playPause').textContent=paused?'播放':'暂停';
-  $('filmCover').setAttribute('aria-label',paused&&video.currentTime&&!video.ended?'继续播放操作演示':'播放操作演示')
-}
-video.onplay=markPlaying;
-video.onpause=markPlaying;
-video.onended=markPlaying;
-video.ontimeupdate=()=>{
-  chapter(Math.min(2,Math.floor(video.currentTime/8)));
-  $('timeBar').value=video.currentTime;
-  $('timeRead').value='0:'+String(Math.floor(video.currentTime)).padStart(2,'0')+' / 0:24';
 };
-video.onerror=()=>{$('noVideo').hidden=false};
-video.src=media.movie;
-video.onclick=toggleVideo;
-$('filmCover').onclick=toggleVideo;
-$('playPause').onclick=toggleVideo;
-$('timeBar').oninput=e=>{video.currentTime=Number(e.target.value);video.ontimeupdate()};
-$('large').hidden=!(video.requestFullscreen||video.webkitEnterFullscreen);
-$('large').onclick=async()=>{
-  try{if(video.requestFullscreen)await video.requestFullscreen();else video.webkitEnterFullscreen()}
-  catch{$('large').hidden=true}
-};
-$('restart').onclick=()=>play(0);
-parts.forEach((item,i)=>item.onclick=()=>play(i));
-const pages=[
- ['home','概览','按播放键看组合操作。右侧开关能独立控制三项核心功能。'],
- ['move','移动与缩放','中央移动区按宽高各 25% 起步。可调 15% 到 50%，也可以开启靠中缝缩放联动。'],
- ['snap','分屏与补位','在岛上滑过各格测试预览。可以调整触发范围、窗口间距、候选补位和换位。'],
- ['switch','调度中心','默认长按 180 毫秒。暖光、高亮、应用图标、关闭和退出可以独立设置。'],
- ['layouts','布局收藏','先在实际桌面摆好窗口，再勾选成员、命名。窗口标题和预览不会存入收藏。'],
- ['shortcuts','快捷键','默认不占用额外快捷键。点「录制」后按组合键，Esc 取消，删除键清除。'],
- ['ignore','应用例外','将游戏、远程桌面等应用加入例外，保留原来的操作习惯。'],
- ['general','通用','在这里检查权限、登录启动和接管选项。示例图用的是空白设置，本机安装时启用了临时接管。'],
- ['about','关于窗屿','复制诊断信息时，只包含版本、屏幕数量和运行状态等信息。']
+
+const pages = ['home','move','snap','switch','layouts','shortcuts','ignore','general','about'];
+let selectedPage = 0;
+const screenButtons = pages.map((name,i) => {
+  const button = document.createElement('button');
+  button.dataset.text = name;
+  button.onclick = () => { selectedPage = i; showScreen(); };
+  button.onkeydown = e => navigate(e,i,pages.length,j => { screenButtons[j].click(); screenButtons[j].focus(); });
+  $('screenButtons').appendChild(button);
+  return button;
+});
+function screenshot(name) {
+  return media[lang][(night ? 'dark-' : 'light-') + name];
+}
+function showScreen() {
+  const page = pages[selectedPage];
+  $('screen').alt = ['Pull', t[page], night ? t.dark : t.light].join(' · ');
+  $('screen').src = screenshot(page);
+  $('message').textContent = t[page + 'Note'];
+  screenButtons.forEach((b,i) => b.setAttribute('aria-pressed',i === selectedPage));
+}
+function theme() {
+  root.dataset.tone = night ? 'night' : 'day';
+  $('theme').textContent = night ? t.light : t.dark;
+  $('menuPreview').src = screenshot('menu');
+  $('menuPreview').alt = t.menuAlt + ' · ' + (night ? t.dark : t.light);
+  $('desk').style.backgroundImage = 'url(' + media[root.dataset.tone] + ')';
+  showScreen();
+}
+$('theme').onclick = () => { night = !night; theme(); };
+
+const layoutNames = ['halves','wide','stack','grid'];
+const slots = [
+  [[0,0,.5,1,'left'],[.5,0,.5,1,'right']],
+  [[0,0,2/3,1,'leading'],[2/3,0,1/3,1,'last']],
+  [[0,0,.5,1,'left'],[.5,0,.5,.5,'tr'],[.5,.5,.5,.5,'br']],
+  [[0,0,.5,.5,'tl'],[.5,0,.5,.5,'tr'],[0,.5,.5,.5,'bl'],[.5,.5,.5,.5,'br']]
 ];
-let selectedPage=0;
-pages.forEach((p,i)=>{
- const button=document.createElement('button');button.textContent=p[1];
- button.onclick=()=>{selectedPage=i;showScreen()};$('screenButtons').appendChild(button)
+let group = 2, position = 0;
+const picks = [];
+slots.forEach((cells,g) => {
+  const cluster = document.createElement('div');
+  cluster.className = 'cluster';
+  cluster.style.gridTemplateColumns = g === 1 ? '2fr 1fr' : '1fr 1fr';
+  cells.forEach(([x,y,w,h],i) => {
+    const b = document.createElement('button');
+    const index = picks.length;
+    b.style.gridColumn = x === 0 ? '1' : '2';
+    b.style.gridRow = h === 1 ? '1 / span 2' : y === 0 ? '1' : '2';
+    b.onclick = () => choose(g,i);
+    b.onpointerenter = e => { if (e.pointerType === 'mouse') choose(g,i); };
+    b.onkeydown = e => navigate(e,index,picks.length,j => { picks[j].b.click(); picks[j].b.focus(); });
+    cluster.appendChild(b);
+    picks.push({b,g,i});
+  });
+  $('picker').appendChild(cluster);
 });
-function showScreen(){
- const p=pages[selectedPage];const night=document.documentElement.dataset.tone==='night';
- $('screen').alt='窗屿设置 · '+p[1]+' · '+(night?'深色':'浅色');
- $('screen').src=media[(night?'dark-':'light-')+p[0]];
- $('message').textContent=p[2];
- Array.from($('screenButtons').children).forEach((item,i)=>item.setAttribute('aria-pressed',i===selectedPage))
-}
-function tone(night){
- document.documentElement.dataset.tone=night?'night':'day';
- $('theme').textContent=night?'浅色外观':'深色外观';
- $('menuPreview').src=media[(night?'dark':'light')+'-menu'];
- $('desk').style.backgroundImage='url('+media[night?'night':'day']+')';
- showScreen()
-}
-$('theme').onclick=()=>tone(document.documentElement.dataset.tone!=='night');
-tone(matchMedia('(prefers-color-scheme:dark)').matches);
-const layoutNames=['左右对半','左宽右窄','左一右二','四宫格'];
-const slots=[
- [[0,0,.5,1,'左半屏'],[.5,0,.5,1,'右半屏']],
- [[0,0,2/3,1,'左侧三分之二'],[2/3,0,1/3,1,'右侧三分之一']],
- [[0,0,.5,1,'左半屏'],[.5,0,.5,.5,'右上角'],[.5,.5,.5,.5,'右下角']],
- [[0,0,.5,.5,'左上角'],[.5,0,.5,.5,'右上角'],[0,.5,.5,.5,'左下角'],[.5,.5,.5,.5,'右下角']]
-];
-let group=2,position=0;
-const picks=[];
-slots.forEach((cells,g)=>{
- const cluster=document.createElement('div');cluster.className='cluster';
- cluster.style.gridTemplateColumns=g===1?'2fr 1fr':'1fr 1fr';cluster.style.gridTemplateRows='1fr 1fr';
- cells.forEach((cell,i)=>{
-   let b=document.createElement('button');b.setAttribute('aria-label',layoutNames[g]+' · '+cell[4]);b.title=layoutNames[g]+' · '+cell[4];
-   b.style.gridColumn=cell[0]===0?'1':'2';
-   b.style.gridRow=cell[3]===1?'1 / span 2':cell[1]===0?'1':'2';
-   b.onclick=()=>choose(g,i);b.onpointerenter=e=>{if(e.pointerType==='mouse')choose(g,i)};
-   cluster.appendChild(b);picks.push({b,g,i})
- });
- $('picker').appendChild(cluster)
+const screenTiles = Array.from({length:4},(_,i) => {
+  const b = document.createElement('button');
+  b.className = 'slot';
+  b.onclick = () => choose(group,i);
+  b.onkeydown = e => navigate(e,i,slots[group].length,j => { choose(group,j); screenTiles[j].focus(); });
+  $('desk').appendChild(b);
+  return b;
 });
-const screenTiles=Array.from({length:4},(_,i)=>{
- let box=document.createElement('button');box.className='slot';box.onclick=()=>choose(group,i);$('desk').appendChild(box);return box
-});
-function choose(g,i){
- group=g;position=i;
- let members=slots[g],gap=Number($('gap').value),index=0;
- $('pt').value=gap+' 点';
- $('choice').textContent=layoutNames[g]+' · '+members[i][4];
- $('why').textContent='当前窗口占据蓝色区域，另有 '+(members.length-1)+' 个位置可选搭档。'+(members.length===2?'只剩一个候选窗口时，可以自动补齐。':'还可以用上下键切换要补的空位。');
- picks.forEach(p=>p.b.setAttribute('aria-pressed',p.g===g&&p.i===i));
- screenTiles.forEach((b,j)=>{
-  if(j>=members.length){ b.hidden=true;return }
-  const [x,y,w,h,name]=members[j];
-  b.hidden=false;b.classList.toggle('hot',j===i);b.setAttribute('aria-label','把当前窗口放在'+name);
-  b.textContent=j===i?'当前窗口':'搭档 '+(++index);
-  const at=q=>'calc('+q*100+'% + '+((1-q)*gap)+'px)';
-  const length=q=>'calc('+q*100+'% - '+((1+q)*gap)+'px)';
-  Object.assign(b.style,{left:at(x),top:at(y),width:length(w),height:length(h)})
- })
+function tileLabel(g,i) {
+  return t[layoutNames[g]] + ' · ' + t[slots[g][i][4]];
 }
-$('gap').oninput=()=>choose(group,position);
-$('reset').onclick=()=>{$('gap').value=10;choose(2,0)};
-choose(group,position);selectPage('guide');
-</script></body></html>
+function choose(g,i) {
+  group = g;
+  position = i;
+  const members = slots[g];
+  const gap = Number($('gap').value);
+  $('pt').value = t.points.replace('%ld',gap);
+  $('choice').textContent = tileLabel(g,i);
+  $('why').textContent = members.length === 2 ? t.one : t.many.replace('{n}', members.length-1);
+  picks.forEach(p => p.b.setAttribute('aria-pressed',p.g === g && p.i === i));
+  let peer = 0;
+  screenTiles.forEach((b,j) => {
+    b.hidden = j >= members.length;
+    if (b.hidden) return;
+    const [x,y,w,h,name] = members[j];
+    b.classList.toggle('hot',j === i);
+    b.setAttribute('aria-pressed',j === i);
+    b.setAttribute('aria-label',t.place.replace('{tile}',t[name]));
+    b.textContent = j === i ? t.current : t.partner.replace('{n}', ++peer);
+    const at = q => 'calc(' + q*100 + '% + ' + (1-q)*gap + 'px)';
+    const length = q => 'calc(' + q*100 + '% - ' + (1+q)*gap + 'px)';
+    Object.assign(b.style,{left:at(x),top:at(y),width:length(w),height:length(h)});
+  });
+}
+$('gap').oninput = () => choose(group,position);
+$('reset').onclick = () => { $('gap').value = 10; choose(2,0); };
+
+function language() {
+  t = copy[lang];
+  root.lang = lang;
+  document.title = 'Pull · ' + t.title;
+  $('language').lang = lang === 'en' ? 'zh-Hans' : 'en';
+  document.querySelectorAll('[data-text]').forEach(b => b.textContent = t[b.dataset.text]);
+  document.querySelectorAll('[data-label]').forEach(b => b.setAttribute('aria-label',t[b.dataset.label]));
+  for (const {b,g,i} of picks) {
+    b.title = tileLabel(g,i);
+    b.setAttribute('aria-label',b.title);
+  }
+  choose(group,position);
+  theme();
+  syncFullscreen();
+
+  // Both films use the same three eight-second chapters.
+  const resume = !video.paused && !video.ended;
+  const time = video.currentTime;
+  video.pause();
+  $('noVideo').hidden = true;
+  video.poster = media[lang].poster;
+  video.src = media[lang].movie;
+  video.load();
+  if (time > 0) video.currentTime = time;
+  if (resume) play();
+  syncPlayer();
+}
+$('icon').src = $('favicon').href = media.icon;
+$('language').onclick = () => { lang = lang === 'en' ? 'zh-Hans' : 'en'; language(); };
+language();
+selectPage('guide');
+</script>
+</body>
+</html>

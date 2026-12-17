@@ -1,4 +1,4 @@
-# 窗屿维护笔记
+# Pull 维护笔记
 
 ## 模块分工
 
@@ -22,9 +22,25 @@
 - 窗口操作以进程号和窗口编号匹配，不用标题或相似位置替代。单窗吸附可直接使用已确认的 AX 元素。对关闭和退出操作，指针、窗口、进程和调度中心状态必须再次匹配。
 - 一次拖动、连续补位、接缝调整或收藏恢复有独立编号。后续手势会使异步校正失效。不同空格可以连续选择，正在落位的候选不能重复选择。多窗摆放先检查全组，每次写入后复核，失败时尝试回滚。
 - 随手岛只在呼出时查询匹配收藏，按当时的窗口编号锁定选择。窗口移动或关闭后不得在松手阶段重新匹配其他窗口。没有收藏时保持原有四组布局和肌肉记忆。
-- 蓝色落点沿连续曲线移动，快速反向从当前速度接续。真实命中框独立于光效。岛的阴影由 Core Animation 根据明确轮廓合成。九宫格、分隔条、分屏岛的格子和水滴使用可复用的 Core Animation 图层，避免反复分配大尺寸位图。收藏文字只在选择变化时更新。动画结束后停止定时器，系统「减少动态效果」优先于应用偏好。
+- 强调色落点沿连续曲线移动，快速反向从当前速度接续。真实命中框独立于光效。岛的阴影由 Core Animation 根据明确轮廓合成。九宫格、分隔条、分屏岛的格子和水滴使用可复用的 Core Animation 图层，避免反复分配大尺寸位图。收藏文字只在选择变化时更新。动画结束后停止定时器，系统「减少动态效果」优先于应用偏好。
 - 同一应用有多个候选时，后台按进程读取一轮可见窗口的标题，只显示与本次候选编号匹配的不同标题。取图失败仍可按图标和文字选择。面板结束时取消查询，窗口标题和预览都不写入收藏。
 - 旧工具接管只处理已知的本机安装路径和服务标签。同次开机保存被暂停项目清单，异常终止后可恢复。正常退出先停监听并清空写入，再交还旧工具。不写 Hammerspoon 配置、LaunchAgent、系统隐私数据库或其他窗口管理器的选项。
+
+## 多语言与兼容升级
+
+SwiftPM 产品与可执行文件名为 Pull。源码沿用 `Sources/WindowIsle` 目录，减少对已有脚本和历史索引的影响。常规应用包从 `Bundle.main` 加载语言，自带的 SwiftPM 测试从 `Bundle.module` 读取同一套资源。开发语言为英语。语义键的第一段是对应的表名，包括 `app`、`gestures` 与 `settings`。新增文案需要同步编辑两个 .lproj 目录。命令、窗口和设置页用稳定 ID 关联。旧偏好的中文枚举值仅用于兼容存储。
+
+- 选择国际化语言时遵循 macOS 应用语言优先级。开发时用 `-AppleLanguages '(en)'` 或 `-AppleLanguages '(zh-Hans)'` 作为进程参数，无需修改系统偏好。
+- 切换签名时，应用读旧域中 Pull 自己的偏好和收藏键，再考虑 1.0 旧键。已有的 Pull 数据优先。不迁移旧工具的运行清单、接管、登录或欢迎页状态。只有首次启动导入一次，删除的收藏不会再次出现。
+- `swift Scripts/DrawIcon.swift` 重新生成图标文件。状态栏使用独立单色矢量图。Pull 黄用于选中底色与预览，正文和图符使用高对比色。用户选择其他强调色时保留其选择。
+
+## 本机签名
+
+普通构建会检查已安装的 Pull。若安装版沿用原本地证书，保留该标识和签名。新环境的默认标识为 `local.zuozhi.Pull`，证书名为 `Zuozhi Local Signing`。可用 `PULL_SIGN_IDENTITY`、`PULL_BUNDLE_ID` 和 `PULL_OUTPUT_ROOT` 分别指定身份、应用标识和输出根目录。指定身份时同时显式给出对应标识。
+
+`Scripts/create-signing-identity.sh` 仅在新的本地开发机上按需创建一次证书，不修改信任设置。密钥保留在登录钥匙串中。本机新证书已创建，当前安装包仍用旧签名。首次使用新密钥可能需要本人在系统钥匙串弹窗中确认。切勿记录密码或将密钥纳入 Git。
+
+明确准备切换且本人在 Mac 旁时运行 `Scripts/install.sh --switch-signing`。脚本核验旧签名，先构建并通过 LaunchServices 预检新身份。在新应用取得辅助功能与输入监听之前不会停止现有版本。新签名可能需要手工在系统设置中允许访问。缩略图依赖额外的屏幕录制权限，可不授权。安装前备份并在安装后再检查一次权限。当前版本只验证了原签名和预检路径，独立证书的授权与切换尚未完成。
 
 ## 构建和验证
 
@@ -34,11 +50,11 @@ Scripts/verify.sh
 
 # 从 LaunchServices 检查正式应用自身能否读写窗口和建立监听
 result="$(mktemp)"
-open -n -g -W --stdout "$result" "$PWD/out/release/WindowIsle.app" --args --check-access
+open -n -g -W --stdout "$result" "$PWD/out/release/Pull.app" --args --check-access
 cat "$result"
 unlink "$result"
 
-# 桌面套件会投递事件。先退出已安装的窗屿，保证桌面解锁且无人操作
+# 桌面套件会投递事件。先退出已安装的 Pull，保证桌面解锁且无人操作
 Scripts/verify.sh --live
 
 # 单独重跑一类
@@ -46,7 +62,7 @@ Scripts/check-live.sh --isolate --interface
 Scripts/check-live.sh --isolate --multi
 Scripts/check-live.sh --isolate --visuals --stress-resize
 Scripts/check-live.sh --isolate --system-input --stress-chords
-WINDOWISLE_TEST_MODE=lab Scripts/check-live.sh --isolate --system-input --benchmark --queued-release
+PULL_TEST_MODE=lab Scripts/check-live.sh --isolate --system-input --benchmark --queued-release
 
 # 以下两项在正式版已运行时单独执行。第一项也会操作桌面
 Scripts/verify-installed.sh --live
@@ -55,20 +71,24 @@ Scripts/measure-idle.sh 60
 
 `--isolate` 只在验收时临时暂停冲突的原工具。窗口测试先核实两个测试包的身份，仅接受本次新启动的客户端。启用 `--system-input` 会操作当前桌面的光标和组合键，不应在办公中或其他 GUI 测试同时运行时使用。测试客户端在宿主意外退出后自动关闭。独立的 `--preview-fixtures` 仅在需要测试系统缩略图时使用。
 
-安装包独立测试需要一块至少 1321 × 851 点的屏幕和默认的拖动、吸附、间距、分隔条及切窗设置。测试进程不导入产品代码，通过系统事件、辅助功能和窗口服务验证结果。它只在确认测试窗口和指针位置后按下鼠标。运行时可能产生临时的窗口撤销记录，重启窗屿后清空。资源读取使用两次单调计数的差值。CPU 以单个核心为 100%，使用 Mach 时基换算。把处理器包空闲唤醒和中断唤醒分开看，不能直接把 top 的累计 IDLEW 读成频率。
+安装包独立测试需要一块至少 1321 × 851 点的屏幕和默认的拖动、吸附、间距、分隔条及切窗设置。测试进程不导入产品代码，通过系统事件、辅助功能和窗口服务验证结果。它只在确认测试窗口和指针位置后按下鼠标。运行时可能产生临时的窗口撤销记录，重启 Pull 后清空。资源读取使用两次单调计数的差值。CPU 以单个核心为 100%，使用 Mach 时基换算。把处理器包空闲唤醒和中断唤醒分开看，不能直接把 top 的累计 IDLEW 读成频率。
 
-## 重建离线指南
+## 重建双语离线指南
 
-使用系统临时目录接收应用的示例画面，无需授予窗屿「文稿」访问权限。操作视频只渲染程序内的原生视图和示例窗口。需要本地 ffmpeg、ffprobe 与 Python 3。若已有系统屏幕录制权限，可在 `--gallery` 参数后加 `--capture-own-windows`，只截取生成示例的进程自己的窗口。更新版本后应同步核实指南模板的测试数字。
+以下命令使用原生示例视图和测试数据，离屏模式不获取真实桌面，也不激活窗口。开发演示构建使用临时签名，仅用于本地导出。需要 ffmpeg、ffprobe 与 Python 3。安装 cwebp 后会尝试无损压缩画面。
 
 ```sh
-Scripts/showcase.sh "$PWD/out/WindowIsle-demo.mp4"
-gallery="$(mktemp -d)"
-open -n -W "$PWD/out/debug/WindowIsle.app" --args --gallery "$gallery"
-python3 Scripts/Guide/export.py "$gallery" "$PWD/out/WindowIsle-demo.mp4" "$PWD/out/Guide.html"
+mkdir -p out
+for lang in zh-Hans en; do
+    Scripts/showcase.sh "$PWD/out/Pull-$lang.mp4" "$lang"
+    out/tour/debug/Pull.app/Contents/MacOS/Pull -AppleLanguages "($lang)" \
+        --gallery "$PWD/out/gallery/$lang" --offscreen
+done
+python3 Scripts/Guide/export.py --gallery out/gallery/zh-Hans --movie out/Pull-zh-Hans.mp4 \
+    --gallery-en out/gallery/en --movie-en out/Pull-en.mp4 --output out/Pull.html
 ```
 
-只在运行中临时保留直接访问窗口的对象。定位故障时优先使用「关于窗屿 → 复制诊断」。避免记录用户键入内容、窗口标题或屏幕截图。
+只在运行中临时保留直接访问窗口的对象。定位故障时优先使用「关于 Pull → 复制诊断」。避免记录用户键入内容、窗口标题或屏幕截图。
 
 ## 原型来源和阅读记录
 

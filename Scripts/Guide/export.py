@@ -1,48 +1,98 @@
 #!/usr/bin/env python3
-"""Build one portable, network-free tour from the native sample views."""
+"""Export Pull’s bilingual, offline guide on macOS. Requires ffmpeg, optionally cwebp."""
 import argparse
 from base64 import b64encode
 import json
 from pathlib import Path
+from shutil import which
 import subprocess
-from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+L10N = ROOT / "Sources" / "WindowIsle" / "Localization"
 VIEWS = ("home", "move", "snap", "switch", "layouts", "shortcuts", "ignore", "general", "about", "menu")
+WEBP = which("cwebp")
 
 
-def embed(path, mime="image/png"):
+def translations():
+    # A string names a native .strings key. A pair is guide-only copy, Chinese first.
+    copy = json.loads((HERE / "copy.json").read_text(encoding="utf-8"))
+    result = {}
+    for index, lang in enumerate(("zh-Hans", "en")):
+        native = {}
+        for path in (L10N / (lang + ".lproj")).glob("*.strings"):
+            native.update(json.loads(subprocess.check_output(["plutil", "-convert", "json", "-o", "-", path])))
+        entries = {}
+        for key, value in copy.items():
+            if isinstance(value, str):
+                argument = native["app.action.solo"] if value == "settings.guide.undo" else "Pull"
+                entries[key] = native[value].replace("%@", argument)
+            else:
+                entries[key] = value[index]
+        result[lang] = entries
+    return result
+
+
+def embed(data, mime):
+    if not data:
+        raise ValueError(f"Empty {mime} asset")
+    return f"data:{mime};base64," + b64encode(data).decode("ascii")
+
+
+def image(path):
     data = path.read_bytes()
-    if not data or (mime == "image/png" and not data.startswith(b"\x89PNG\r\n\x1a\n")):
-        raise ValueError(f"Invalid image or video {path.name}")
-    return "data:" + mime + ";base64," + b64encode(data).decode("ascii")
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError(f"Invalid PNG: {path}")
+    if WEBP:
+        compressed = subprocess.check_output([WEBP, "-quiet", "-z", "2", path, "-o", "-"])
+        if len(compressed) < len(data):
+            return embed(compressed, "image/webp")
+    return embed(data, "image/png")
 
 
-def build(gallery, movie, output):
-    template = (HERE / "guide.html.in").read_text(encoding="utf-8")
-    if template.count("__LOCAL_MEDIA__") != 1:
-        raise ValueError("Missing media placeholder")
-    media = {"movie": embed(movie, "video/mp4")}
-    with TemporaryDirectory() as folder:
-        icon = Path(folder) / "icon.png"
-        poster = Path(folder) / "poster.png"
-        subprocess.run(["sips", "-Z", "144", str(HERE.parent.parent / "Resources" / "AppIcon.png"),
-                        "--out", str(icon)], check=True, stdout=subprocess.DEVNULL)
-        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", "1.33", "-i", str(movie),
-                        "-frames:v", "1", "-update", "1", str(poster)], check=True)
-        media.update(icon=embed(icon), poster=embed(poster))
-    for key in ("night", "day", *(theme + "-" + view for view in VIEWS for theme in ("light", "dark"))):
-        media[key] = embed(gallery / (key + ".png"))
-    page = template.replace("__LOCAL_MEDIA__", json.dumps(media, separators=(",", ":")))
+def frame(path, width, seconds=0):
+    data = subprocess.check_output([
+        "ffmpeg", "-nostdin", "-v", "error", "-ss", str(seconds), "-i", path,
+        "-vf", f"scale={width}:-2:flags=lanczos", "-frames:v", "1", "-f", "image2pipe",
+        "-c:v", "png", "-"
+    ])
+    return embed(data, "image/png")
+
+
+def localized_media(gallery, movie):
+    media = {"movie": embed(movie.read_bytes(), "video/mp4"), "poster": frame(movie, 1280, 1.33)}
+    for view in VIEWS:
+        for theme in ("light", "dark"):
+            name = f"{theme}-{view}"
+            media[name] = image(gallery / (name + ".png"))
+    return media
+
+
+def build(gallery, movie, gallery_en, movie_en, output):
+    page = (HERE / "guide.html.in").read_text(encoding="utf-8")
+    strings = translations()
+    # The app icon and both landscapes contain no text. Keep one copy of each.
+    media = {
+        "icon": frame(ROOT / "Resources" / "AppIcon.png", 144),
+        "day": image(gallery / "day.png"),
+        "night": image(gallery / "night.png"),
+        "zh-Hans": localized_media(gallery, movie),
+        "en": localized_media(gallery_en, movie_en),
+    }
+    for token, value in (("__COPY__", strings), ("__LOCAL_MEDIA__", media)):
+        if page.count(token) != 1:
+            raise ValueError(f"Expected one {token} placeholder")
+        encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+        page = page.replace(token, encoded)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(page, encoding="utf-8")
-    print(f"{output.name}   {len(media)} embedded assets   {output.stat().st_size / 2**20:.1f} MiB")
+    print(f"{output.name}   {output.stat().st_size / 2**20:.1f} MiB")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("gallery", type=Path, help="Directory produced by --gallery")
-    parser.add_argument("movie", type=Path, help="H.264 movie from Scripts/showcase.sh")
-    parser.add_argument("output", type=Path)
-    args = parser.parse_args()
-    build(args.gallery, args.movie, args.output)
+    for suffix, language in (("", "Chinese"), ("-en", "English")):
+        parser.add_argument("--gallery" + suffix, required=True, type=Path, help=f"{language} gallery directory")
+        parser.add_argument("--movie" + suffix, required=True, type=Path, help=f"{language} 24-second MP4")
+    parser.add_argument("--output", required=True, type=Path, help="Standalone HTML file")
+    build(**vars(parser.parse_args()))
