@@ -25,12 +25,12 @@
 
 "app.list.separator" = ", ";
 
-"app.takeover.restored" = "Your previous tools are running again. You can let %@ take over at any time.";
-"app.takeover.partial" = "Some tools couldn’t be restored. Check which ones are running.";
+"app.takeover.restored" = "Window services were restored. You can turn %@ back on at any time.";
+"app.takeover.partial" = "Some window services could not be restored. Check their status.";
 "app.takeover.detected" = "Other window managers are running. If you let %@ take over, they’ll be restored when you quit.";
 "app.takeover.access" = "Keyboard or mouse controls are unavailable. Run the permission guide and try again.";
-"app.takeover.conflict" = "Another window manager is still running. Check Hammerspoon and any resizing tools you started manually.";
-"app.takeover.failed" = "Some tools couldn’t be restored. Check that the original apps and services are still installed.";
+"app.takeover.conflict" = "Another app is using these gestures. Check the window service.";
+"app.takeover.failed" = "Some window services could not be restored. Check Settings.";
 "app.takeover.revoked" = "Window control access changed. Grant access again to resume window management.";
 "app.takeover.stopped" = "Window management stopped because keyboard or mouse controls couldn’t connect. Check the permission guide.";
 
@@ -51,7 +51,7 @@
 "app.menu.edge" = "Edge Snapping";
 "app.menu.island" = "Split Island";
 "app.menu.switcher" = "⌘Tab Window Switching";
-"app.menu.quitRestore" = "Quit %@ and Restore Previous Tools";
+"app.menu.quitRestore" = "Quit %@ and Restore Services";
 
 "app.popover.status" = "%@ · %@";
 "app.popover.resume" = "Resume";

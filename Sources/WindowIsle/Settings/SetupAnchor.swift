@@ -34,6 +34,30 @@ enum SetupAnchor {
         return fit(visibleFrame.minX, moreRoomAbove ? visibleFrame.maxY - height : visibleFrame.minY)
     }
 
+    // Align with the first list. On a 740 pt Settings window this puts the
+    // entire card over the sidebar and keeps both permission lists uncovered.
+    static func guideFrame(for size: CGSize, beside target: CGRect?, within area: CGRect, step: SetupStep) -> CGRect {
+        if step == .previews, let target, target.width >= 680, target.height >= 470 {
+            let card = CGRect(x: target.minX - 8, y: target.maxY - target.height * 0.34 - size.height / 2,
+                width: size.width, height: size.height).integral
+            if area.contains(card) { return card }
+        }
+        return placement(for: size, beside: target, within: area)
+    }
+
+    @MainActor
+    static func showsRecordingPane() -> Bool {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+            app.bundleIdentifier == "com.apple.systempreferences", AXIsProcessTrusted()
+        else { return false }
+        let node = SystemWindow.application(app.processIdentifier, timeout: 0.03)
+        guard let window = node.element("AXMainWindow"),
+            let name = attribute(window, "AXTitle") as? String
+        else { return false }
+        return name == SetupStep.previews.pane || name == "Screen & System Audio Recording"
+            || name == "录屏与系统录音"
+    }
+
     @MainActor
     static func settingsFrame() -> CGRect? {
         let pids = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences")

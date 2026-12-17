@@ -83,6 +83,12 @@ final class SetupController: NSObject, NSWindowDelegate {
             }
         }
         if model.flow.phase == .confirmed { confirm() }
+        if !tracking && !protected && model.flow.step == .previews && !model.flow.inspecting
+            && model.flow.phase == .guide && desktop.interactive && inSystemSettings
+            && CACurrentMediaTime() >= nextAnchor {
+            nextAnchor = CACurrentMediaTime() + 1
+            if SetupAnchor.showsRecordingPane() { beginTracking() }
+        }
         if tracking && model.flow.phase == .waiting && inPull && guide?.isVisible == true
             && CACurrentMediaTime() - openedAt > 2.5
         {
@@ -122,17 +128,7 @@ final class SetupController: NSObject, NSWindowDelegate {
                 return
             }
             if model.flow.inspecting { return }
-            revealing = false
-            model.inFinder = false
-            model.flow.wait()
-            guard model.flow.phase == .waiting else { return }
-            if model.purpose == .service { defaults.set(true, forKey: Self.pending) }
-            tracking = true
-            openedAt = CACurrentMediaTime()
-            movingCard = false
-            model.help = false
-            nextAnchor = 0
-            if inSystemSettings { placeHint() }
+            beginTracking()
         case .back:
             model.flow.back()
             tracking = false
@@ -204,8 +200,29 @@ final class SetupController: NSObject, NSWindowDelegate {
         if visible != model.play { model.play = visible }
     }
 
+    private func beginTracking() {
+        revealing = false
+        model.inFinder = false
+        model.flow.wait()
+        guard model.flow.phase == .waiting else { return }
+        if model.purpose == .service { defaults.set(true, forKey: Self.pending) }
+        tracking = true
+        openedAt = CACurrentMediaTime()
+        movingCard = false
+        model.help = false
+        nextAnchor = 0
+        if inSystemSettings { placeHint() }
+    }
+
     @objc func frontChanged() {
-        guard !closed, tracking, !dragging, !protected else { return }
+        guard !closed, !dragging, !protected else { return }
+        if !tracking {
+            if model.flow.step == .previews && inSystemSettings {
+                nextAnchor = 0
+                refresh()
+            }
+            return
+        }
         if inSystemSettings {
             revealing = false
             model.inFinder = false
@@ -216,7 +233,9 @@ final class SetupController: NSObject, NSWindowDelegate {
             if desktop.interactive { hint?.orderFrontRegardless() }
         } else if inPull {
             recheck()
-            if tracking && model.flow.phase == .waiting { show() }
+            // Ordering a nonactivating panel or starting a file drag can briefly
+            // activate us. Only an explicit Back action should dismiss the card.
+            if tracking && hint?.isVisible == true && desktop.interactive { hint?.orderFrontRegardless() }
         } else {
             revealing = false
             model.inFinder = false
@@ -359,7 +378,7 @@ final class SetupController: NSObject, NSWindowDelegate {
         let screen = target.flatMap { NSScreen.owning(flip($0)) } ?? guide?.screen ?? NSScreen.main
         guard let area = screen?.visibleFrame else { return }
         nextAnchor = CACurrentMediaTime() + (target == nil ? 0.35 : 1.2)
-        let rect = SetupAnchor.placement(for: SetupHint.size, beside: target, within: area)
+        let rect = SetupAnchor.guideFrame(for: SetupHint.size, beside: target, within: area, step: model.flow.step)
         if !movingCard || !area.intersects(hint.frame) {
             if rect != hint.frame { hint.setFrame(rect, display: false) }
         }

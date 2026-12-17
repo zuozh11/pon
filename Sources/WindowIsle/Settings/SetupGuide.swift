@@ -179,10 +179,8 @@ struct SetupGuide: View {
     private var permission: some View {
         let granted = flow.granted(step)
         return HStack(spacing: 13) {
-            Image(systemName: step == .access ? "accessibility" : step == .input ? "keyboard" : "macwindow")
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(Tint.graphite).frame(width: 34, height: 34)
-                .background(Tint.pull.fill, in: RoundedRectangle(cornerRadius: 10))
+            Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 42, height: 42)
+                .overlay(SetupDragSource(activity: { _ in }))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.text("settings.setup.privacy")).font(.system(size: 11.5))
@@ -197,12 +195,10 @@ struct SetupGuide: View {
             } else if reconnect {
                 Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.secondary)
             } else {
-                Text(
-                    step == .previews ? L10n.text("settings.setup.optional") : L10n.text("settings.setup.required")
-                )
-                .font(.system(size: 11.5, weight: .medium))
-                .padding(.horizontal, 9).padding(.vertical, 4)
-                .background(Color.primary.opacity(0.06), in: Capsule())
+                Button { send(.openPane) } label: {
+                    Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .semibold))
+                        .frame(width: 30, height: 30).background(Color.primary.opacity(0.05), in: Circle())
+                }.buttonStyle(.plain).accessibilityLabel(L10n.text("settings.setup.openSystem"))
             }
         }
         .padding(.horizontal, 15).frame(height: 68)
@@ -275,6 +271,8 @@ struct SetupGuide: View {
                     action(L10n.text("settings.guide.done"), .finish)
                 }
             }
+        } else if step == .ready && active {
+            action(L10n.text("settings.setup.start"), .preferences)
         } else if step == .ready {
             HStack(spacing: 12) {
                 if flow.snapshot.service == .conflict {
@@ -287,7 +285,7 @@ struct SetupGuide: View {
                 } else if flow.snapshot.service == .conflict {
                     action(L10n.text("settings.home.review"), .preferences)
                 } else {
-                    action(active ? L10n.text("settings.setup.start") : L10n.text("settings.guide.done"), .finish)
+                    action(L10n.text("settings.guide.done"), .finish)
                 }
             }
         } else if flow.inspecting {

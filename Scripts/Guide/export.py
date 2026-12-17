@@ -64,6 +64,10 @@ def localized_media(gallery, movie, setup=None):
     if setup:
         media["setup"] = embed(setup.read_bytes(), "video/mp4")
         media["setupPoster"] = frame(setup, 1280, 5.88)
+    for theme in ("light", "dark"):
+        hint = gallery / f"{theme}-permission.png"
+        if hint.exists():
+            media[f"{theme}-permission"] = image(hint)
     for view in VIEWS:
         for theme in ("light", "dark"):
             name = f"{theme}-{view}"

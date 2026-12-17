@@ -119,8 +119,10 @@ codesign --verify --strict --verbose=2 "-R=$requirement" "$dst"
 cmp "$src/Contents/MacOS/Pull" "$dst/Contents/MacOS/Pull"
 if [[ "$action" == --switch-signing ]]; then
     check_access "$dst" || { echo "安装后权限检查未通过，正在还原。"; exit 3; }
+    # Finish setup from the installed app so optional preview access is
+    # requested for the real bundle, never the temporary signing assistant.
+    open -n "$dst" --args --setup
     if (( was_running )); then
-        open -ng "$dst" --args --background
         started=0
         for i in {1..30}; do
             sleep 0.2

@@ -70,6 +70,7 @@ input[type=range]{width:0;flex:1;margin:0;accent-color:var(--yellow);min-height:
 .showcase{grid-template-columns:1fr minmax(244px,314px);align-items:center;padding:clamp(22px,4vw,52px);gap:7%}
 .showcase h2{margin-bottom:18px}
 .setup-guide{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+.setup-guide #setupImage{max-width:216px;justify-self:center}
 .setup-guide video{aspect-ratio:8/5;border-radius:14px;box-shadow:var(--shadow);background:#181815}
 .glyph{width:36px;flex:none;border-radius:10px;padding:7px}
 .showcase img,.screenImage{display:block;width:100%;height:auto;border-radius:16px;box-shadow:var(--shadow);outline:1px solid var(--line)}
@@ -133,7 +134,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 34px;font-size:13px}
 <body>
 <header>
   <div class="bar wrap">
-    <div class="brand"><img id="icon" alt=""><b>Pull</b><small>1.2.0</small></div>
+    <div class="brand"><img id="icon" alt=""><b>Pull</b><small>1.2.2</small></div>
     <nav role="tablist" data-label="title">
       <button role="tab" id="t0" aria-controls="guide" data-text="t0"></button>
       <button role="tab" id="t1" aria-controls="lab" data-text="t1"></button>
@@ -180,6 +181,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 34px;font-size:13px}
     <article class="note"><h3 data-text="undo"></h3><p data-text="undoHint"></p></article>
   </div>
   <div id="setupPanel" class="panel showcase setup-guide" hidden>
+    <img id="setupImage" width="216" height="256" alt="" hidden>
     <video id="setupMovie" controls playsinline muted preload="metadata" data-label="setupDemo"></video>
     <div>
       <h2 data-text="setupTitle"></h2>
@@ -235,7 +237,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 34px;font-size:13px}
   </dl>
 </section>
 <section id="screens" role="tabpanel" aria-labelledby="t2" hidden>
-  <p class="eyebrow">Pull 1.2.0</p>
+  <p class="eyebrow">Pull 1.2.2</p>
   <h1 data-text="screensTitle"></h1>
   <p class="lead" data-text="screensHint"></p>
   <div class="gallery">
@@ -245,7 +247,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 34px;font-size:13px}
   </div>
 </section>
 <section id="report" role="tabpanel" aria-labelledby="t3" hidden>
-  <p class="eyebrow">Pull 1.2.0</p>
+  <p class="eyebrow">Pull 1.2.2</p>
   <h1 data-text="performance"></h1>
   <p class="lead" data-text="verified"></p>
   <div class="metric">
@@ -256,10 +258,10 @@ footer{border-top:1px solid var(--line);padding:20px 0 34px;font-size:13px}
   </div>
   <p class="foot" data-text="scope"></p>
   <h2 class="section-title" data-text="install"></h2>
-  <div class="panel"><p data-text="sign"></p><p data-text="legacy"></p></div>
+  <div class="panel"><p data-text="sign"></p><p data-text="storageNote"></p></div>
 </section>
 </main>
-<footer class="wrap"><span>Pull 1.2.0</span><span data-text="offline"></span></footer>
+<footer class="wrap"><span>Pull 1.2.2</span><span data-text="offline"></span></footer>
 <script>
 const copy = __COPY__;
 const media = __LOCAL_MEDIA__;
@@ -381,6 +383,10 @@ function showScreen() {
 function theme() {
   root.dataset.tone = night ? 'night' : 'day';
   $('theme').textContent = night ? t.light : t.dark;
+  if (screenshot('permission')) {
+    $('setupImage').src = screenshot('permission');
+    $('setupImage').alt = t.setupTitle;
+  }
   $('menuPreview').src = screenshot('menu');
   $('menuPreview').alt = t.menuAlt + ' · ' + (night ? t.dark : t.light);
   $('desk').style.backgroundImage = 'url(' + media[root.dataset.tone] + ')';
@@ -466,7 +472,9 @@ function language() {
   theme();
   syncFullscreen();
 
-  $('setupPanel').hidden = !media[lang].setup;
+  $('setupPanel').hidden = !media[lang].setup && !screenshot('permission');
+  $('setupImage').hidden = !!media[lang].setup;
+  setupMovie.hidden = !media[lang].setup;
   if (media[lang].setup) {
     const elapsed = setupMovie.currentTime;
     const playing = !setupMovie.paused && !setupMovie.ended;

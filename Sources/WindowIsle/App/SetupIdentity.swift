@@ -7,9 +7,7 @@ enum SetupIdentity {
     static let usesLegacyID = Bundle.main.bundleIdentifier == Upgrade.oldDomain
 
     static var explanation: String {
-        usesLegacyID
-            ? L10n.text("settings.setup.identity.legacy")
-            : L10n.text("settings.setup.identity.current", L10n.brand)
+        L10n.text("settings.setup.identity.current", L10n.brand)
     }
 
     static let signer: String? = {

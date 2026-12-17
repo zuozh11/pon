@@ -40,12 +40,12 @@ struct GeneralPage: View {
                         }
                     }
                 }
-                if settings.manageLegacy || settings.willHandBack || LegacySession.available {
+                if settings.manageLegacy || settings.willHandBack {
                     Rule()
                     OptionRow(
                         L10n.text("settings.general.legacy"),
                         settings.willHandBack
-                            ? L10n.text("settings.general.legacy.restore", settings.legacySummary)
+                            ? L10n.text("settings.general.legacy.restore")
                             : L10n.text("settings.general.legacy.detail"),
                         $settings.manageLegacy)
                 }

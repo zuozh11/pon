@@ -299,7 +299,7 @@
                 controller.awaitingPermission && defaults.bool(forKey: SetupController.pending), "Resume flag")
             guard let hint = controller.hint else { throw Failure(detail: "No helper") }
             try check(!hint.isVisible, "Hint was ordered on screen")
-            try await press(L10n.text("settings.setup.finder"), on: hint)
+            controller.send(.reveal)
             try checkDragTarget(hint)
             front = .finder
             controller.frontChanged()
@@ -339,7 +339,7 @@
             try await press(L10n.text("settings.setup.back"), on: guide)
             try check(controller.model.flow.step == .ready, "Return from review")
             try await press(L10n.text("settings.setup.start"), on: guide)
-            try check(result == [false] && controller.guide == nil && controller.hint == nil, "Dismissal")
+            try check(result == [true] && controller.guide == nil && controller.hint == nil, "Finish opens settings")
             try check(
                 defaults.bool(forKey: SetupController.welcomed) && !defaults.bool(forKey: SetupController.pending),
                 "Completion")

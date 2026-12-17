@@ -149,7 +149,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             settings: settings, requested: requested, recheck: { [weak self] in self?.recheck() },
             finish: { [weak self] preferences in
                 self?.assistant = nil
-                if preferences { self?.settingsWindow.show(.general) }
+                if preferences, let self {
+                    self.settingsWindow.show(self.settings.running ? .home : .general)
+                }
             })
         assistant = controller
         controller.show()

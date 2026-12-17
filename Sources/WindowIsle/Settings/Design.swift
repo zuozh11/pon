@@ -10,7 +10,7 @@ enum UI {
         }
         return NSApp.applicationIconImage
     }()
-    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.0"
+    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.2"
     static let canvas = Color(nsColor: .windowBackgroundColor)
 }
 

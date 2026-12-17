@@ -39,8 +39,8 @@
   "menuMore": ["点面板里的运行状态可打开权限向导。右键点菜单栏图标，可以暂停 Pull 或单独开关手势。", "Click the service status to open the permission guide. Right-click the menu bar icon to pause Pull or toggle individual gestures."],
   "setupTitle": "settings.setup.title",
   "setupDemo": ["17 秒演示 · 无声，系统权限列表为示意画面", "17-second silent demo with an illustrated permission list"],
-  "setupSteps": ["首次打开 Pull，会自动跳过已允许的权限。打开系统设置后，在对应列表里打开 Pull 的开关。如果找不到它，从提示卡把图标拖进列表。", "Pull skips permissions that are already allowed. Open System Settings and turn on the switch for Pull. If it’s missing, drag the app icon from the helper into the list."],
-  "setupChoice": ["缩略图可选。点「先用图标」，仍能正常分屏。想看看当前用的是哪张签名证书，点向导右上角的 ⓘ。", "Previews are optional. Choose Use Icons for Now to tile windows without thumbnails. Click ⓘ in the guide to see the signing certificate and app identifier."],
+  "setupSteps": ["把引导卡上的 Pull 图标拖到右侧列表，再打开开关。设置窗口缩略图时，请拖到上面的「录屏与系统录音」列表。", "Drag the Pull icon from the guide into the list and turn on its switch. For window previews, use the upper Screen & System Audio Recording list."],
+  "setupChoice": ["确认开关已打开，向导会继续。点「完成并打开设置」进入概览。", "Once access is confirmed, choose Finish and Open Settings to see the overview."],
   "seeSettings": ["查看九个设置页", "Explore all nine settings pages"],
 
   "island": "app.menu.island",
@@ -117,6 +117,6 @@
   "tabTimeNote": ["松键到应用激活 · 18 次中位数", "Key release to app activation, median of 18"],
   "scope": ["单屏测试，计时从模拟输入到系统读回，不含鼠标硬件和屏幕显示延迟。不同应用与窗口数量会影响结果。", "Single-display test. Timing runs from simulated input to system readback and excludes hardware and display latency. Results vary with the apps and windows in use."],
   "install": ["本机安装与退出", "Installation and quitting"],
-  "sign": ["Pull 沿用 EdgeIsland 原有的本机签名，未经过 Apple 公证。上一版应用已备份，未开启登录时启动。", "Pull uses the existing local EdgeIsland signature and hasn’t been notarized by Apple. The previous app is backed up. Open at Login is off."],
-  "legacy": ["三个旧工具已手动停用。Pull 本次没有接管它们，退出时不会重新启动它们。", "The three previous tools were turned off manually. Pull didn’t take them over, so quitting Pull won’t restart them."]
+  "sign": ["Pull 使用独立的本机签名，未经过 Apple 公证。点权限向导右上角的 ⓘ 可以查看证书和应用标识。", "Pull uses a separate local signing identity and hasn’t been notarized by Apple. Click ⓘ in the guide to see the certificate and app identifier."],
+  "storageNote": ["偏好、快捷键和布局收藏保存在本机。", "Preferences, shortcuts, and saved layouts stay on this Mac."]
 }

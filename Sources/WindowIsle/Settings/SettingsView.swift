@@ -297,18 +297,6 @@ private struct AboutPage: View {
             }.padding(.vertical, 13).frame(maxWidth: .infinity)
             GroupLabel(L10n.text("settings.about.mac")) {
                 LineItem(
-                    L10n.text("settings.about.tools"), L10n.text("settings.about.tools.detail"),
-                    symbol: "macwindow.on.rectangle"
-                ) {
-                    Button(L10n.text("settings.about.licenses")) {
-                        let urls = ["MissionTab-LICENSE", "CursorResize-LICENSE"].compactMap {
-                            Bundle.main.url(forResource: $0, withExtension: "txt")
-                        }
-                        if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
-                    }
-                }
-                Rule()
-                LineItem(
                     L10n.text("settings.about.privacy"), L10n.text("settings.about.privacy.detail"),
                     symbol: "lock.shield"
                 ) {
@@ -322,7 +310,12 @@ private struct AboutPage: View {
                     DiagnosticsButton(settings: settings)
                 }
             }
-            Footnote(L10n.text("settings.about.compatibility"))
+            Button(L10n.text("settings.about.licenses")) {
+                let urls = ["MissionTab-LICENSE", "CursorResize-LICENSE"].compactMap {
+                    Bundle.main.url(forResource: $0, withExtension: "txt")
+                }
+                if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+            }.buttonStyle(.link).font(.system(size: 12.5))
         }
     }
 }

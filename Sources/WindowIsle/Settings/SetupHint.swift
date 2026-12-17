@@ -50,7 +50,7 @@ struct SetupDragSource: NSViewRepresentable {
 }
 
 struct SetupHint: View {
-    static let size = CGSize(width: 286, height: 320)
+    static let size = CGSize(width: 216, height: 256)
     @ObservedObject var model: SetupModel
     var dragging: (Bool) -> Void = { _ in }
     let send: (SetupAction) -> Void
@@ -63,7 +63,7 @@ struct SetupHint: View {
     private var title: String {
         if confirmed { return L10n.text("settings.setup.confirmed", step.label) }
         if reconnect { return L10n.text("settings.setup.reconnect.title") }
-        return L10n.text("settings.setup.enable", L10n.brand)
+        return L10n.text("settings.setup.dragTitle", L10n.brand)
     }
 
     var body: some View {
@@ -72,11 +72,11 @@ struct SetupHint: View {
                 Image(systemName: confirmed ? "checkmark.circle.fill" : "hand.raised.fill")
                     .foregroundStyle(confirmed ? Color.green : .secondary)
                 Text(step.pane)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium))
                     .lineLimit(1).minimumScaleFactor(0.84)
             }
             .frame(height: 26)
-            .padding(.top, 14)
+            .padding(.top, 9)
             Spacer(minLength: 6)
             if confirmed {
                 Image(systemName: "checkmark.circle.fill")
@@ -90,14 +90,14 @@ struct SetupHint: View {
             }
             Spacer(minLength: 6)
             Text(title)
-                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .font(.system(size: 16.5, weight: .bold, design: .rounded))
                 .minimumScaleFactor(0.88).lineLimit(1).accessibilityAddTraits(.isHeader)
             Text(note)
                 .font(.system(size: 12.5)).lineSpacing(2.5)
                 .foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 7)
-            if !confirmed && !reconnect {
+            if model.inFinder && !confirmed && !reconnect {
                 Button(model.inFinder ? L10n.text("settings.setup.toSystem") : L10n.text("settings.setup.finder")) {
                     send(model.inFinder ? .openPane : .reveal)
                 }
@@ -120,9 +120,9 @@ struct SetupHint: View {
                 }.buttonStyle(SetupButton(primary: true)).keyboardShortcut(.defaultAction)
             }
             .opacity(confirmed ? 0 : 1).disabled(confirmed).accessibilityHidden(confirmed)
-            .padding(.bottom, 17)
+            .padding(.bottom, 12)
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 12)
         .frame(width: Self.size.width, height: Self.size.height)
         .background(Color(white: scheme == .dark ? 0.155 : 0.988))
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -134,7 +134,7 @@ struct SetupHint: View {
         if reconnect { return L10n.text("settings.setup.reconnect.note", L10n.brand) }
         if model.inFinder { return L10n.text("settings.setup.finder.drag", L10n.brand) }
         if model.help { return L10n.text("settings.setup.restart", L10n.brand) }
-        if SetupIdentity.usesLegacyID { return L10n.text("settings.setup.drag.legacy", L10n.brand) }
+        if step == .previews { return L10n.text("settings.setup.dropScreen") }
         return L10n.text("settings.setup.drag", L10n.brand)
     }
 
@@ -157,6 +157,7 @@ struct SetupHint: View {
                 .shadow(color: .black.opacity(hovered ? 0.18 : 0.1), radius: 5, y: 4)
                 .scaleEffect(hovered && !reduced && model.motion ? 1.055 : 1)
                 .overlay(SetupDragSource(activity: dragging))
+                .help(L10n.text("settings.setup.dragTitle", L10n.brand))
                 .onHover { hovered = $0 }
                 .animation(reduced || !model.motion ? nil : .easeOut(duration: 0.13), value: hovered)
                 .accessibilityLabel(L10n.text("settings.setup.drag", L10n.brand))

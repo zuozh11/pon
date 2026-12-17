@@ -2,7 +2,7 @@
 
 <img src="Resources/AppIcon.png" width="112" alt="Pull">
 
-一个 macOS 菜单栏应用，把 EdgeIsland 的分屏、cursor-resize-window 的 Control 手势与 MissionTab 的原生调度中心放进同一个应用。Swift 6、AppKit、SwiftUI、Core Animation，无外部运行库。
+Pull 是一款原生 macOS 窗口管理应用。按住 Control 从窗口中间拖动即可移动，靠边松手即可分屏。用 ⌘Tab 在调度中心切换窗口，或从菜单栏一键恢复常用布局。
 
 品牌名始终为 **Pull**。设置、菜单、分屏与切窗提示、快捷键、操作指南、辅助功能标签均提供简体中文和英文。首次打开跟随系统，可在 macOS「系统设置 → 通用 → 语言与地区 → 应用程序」单独选择 Pull 的语言，重新打开生效。
 
@@ -12,7 +12,7 @@
 
 点击菜单栏 Pull 面板中的运行状态，或打开「设置 → 通用 → 系统权限 → 权限向导」。向导会跳过已有权限，右上角 ⓘ 可以查看本机实际使用的签名证书和应用标识。
 
-打开系统设置后，在「设备控制和数据访问」（旧版 macOS 称「辅助功能」）中启用 Pull。列表中没有时，可以拖入提示卡上的应用图标。检测到权限后向导会继续。缩略图可选，点「先用图标」仍可分屏。
+打开系统设置，把引导卡上的 Pull 图标拖入右侧应用列表并打开开关。录屏权限用于显示窗口缩略图，请拖进上方「录屏与系统录音」的列表。点「完成并打开设置」进入概览。
 
 ## 先试一次
 
@@ -61,23 +61,20 @@
 
 ## 安装与升级
 
-本机安装位置为 `/Applications/Pull.app`。菜单栏的图标是一个转角和一扇小窗。再次打开应用可进入设置。安装不会新增登录项。已停用的旧工具保持停用。
+本机安装位置为 `/Applications/Pull.app`。菜单栏的图标是一个转角和一扇小窗。再次打开应用可进入设置。安装不会新增登录项。
 
 ```sh
 Scripts/install.sh
 open /Applications/Pull.app
 ```
 
-- 1.0 升级到 1.1 时，首次启动读取原有偏好、快捷键、应用例外与收藏。原来的默认海蓝切换成 Pull 黄，其他自定配色保留。旧工具的接管状态不会迁移。旧版应用留在本机备份目录。
-- 本机 1.2 安装版仍沿用 EdgeIsland 的签名和应用标识，系统权限列表可能显示旧名称。常规构建识别已安装版本，避免每次升级都需要重新授权。独立签名的准备和切换见[维护笔记](Documentation/Engineering.md)。
-- 需要管理旧工具时，可以在「通用」开启下次启动接管。也可以运行 `Scripts/install.sh --take-over`。仅在能够建立监听后暂停原先启用的 EdgeIsland、Homebrew 缩放服务与 Hammerspoon 的 MissionTab。其他 Spoon、原应用和启动文件不变。
-- 只有实际接管过的旧工具才会在正常退出时恢复。暂停会让系统接收操作。同次开机期间，强制退出后可使用 `Scripts/restore.command` 恢复接管记录中的项目。
+- 本机已切换到独立证书 `Zuozhi Local Signing` 和应用标识 `local.zuozhi.Pull`。常规升级保留这个身份。独立签名的准备和切换见[维护笔记](Documentation/Engineering.md)。
 - 构建目标为 macOS 13 及以上，单窗缩略图需要 macOS 14 及以上。本地签名未做 Apple Developer ID 公证。实测环境见[验收记录](Documentation/Verification.md)。
 
 ## 权限和兼容性
 
 - 辅助功能用于移动、缩放、选窗和处理组合手势。无法建立输入监听时，在「通用」里检查相应权限。Pull 不会直接写入系统隐私数据库、申请管理员权限或创建证书。
-- 屏幕录制是可选项，只为候选窗临时读取预览。多扇同应用窗口可通过辅助功能临时读取标题，无法区分时按序号显示。未授权、关闭缩略图或读取失败时显示应用图标。系统可能另行询问是否允许单独获取窗口画面。
+- 录屏权限用于临时读取窗口预览。多扇同应用窗口可通过辅助功能临时读取标题，无法区分时按序号显示。未授权、关闭缩略图或读取失败时显示应用图标。系统可能另行询问是否允许单独获取窗口画面。
 - 无联网、遥测或常驻录屏。自定快捷键默认留空，录制时按 Esc 取消，删除键清除。应用例外按 bundle 标识匹配。
 - 系统原生平铺、Wins 等第三方工具可能同时显示吸附提示。可在各自设置中关闭重复入口，Pull 不代改系统或第三方偏好。
 - 模态窗口、原生全屏、最小尺寸限制、缺失的辅助功能属性及响应迟缓的客户端可能阻止部分操作。跨进程移动没有系统级事务，组合摆放失败时会尽力还原。
@@ -91,8 +88,8 @@ Scripts/build.sh release
 Scripts/verify.sh
 ```
 
-桌面回放前退出已安装的 Pull 并保持屏幕解锁。执行 `Scripts/verify.sh --live` 会移动指针、进入调度中心、向自建测试窗口投递模拟组合键，并临时隔离旧工具。运行时不要并行操作桌面。开发细节见[架构与参考](Documentation/Engineering.md)。
+桌面回放前退出已安装的 Pull 并保持屏幕解锁。执行 `Scripts/verify.sh --live` 会移动指针、进入调度中心、向自建测试窗口投递模拟组合键，并临时隔离冲突的窗口服务。运行时不要并行操作桌面。开发细节见[架构与参考](Documentation/Engineering.md)。
 
 单屏且正式版已运行时，`Scripts/verify-installed.sh --live` 使用一个独立进程检查真实安装包。它会在桌面移动指针、切窗和操作测试窗口。`Scripts/measure-idle.sh 60` 只读取进程资源计数。最新测量与边界见[验收记录](Documentation/Verification.md)。
 
-项目保留原始 MIT 许可，见 [Cursor Resize](Resources/CursorResize-LICENSE.txt) 和 [MissionTab](Resources/MissionTab-LICENSE.txt)。
+开源许可见「关于 Pull → 许可信息」。

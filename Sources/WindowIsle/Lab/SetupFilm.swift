@@ -130,7 +130,7 @@
 
         private var drag: Double { ease(5.15, 1.24) }
         private var dragX: CGFloat { 191 + 367 * drag }
-        private var dragY: CGFloat { 234 + 77 * drag - 53 * sin(.pi * drag) }
+        private var dragY: CGFloat { 259 + 52 * drag - 53 * sin(.pi * drag) }
 
         private var pair: some View {
             let done = ease(7.82, 0.16)
@@ -139,7 +139,7 @@
                     Image(nsImage: images.hint).resizable()
                     Image(nsImage: images.success).resizable().opacity(done)
                 }
-                .frame(width: 286, height: 320).shadow(color: .black.opacity(0.27), radius: 18, y: 9)
+                .frame(width: SetupHint.size.width, height: SetupHint.size.height).shadow(color: .black.opacity(0.27), radius: 18, y: 9)
                 .position(x: 191, y: 300)
                 example.position(x: 632, y: 300)
                 if t > 5.15 && t < 6.4 {
@@ -228,7 +228,7 @@
                 t < 8.5
                 ? CGPoint(
                     x: 801 - 193 * settings - 407 * grab + (dragX - 191) + 285 * toggle,
-                    y: 441 + 79 * settings - 274 * grab + (dragY - 234) - 10 * toggle)
+                    y: 441 + 79 * settings - 249 * grab + (dragY - 259) - 10 * toggle)
                 : CGPoint(x: 817 - 437 * skip, y: 397 + 124 * skip)
             let cursor = NSCursor.arrow
             let pressed = [3.51, 7.52, 11.97].contains { t > $0 - 0.06 && t < $0 + 0.10 }

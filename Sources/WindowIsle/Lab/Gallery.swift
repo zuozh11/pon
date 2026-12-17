@@ -138,6 +138,7 @@
             let args = CommandLine.arguments
             let size = args.contains("--compact") ? CGSize(width: 834, height: 640) : CGSize(width: 936, height: 720)
             let homeOnly = args.contains("--home-only")
+            let setupOnly = args.contains("--setup-pages")
             let window = NSWindow(
                 contentRect: CGRect(origin: .zero, size: size),
                 styleMask: [.borderless], backing: .buffered, defer: false)
@@ -176,12 +177,18 @@
                 let name = mode == .light ? "light-" : "dark-"
                 window.appearance = mode.value
                 for pane in Pane.allCases where !homeOnly || pane == .home {
+                    if setupOnly && pane != .about && pane != .general { continue }
                     nav.pane = pane
                     try await render(
                         SettingsView(settings: settings, navigation: nav).environment(\.colorScheme, scheme),
                         name + pane.file, size)
                 }
                 if !homeOnly {
+                    var flow = SetupFlow(snapshot: SetupSnapshot(trusted: true, capture: false))
+                    flow.wait()
+                    let hint = SetupHint(model: SetupModel(flow)) { _ in }
+                    try await render(hint.environment(\.colorScheme, scheme), name + "permission", SetupHint.size)
+                    if setupOnly { continue }
                     let menu = StatusPopover(
                         settings: settings, library: settings.library, focused: "Finder",
                         run: { _ in }, show: { _ in }, recall: { _ in })
