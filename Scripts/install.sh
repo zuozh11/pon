@@ -2,12 +2,26 @@
 # Install only the signed native bundle. Original apps and login files stay put.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Keep a second installer from replacing the build while its guide is open.
+exec 9>>"${TMPDIR:-/tmp}/local.zuozhi.Pull.install.lock"
+if ! /usr/bin/lockf -s -t 0 9; then
+    echo "另一份 Pull 安装程序仍在运行。" >&2
+    exit 1
+fi
 action="${1:---install-only}"
 original=""
 dst="/Applications/Pull.app"
 [[ -w /Applications && ! -L "$dst" ]] || { echo "无法写入标准应用目录。" >&2; exit 1; }
 case "$action" in
-    --take-over|--install-only) ;;
+    --take-over|--install-only)
+        # The shell may have variables exported for a separate developer build.
+        # A routine upgrade of the original identity must not touch the new key.
+        if [[ -f "$dst/Contents/Info.plist" ]] &&
+            [[ "$(plutil -extract CFBundleIdentifier raw "$dst/Contents/Info.plist")" == local.zuozhi.EdgeIsland ]]; then
+            export PULL_SIGN_IDENTITY='EdgeIsland Local Signing'
+            export PULL_BUNDLE_ID=local.zuozhi.EdgeIsland
+        fi
+        ;;
     --switch-signing)
         # Switch only from this Mac's verified original build, and only on explicit request.
         [[ -x "$dst/Contents/MacOS/Pull" ]] || { echo "请先确认现有 Pull 安装位置。"; exit 1; }
@@ -17,6 +31,7 @@ case "$action" in
         codesign --verify --strict "-R=$original" "$dst"
         export PULL_SIGN_IDENTITY='Zuozhi Local Signing'
         export PULL_BUNDLE_ID=local.zuozhi.Pull
+        export PULL_OUTPUT_ROOT="${PULL_OUTPUT_ROOT:-$PWD/out}/signature-preflight"
         ;;
     *) echo "Usage: $0 [--install-only|--take-over|--switch-signing]" >&2; exit 2 ;;
 esac
@@ -40,9 +55,17 @@ check_access() {
     return 1
 }
 if [[ "$action" == --switch-signing ]] && ! check_access "$src"; then
-    echo "新签名还需要系统授权。现有 Pull 继续运行，未替换。"
-    echo "在「系统设置 → 隐私与安全性 → 辅助功能」中允许 $src 后可重试。窗口缩略图另需屏幕录制权限。"
-    exit 3
+    echo "新签名需要单独授权。原版 Pull 会继续运行，请跟随权限向导操作。"
+    result="$(mktemp)"
+    if ! open -n -W --stdout "$result" "$src" --args --prepare-access ||
+        ! grep -qx 'Pull-Continue-Installation' "$result"; then
+        unlink "$result"
+        echo "未确认切换，保留当前版本。若系统要求重启，完成授权后可重新运行本命令。"
+        exit 3
+    fi
+    unlink "$result"
+    codesign --verify --strict "-R=$requirement" "$src"
+    check_access "$src" || { echo "新身份未通过复查，保留当前版本。"; exit 3; }
 fi
 
 stage="$(mktemp -d /Applications/.pull.XXXXXXXX)"
@@ -65,6 +88,10 @@ trap rollback EXIT
 trap 'exit 1' INT TERM
 ditto "$src" "$next"
 codesign --verify --strict "-R=$requirement" "$next"
+if [[ -n "$original" && ( ! -x "$dst/Contents/MacOS/Pull" || -L "$dst" ) ]]; then
+    echo "原安装位置已变化，取消切换。" >&2
+    exit 3
+fi
 if [[ -e "$dst" ]]; then
     codesign --verify --strict "-R=${original:-$requirement}" "$dst"
     [[ -x "$dst/Contents/MacOS/Pull" ]] || exit 1
@@ -92,7 +119,19 @@ codesign --verify --strict --verbose=2 "-R=$requirement" "$dst"
 cmp "$src/Contents/MacOS/Pull" "$dst/Contents/MacOS/Pull"
 if [[ "$action" == --switch-signing ]]; then
     check_access "$dst" || { echo "安装后权限检查未通过，正在还原。"; exit 3; }
-    if (( was_running )); then open -g "$dst" --args --background; fi
+    if (( was_running )); then
+        open -ng "$dst" --args --background
+        started=0
+        for i in {1..30}; do
+            sleep 0.2
+            if ps -axo comm= | awk -v exe="$dst/Contents/MacOS/Pull" '$0 == exe { found=1 } END { exit !found }'; then
+                (( ++started >= 3 )) && break
+            else
+                started=0
+            fi
+        done
+        (( started >= 3 )) || { echo "新版未能启动，正在还原。"; exit 3; }
+    fi
 fi
 complete=1
 echo "已安装 $dst"

@@ -12,6 +12,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private lazy var settingsWindow = SettingsWindow(settings)
     private lazy var hub = EventHub(settings: settings)
     private var status: StatusController?
+    private var assistant: SetupController?
     private var timer: Timer?
     private var signals: [DispatchSourceSignal] = []
     private var screenLayout: [CGDirectDisplayID: CGRect] = [:]
@@ -21,8 +22,25 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private var sleeping = false
     private var lastStatus = ""
     private var starting = true
+    var forwardOnly = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let args = CommandLine.arguments
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let login =
+            event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue
+            == AEKeyword(keyAELaunchedAsLogInItem)
+        if forwardOnly {
+            // Wait for the open-application event so a login launch can stay silent.
+            if !login {
+                DistributedNotificationCenter.default().postNotificationName(
+                    .init("local.zuozhi.Pull.showSettings"), object: nil,
+                    userInfo: ["setup": args.contains("--setup"), "settings": args.contains("--settings")],
+                    deliverImmediately: true)
+            }
+            NSApp.terminate(nil)
+            return
+        }
         for code in [SIGINT, SIGTERM] {
             signal(code, SIG_IGN)
             let handler = DispatchSource.makeSignalSource(signal: code, queue: .main)
@@ -30,7 +48,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             handler.resume()
             signals.append(handler)
         }
-        let args = CommandLine.arguments
         screenLayout = geometry()
         var rememberRequest = args.contains("--take-over") && !args.contains("--status-once")
         #if DEBUG || ISLE_LAB
@@ -70,31 +87,23 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             if previous.appearance != self.settings.options.appearance {
                 self.settingsWindow.window?.appearance = self.settings.options.appearance.value
             }
+            if previous.appearance != self.settings.options.appearance
+                || previous.animate != self.settings.options.animate
+            {
+                self.assistant?.appearanceChanged()
+            }
             self.hub.configure()
             self.syncStatus()
         }
-        settings.requestAccess = { [weak self] in
-            if !AXIsProcessTrusted() {
-                let key = "AXTrustedCheckOptionPrompt"
-                _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-            }
-            Settings.privacyPanel("Accessibility")
-            self?.permissionsAt = 0
-        }
-        settings.requestCapture = { [weak self] in
-            self?.hub.tiling.companion.requestPreviews()
-            self?.permissionsAt = 0
-        }
+        settings.beginSetup = { [weak self] requested in self?.presentSetup(requested) }
         subscribe()
         refresh()
         timer = MainLoop.timer(0.5, repeats: true) { [weak self] _ in self?.refresh() }
         timer?.tolerance = 0.08
-        if args.contains("--settings")
-            || (settings.takeoverError != nil && !args.contains("--background") && !args.contains("--status-once"))
-            || (!args.contains("--background") && !UserDefaults.standard.bool(forKey: "Pull.welcome"))
-        {
-            settingsWindow.show(.home)
-            UserDefaults.standard.set(true, forKey: "Pull.welcome")
+        if !args.contains("--status-once") {
+            route(
+                background: login || args.contains("--background"), setup: args.contains("--setup"),
+                preferences: args.contains("--settings"))
         }
         if args.contains("--status-once") {
             print(
@@ -106,12 +115,56 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        settingsWindow.show()
+        if !forwardOnly { route(reopen: true) }
         return true
     }
 
+    private func route(
+        background: Bool = false, reopen: Bool = false, setup: Bool = false, preferences: Bool = false
+    ) {
+        if reopen { recheck() }
+        let defaults = UserDefaults.standard
+        let welcomed =
+            defaults.bool(forKey: SetupController.welcomed)
+            && !defaults.bool(forKey: SetupController.pending)
+        let destination = SetupLaunch.destination(
+            background: background, explicitSetup: setup || (reopen && assistant != nil && !preferences),
+            explicitSettings: preferences, welcomed: welcomed, snapshot: .read(settings))
+        switch destination {
+        case .assistant: presentSetup(nil)
+        case .settings: settingsWindow.show(settings.takeoverError == nil ? .home : .general)
+        case .none: if reopen { settingsWindow.show() }
+        }
+    }
+
+    private func presentSetup(_ requested: SetupStep?) {
+        guard !terminating else { return }
+        recheck()
+        settings.syncLogin()
+        if let assistant {
+            assistant.show(requested)
+            return
+        }
+        let controller = SetupController(
+            settings: settings, requested: requested, recheck: { [weak self] in self?.recheck() },
+            finish: { [weak self] preferences in
+                self?.assistant = nil
+                if preferences { self?.settingsWindow.show(.general) }
+            })
+        assistant = controller
+        controller.show()
+    }
+
+    private func recheck() {
+        permissionsAt = 0
+        refresh()
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        guard !forwardOnly else { return }
         terminating = true
+        assistant?.stop()
+        assistant = nil
         timer?.invalidate()
         loginChecks.forEach { $0.invalidate() }
         for source in signals { source.cancel() }
@@ -134,7 +187,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         // Create the actual ports disabled first. A failed port installation
         // must never displace a working legacy tool.
         guard hub.prepareTakeover() else {
-            return handBack(L10n.text("app.takeover.access"))
+            return handBack(L10n.text("app.takeover.access"), checkInput: true)
         }
         let peers = LegacySession.edgeInstances
         let session = legacy ?? LegacySession()
@@ -143,6 +196,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             return handBack(L10n.text("app.takeover.conflict"))
         }
         if save { settings.manageLegacy = true }
+        settings.takeoverNeedsInput = false
         settings.takeoverError = nil
         settings.legacySummary = session.summary
         starting = true
@@ -150,12 +204,14 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         scheduleConflictChecks()
     }
 
-    private func handBack(_ reason: String) {
+    private func handBack(_ reason: String, checkInput: Bool = false) {
+        settings.takeoverNeedsInput = checkInput
         loginChecks.forEach { $0.invalidate() }
         settings.takeoverError = reason
         hub.stop()
         AXFrameApplier.finishPendingUpdates()
         if !(legacy ?? LegacySession()).restore() {
+            settings.takeoverNeedsInput = false
             settings.takeoverError = L10n.text("app.takeover.failed")
         }
         legacy = nil
@@ -198,7 +254,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 
     private func refresh() {
         let now = CACurrentMediaTime()
-        if now >= permissionsAt {
+        if now >= permissionsAt || assistant?.awaitingPermission == true {
             let trusted = AXIsProcessTrusted()
             let capture = CGPreflightScreenCaptureAccess()
             if settings.capture != capture { settings.capture = capture }
@@ -214,9 +270,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }
         hub.health()
         if legacy != nil && settings.running && settings.waitingForTap {
-            handBack(L10n.text("app.takeover.stopped"))
+            handBack(L10n.text("app.takeover.stopped"), checkInput: true)
         }
         syncStatus()
+        assistant?.refresh()
     }
 
     private func subscribe() {
@@ -234,7 +291,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }
         let distributed = DistributedNotificationCenter.default()
         distributed.addObserver(
-            self, selector: #selector(reopen), name: .init("local.zuozhi.Pull.showSettings"), object: nil)
+            self, selector: #selector(reopen(_:)), name: .init("local.zuozhi.Pull.showSettings"), object: nil)
         for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
             distributed.addObserver(self, selector: #selector(workspaceEvent(_:)), name: .init(name), object: nil)
         }
@@ -257,11 +314,16 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func logoutBegan() { logout = true }
 
-    @objc private func reopen() { settingsWindow.show() }
+    @objc private func reopen(_ notification: Notification) {
+        route(
+            reopen: true, setup: notification.userInfo?["setup"] as? Bool == true,
+            preferences: notification.userInfo?["settings"] as? Bool == true)
+    }
 
     @objc private func active() {
         permissionsAt = 0
         settings.syncLogin()
+        if assistant != nil && !terminating { refresh() }
     }
 
     @objc private func workspaceEvent(_ notification: Notification) {
@@ -304,10 +366,15 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         appItem.submenu = appMenu
         menu.addItem(appItem)
         appMenu.addItem(
-            withTitle: L10n.text("app.menu.about", L10n.brand), action: #selector(about), keyEquivalent: "").target = self
+            withTitle: L10n.text("app.menu.about", L10n.brand), action: #selector(about), keyEquivalent: ""
+        ).target = self
         appMenu.addItem(.separator())
         appMenu.addItem(
-            withTitle: L10n.text("app.menu.settings"), action: #selector(preferences), keyEquivalent: ",").target = self
+            withTitle: L10n.text("app.menu.settings"), action: #selector(preferences), keyEquivalent: ","
+        ).target = self
+        appMenu.addItem(
+            withTitle: L10n.text("settings.setup.menu"), action: #selector(setupGuide), keyEquivalent: ""
+        ).target = self
         appMenu.addItem(.separator())
         appMenu.addItem(
             withTitle: L10n.text("app.menu.quit", L10n.brand),
@@ -329,6 +396,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = menu
     }
 
+    @objc private func setupGuide() { presentSetup(nil) }
     @objc private func preferences() { settingsWindow.show(.general) }
     @objc private func about() { settingsWindow.show(.about) }
 }

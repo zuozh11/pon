@@ -40,7 +40,7 @@ SwiftPM 产品与可执行文件名为 Pull。源码沿用 `Sources/WindowIsle` 
 
 `Scripts/create-signing-identity.sh` 仅在新的本地开发机上按需创建一次证书，不修改信任设置。密钥保留在登录钥匙串中。本机新证书已创建，当前安装包仍用旧签名。首次使用新密钥可能需要本人在系统钥匙串弹窗中确认。切勿记录密码或将密钥纳入 Git。
 
-明确准备切换且本人在 Mac 旁时运行 `Scripts/install.sh --switch-signing`。脚本核验旧签名，先构建并通过 LaunchServices 预检新身份。在新应用取得辅助功能与输入监听之前不会停止现有版本。新签名可能需要手工在系统设置中允许访问。缩略图依赖额外的屏幕录制权限，可不授权。安装前备份并在安装后再检查一次权限。当前版本只验证了原签名和预检路径，独立证书的授权与切换尚未完成。
+明确准备切换且本人在 Mac 旁时运行 `Scripts/install.sh --switch-signing`。脚本核验旧签名，先构建并通过 LaunchServices 预检新身份。在新应用取得辅助功能与输入监听之前不会停止现有版本。新身份缺权限时会从 signature-preflight 目录启动独立向导。它只检查权限，不接管窗口。取消或未明确继续时保留原版。系统要求重启时，可以授权后重新执行切换命令。缩略图依赖额外的屏幕录制权限，可不授权。安装前备份并在安装后再检查一次权限。当前版本只验证了原签名和预检路径，独立证书的授权与切换尚未完成。
 
 ## 构建和验证
 
@@ -84,7 +84,9 @@ for lang in zh-Hans en; do
     out/tour/debug/Pull.app/Contents/MacOS/Pull -AppleLanguages "($lang)" \
         --gallery "$PWD/out/gallery/$lang" --offscreen
 done
-python3 Scripts/Guide/export.py --gallery out/gallery/zh-Hans --movie out/Pull-zh-Hans.mp4 \
+Scripts/setup-guide.sh zh-Hans out/Setup-zh-Hans.mp4
+Scripts/setup-guide.sh en out/Setup-en.mp4 --night
+python3 Scripts/Guide/export.py --setup out/Setup-zh-Hans.mp4 --setup-en out/Setup-en.mp4 --gallery out/gallery/zh-Hans --movie out/Pull-zh-Hans.mp4 \
     --gallery-en out/gallery/en --movie-en out/Pull-en.mp4 --output out/Pull.html
 ```
 

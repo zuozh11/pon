@@ -105,6 +105,10 @@ struct Preferences: Equatable, Codable {
     var requiresMouse: Bool { controlDrag || closeControls }
     var requiresKeyboard: Bool { controlDrag || tileDrag || divider || hasOverview || !hotkeys.isEmpty }
     var tileDrag: Bool { edge || island || swap }
+    var canSnapFromCenter: Bool { controlDrag && controlSnap && edge }
+    var usesThumbnails: Bool {
+        thumbnails && ((island && companions) || (canSnapFromCenter && partnerTab))
+    }
     var spacing: CGFloat { CGFloat(gap) }
     var motion: Bool { animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
@@ -177,6 +181,7 @@ final class Settings: ObservableObject {
     }
     @Published var legacySummary = ""
     @Published var takeoverError: String?
+    var takeoverNeedsInput = false
     var retryTakeover: (() -> Void)?
     var willHandBack: Bool { !legacySummary.isEmpty }
     @Published var login = false
@@ -185,8 +190,7 @@ final class Settings: ObservableObject {
     @Published var recentAction: String?
     @Published var undoTitle: String?
     var changed: ((Preferences) -> Void)?
-    var requestAccess: (() -> Void)?
-    var requestCapture: (() -> Void)?
+    var beginSetup: ((SetupStep?) -> Void)?
 
     init(defaults: UserDefaults? = .standard) {
         self.defaults = defaults

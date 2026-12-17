@@ -99,6 +99,10 @@ final class StatusController: NSObject, NSPopoverDelegate {
             settings: settings, library: settings.library, focused: previous?.owner?.localizedName,
             run: { [weak self] action in self?.perform(action) },
             show: { [weak self] pane in self?.open(pane) },
+            setup: { [weak self] in
+                self?.dismiss()
+                self?.settings.beginSetup?(nil)
+            },
             recall: { [weak self] layout in
                 guard let self else { return }
                 self.dismiss()
@@ -144,6 +148,7 @@ final class StatusController: NSObject, NSPopoverDelegate {
             if let on { item.state = on ? .on : .off }
         }
         add(L10n.text("app.menu.preferences", L10n.brand), 0, key: ",")
+        add(L10n.text("settings.setup.menu"), 7)
         add(settings.paused ? L10n.text("app.menu.resume") : L10n.text("app.menu.pause", L10n.brand), 1)
         menu.addItem(.separator())
         add(L10n.text("app.menu.controlDrag"), 2, on: settings.options.controlDrag)
@@ -167,6 +172,7 @@ final class StatusController: NSObject, NSPopoverDelegate {
         case 4: settings.options.island.toggle()
         case 5: settings.options.commandTab.toggle()
         case 6: NSApp.terminate(nil)
+        case 7: settings.beginSetup?(nil)
         default: break
         }
     }
@@ -179,6 +185,7 @@ struct StatusPopover: View {
     let focused: String?
     let run: (Action) -> Void
     let show: (Pane) -> Void
+    var setup: (() -> Void)? = nil
     let recall: (SavedLayout) -> Void
 
     var body: some View {
@@ -187,10 +194,16 @@ struct StatusPopover: View {
                 Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 39, height: 39)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.brand).font(.system(size: 16, weight: .bold, design: .rounded))
-                    HStack(spacing: 4) {
-                        StatusDot(on: settings.running && !settings.waitingForTap && !settings.secure)
-                        Text(settings.status).font(.caption).foregroundStyle(.secondary)
+                    Button { setup?() } label: {
+                        HStack(spacing: 4) {
+                            StatusDot(on: settings.running && !settings.waitingForTap && !settings.secure)
+                            Text(settings.status).font(.caption)
+                            Image(systemName: "chevron.right").font(.system(size: 8.5, weight: .semibold))
+                        }.foregroundStyle(.secondary).contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain).help(L10n.text("settings.setup.menu"))
+                    .accessibilityLabel(L10n.text("settings.setup.title"))
+                    .accessibilityValue(settings.status)
                 }
                 Spacer()
                 Button {
@@ -207,7 +220,9 @@ struct StatusPopover: View {
                 .buttonStyle(PlainIcon())
                 .help(L10n.text("app.popover.settings")).keyboardShortcut(",", modifiers: .command)
             }
-            if settings.running {
+            if !settings.trusted || (settings.waitingForTap && !settings.secure) {
+                Button(L10n.text("app.popover.access")) { setup?() }.buttonStyle(.borderedProminent)
+            } else if settings.running {
                 DividerLine()
                 HStack {
                     Text(focused ?? L10n.text("app.popover.select"))
@@ -257,8 +272,6 @@ struct StatusPopover: View {
                 }
             } else if settings.takeoverError != nil {
                 Button(L10n.text("app.popover.takeover")) { show(.general) }.buttonStyle(.borderedProminent)
-            } else if !settings.trusted {
-                Button(L10n.text("app.popover.access")) { settings.requestAccess?() }.buttonStyle(.borderedProminent)
             }
             DividerLine()
             HStack(spacing: 8) {

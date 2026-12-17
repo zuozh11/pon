@@ -152,7 +152,7 @@ struct SettingsView: View {
                         .help(action)
                         .accessibilityLabel(action)
                 } else {
-                    Button(L10n.text("settings.sidebar.authorize")) { settings.requestAccess?() }.buttonStyle(.link)
+                    Button(L10n.text("settings.sidebar.authorize")) { settings.beginSetup?(.access) }.buttonStyle(.link)
                         .controlSize(.small)
                 }
             }.frame(minHeight: 41).padding(.horizontal, 9).padding(.top, 9)
@@ -217,6 +217,7 @@ private struct HomePage: View {
                         settings.takeoverError
                             ?? (settings.paused
                                 ? L10n.text("settings.home.paused")
+                                : settings.waitingForTap ? L10n.text("settings.permissions.input.detail")
                                 : L10n.text("settings.home.access", L10n.brand)),
                         symbol: "hand.raised", color: .orange
                     ) {
@@ -229,7 +230,9 @@ private struct HomePage: View {
                             if settings.paused {
                                 settings.paused = false
                             } else if !settings.trusted {
-                                settings.requestAccess?()
+                                settings.beginSetup?(.access)
+                            } else if settings.waitingForTap {
+                                settings.beginSetup?(.input)
                             } else {
                                 navigation.pane = .general
                             }

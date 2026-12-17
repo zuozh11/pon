@@ -59,8 +59,11 @@ def frame(path, width, seconds=0):
     return embed(data, "image/png")
 
 
-def localized_media(gallery, movie):
+def localized_media(gallery, movie, setup=None):
     media = {"movie": embed(movie.read_bytes(), "video/mp4"), "poster": frame(movie, 1280, 1.33)}
+    if setup:
+        media["setup"] = embed(setup.read_bytes(), "video/mp4")
+        media["setupPoster"] = frame(setup, 1280, 5.88)
     for view in VIEWS:
         for theme in ("light", "dark"):
             name = f"{theme}-{view}"
@@ -68,7 +71,9 @@ def localized_media(gallery, movie):
     return media
 
 
-def build(gallery, movie, gallery_en, movie_en, output):
+def build(gallery, movie, gallery_en, movie_en, output, setup=None, setup_en=None):
+    if bool(setup) != bool(setup_en):
+        raise ValueError("Supply both setup languages together")
     page = (HERE / "guide.html.in").read_text(encoding="utf-8")
     strings = translations()
     # The app icon and both landscapes contain no text. Keep one copy of each.
@@ -76,8 +81,8 @@ def build(gallery, movie, gallery_en, movie_en, output):
         "icon": frame(ROOT / "Resources" / "AppIcon.png", 144),
         "day": image(gallery / "day.png"),
         "night": image(gallery / "night.png"),
-        "zh-Hans": localized_media(gallery, movie),
-        "en": localized_media(gallery_en, movie_en),
+        "zh-Hans": localized_media(gallery, movie, setup),
+        "en": localized_media(gallery_en, movie_en, setup_en),
     }
     for token, value in (("__COPY__", strings), ("__LOCAL_MEDIA__", media)):
         if page.count(token) != 1:
@@ -94,5 +99,6 @@ if __name__ == "__main__":
     for suffix, language in (("", "Chinese"), ("-en", "English")):
         parser.add_argument("--gallery" + suffix, required=True, type=Path, help=f"{language} gallery directory")
         parser.add_argument("--movie" + suffix, required=True, type=Path, help=f"{language} 24-second MP4")
+        parser.add_argument("--setup" + suffix, type=Path, help=f"{language} permission guide MP4")
     parser.add_argument("--output", required=True, type=Path, help="Standalone HTML file")
     build(**vars(parser.parse_args()))

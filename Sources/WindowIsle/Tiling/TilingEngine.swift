@@ -69,6 +69,7 @@ final class TilingEngine {
         self.settings = settings
         placement = Placement(settings)
         companion.dismiss = { [weak self] in self?.interrupt() }
+        companion.requestPreviewSetup = { [weak settings] in settings?.beginSetup?(.previews) }
         divider.began = { [weak self] in
             self?.placement.advance()
             self?.companion.close()

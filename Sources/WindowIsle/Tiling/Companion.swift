@@ -248,14 +248,10 @@ final class Companion {
         select = nil
         pending.removeAll(keepingCapacity: true)
     }
-    @objc func requestPreviews() {
+    var requestPreviewSetup: (() -> Void)?
+    @objc private func requestPreviews() {
         close()
-        if !CGPreflightScreenCaptureAccess() { _ = CGRequestScreenCaptureAccess() }
-        if let url = URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
-        {
-            NSWorkspace.shared.open(url)
-        }
+        requestPreviewSetup?()
     }
     @objc private func choose(_ sender: NSButton) {
         guard let panel = sender.window as? ChoicePanel,

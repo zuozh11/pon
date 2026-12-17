@@ -30,7 +30,7 @@ trap 'rm -rf "$stage"' EXIT
 candidate="$stage/Pull.app"
 mkdir -p "$candidate/Contents/"{MacOS,Resources}
 cp "$dir/Pull" "$candidate/Contents/MacOS/"
-if [[ "$mode" == release ]] && LC_ALL=C grep -aEq -- '--(simulate-no-taps|showcase|verify-windows|gallery|inspect-overview)|local.windowisle.fixture' "$candidate/Contents/MacOS/Pull"; then
+if [[ "$mode" == release ]] && LC_ALL=C grep -aEq -- '--(simulate-no-taps|showcase|verify-windows|gallery|setup-film|setup-gallery|check-guide|live-guide|inspect-overview)|local.windowisle.fixture' "$candidate/Contents/MacOS/Pull"; then
     echo "正式版意外包含验收工具，已停止打包。" >&2
     exit 1
 fi

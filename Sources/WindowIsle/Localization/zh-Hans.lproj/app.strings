@@ -15,7 +15,7 @@
 
 "app.status.waiting" = "等待接管";
 "app.status.paused" = "已暂停";
-"app.status.access" = "需要辅助功能权限";
+"app.status.access" = "需要窗口控制权限";
 "app.status.suspended" = "会话暂停";
 "app.status.secure" = "安全输入中";
 "app.status.reconnecting" = "正在恢复监听";
@@ -28,11 +28,11 @@
 "app.takeover.restored" = "已恢复旧工具。需要 %@ 管理窗口时，可以重新接管。";
 "app.takeover.partial" = "部分旧工具暂时无法恢复，请检查运行状态。";
 "app.takeover.detected" = "检测到其他窗口工具。接管后，退出 %@ 会恢复原工具。";
-"app.takeover.access" = "监听暂不可用。请检查辅助功能和输入监听权限，然后重试。";
+"app.takeover.access" = "暂时无法连接键盘或鼠标。请打开权限向导检查后重试。";
 "app.takeover.conflict" = "检测到其他窗口工具仍在运行。请检查手动启动的缩放工具或 Hammerspoon 状态。";
 "app.takeover.failed" = "未能恢复全部旧工具。请检查原应用与服务是否仍在。";
-"app.takeover.revoked" = "辅助功能权限已变化。重新授权后可以恢复接管。";
-"app.takeover.stopped" = "无法建立输入监听，已停止接管。请检查辅助功能和输入监听权限。";
+"app.takeover.revoked" = "窗口控制权限已变化。重新授权后可以恢复接管。";
+"app.takeover.stopped" = "未能连接键盘或鼠标，已停止接管。请在权限向导中检查。";
 
 "app.menu.about" = "关于 %@";
 "app.menu.settings" = "设置…";
@@ -60,7 +60,7 @@
 "app.popover.select" = "请先选中窗口";
 "app.popover.undo" = "撤销「%@」";
 "app.popover.takeover" = "检查接管设置…";
-"app.popover.access" = "允许辅助功能…";
+"app.popover.access" = "打开权限向导…";
 "app.popover.layouts" = "布局收藏";
 "app.popover.quitRestore" = "退出并交还";
 "app.popover.quit" = "退出";
@@ -127,7 +127,7 @@
 "app.choice.place" = "放入";
 "app.choice.end" = "结束";
 "app.choice.previews" = "开启窗口缩略图…";
-"app.choice.permission" = "允许屏幕录制后，候选区域将显示窗口预览。";
+"app.choice.permission" = "打开权限向导，设置窗口预览。";
 
 "app.history.linked" = "联动调整";
 "app.history.fill" = "分屏补位";

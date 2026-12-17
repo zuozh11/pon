@@ -2,10 +2,7 @@ import AppKit
 
 @MainActor
 enum Diagnostics {
-    static func preflight() {
-        let language = L10n.resources.preferredLocalizations.first ?? "unknown"
-        print("App=\(L10n.brand) language=\(language) home=\(Pane.home.title)")
-        let trusted = AXIsProcessTrusted()
+    static func canConnect(trusted: Bool) -> Bool {
         let filter =
             trusted
             ? CGEvent.tapCreate(
@@ -14,8 +11,16 @@ enum Diagnostics {
                 callback: { _, _, event, _ in Unmanaged.passUnretained(event) }, userInfo: nil
             ) : nil
         if let filter { CFMachPortInvalidate(filter) }
+        return filter != nil
+    }
+
+    static func preflight() {
+        let language = L10n.resources.preferredLocalizations.first ?? "unknown"
+        print("App=\(L10n.brand) language=\(language) home=\(Pane.home.title)")
+        let trusted = AXIsProcessTrusted()
+        let connected = canConnect(trusted: trusted)
         print(
-            "AX=\(trusted) tap=\(filter != nil) previews=\(CGPreflightScreenCaptureAccess()) "
+            "AX=\(trusted) tap=\(connected) previews=\(CGPreflightScreenCaptureAccess()) "
                 + "ids=\(SystemWindow.supportsNumbers) overview=\(SystemWindow.supportsDock) "
                 + "screens=\(NSScreen.screens.count) secure=\(SystemWindow.secureInput)")
     }

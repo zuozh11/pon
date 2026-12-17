@@ -36,7 +36,11 @@
   "menuTitle": ["从菜单栏打开 Pull", "Open Pull from the menu bar"],
   "menuAlt": ["Pull 菜单栏面板", "Pull menu bar panel"],
   "menuHint": ["先点一下要摆放的窗口，再点菜单栏的转角图标。核对面板里的应用名，点选布局小图即可摆放。", "Click the window you want to arrange, then click the corner icon in the menu bar. Check the app name in the panel and choose a layout."],
-  "menuMore": ["右键点图标，可以暂停 Pull 或单独开关手势。首次使用请允许「辅助功能」。如需窗口缩略图，再允许「屏幕录制」。", "Right-click the icon to pause Pull or turn gestures on or off. Allow Accessibility access to manage windows. Screen Recording is optional and enables thumbnails."],
+  "menuMore": ["点面板里的运行状态可打开权限向导。右键点菜单栏图标，可以暂停 Pull 或单独开关手势。", "Click the service status to open the permission guide. Right-click the menu bar icon to pause Pull or toggle individual gestures."],
+  "setupTitle": "settings.setup.title",
+  "setupDemo": ["17 秒演示 · 无声，系统权限列表为示意画面", "17-second silent demo with an illustrated permission list"],
+  "setupSteps": ["首次打开 Pull，会自动跳过已允许的权限。打开系统设置后，在对应列表里打开 Pull 的开关。如果找不到它，从提示卡把图标拖进列表。", "Pull skips permissions that are already allowed. Open System Settings and turn on the switch for Pull. If it’s missing, drag the app icon from the helper into the list."],
+  "setupChoice": ["缩略图可选。点「先用图标」，仍能正常分屏。想看看当前用的是哪张签名证书，点向导右上角的 ⓘ。", "Previews are optional. Choose Use Icons for Now to tile windows without thumbnails. Click ⓘ in the guide to see the signing certificate and app identifier."],
   "seeSettings": ["查看九个设置页", "Explore all nine settings pages"],
 
   "island": "app.menu.island",
@@ -102,7 +106,7 @@
   "aboutNote": ["查看版本、许可信息，或复制诊断信息。诊断只包含版本、屏幕数量、授权和功能状态。", "Check the version and licenses or copy diagnostics. These include only versions, display count, permissions, and feature status."],
 
   "performance": ["这台 Mac 上的实测", "Performance on this Mac"],
-  "verified": ["50 项单元测试通过。安装版也通过了专用窗口实测，覆盖移动、反向缩放、预览取消、贴边、切窗和分隔条联动。", "All 50 unit tests passed. The installed app also passed checks with dedicated windows for moving, reverse resizing, canceling previews, snapping, switching windows, and resizing with the divider."],
+  "verified": ["以下为 1.1.0 版在本机的性能记录。安装版通过了专用窗口实测，覆盖移动、反向缩放、预览取消、贴边、切窗和分隔条联动。", "These measurements are from version 1.1.0 on this Mac. That build passed checks with dedicated windows for moving, reverse resizing, canceling previews, snapping, switching windows, and resizing with the divider."],
   "cpu": ["空闲 CPU", "Idle CPU"],
   "cpuNote": ["单核均值 · 60.35 秒", "One-core average over 60.35 s"],
   "memory": ["空闲物理内存", "Idle memory"],

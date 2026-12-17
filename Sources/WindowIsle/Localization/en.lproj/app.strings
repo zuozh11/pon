@@ -15,7 +15,7 @@
 
 "app.status.waiting" = "Waiting to Take Over";
 "app.status.paused" = "Paused";
-"app.status.access" = "Accessibility Access Required";
+"app.status.access" = "Window Control Required";
 "app.status.suspended" = "Session Paused";
 "app.status.secure" = "Secure Input Active";
 "app.status.reconnecting" = "Resuming Input Monitoring";
@@ -28,11 +28,11 @@
 "app.takeover.restored" = "Your previous tools are running again. You can let %@ take over at any time.";
 "app.takeover.partial" = "Some tools couldn’t be restored. Check which ones are running.";
 "app.takeover.detected" = "Other window managers are running. If you let %@ take over, they’ll be restored when you quit.";
-"app.takeover.access" = "Input monitoring is unavailable. Check Accessibility and Input Monitoring permissions, then try again.";
+"app.takeover.access" = "Keyboard or mouse controls are unavailable. Run the permission guide and try again.";
 "app.takeover.conflict" = "Another window manager is still running. Check Hammerspoon and any resizing tools you started manually.";
 "app.takeover.failed" = "Some tools couldn’t be restored. Check that the original apps and services are still installed.";
-"app.takeover.revoked" = "Accessibility permissions changed. Grant access again to resume window management.";
-"app.takeover.stopped" = "Window management stopped because input monitoring couldn’t start. Check Accessibility and Input Monitoring permissions.";
+"app.takeover.revoked" = "Window control access changed. Grant access again to resume window management.";
+"app.takeover.stopped" = "Window management stopped because keyboard or mouse controls couldn’t connect. Check the permission guide.";
 
 "app.menu.about" = "About %@";
 "app.menu.settings" = "Settings…";
@@ -60,7 +60,7 @@
 "app.popover.select" = "Select a window first";
 "app.popover.undo" = "Undo “%@”";
 "app.popover.takeover" = "Review Takeover Settings…";
-"app.popover.access" = "Allow Accessibility Access…";
+"app.popover.access" = "Open Permission Guide…";
 "app.popover.layouts" = "Saved Layouts";
 "app.popover.quitRestore" = "Quit & Restore";
 "app.popover.quit" = "Quit";
@@ -127,7 +127,7 @@
 "app.choice.place" = "Place";
 "app.choice.end" = "Done";
 "app.choice.previews" = "Enable Window Previews…";
-"app.choice.permission" = "Allow Screen Recording to see window previews here.";
+"app.choice.permission" = "Set up window previews in the permission guide.";
 
 "app.history.linked" = "Resize Together";
 "app.history.fill" = "Fill Empty Tile";

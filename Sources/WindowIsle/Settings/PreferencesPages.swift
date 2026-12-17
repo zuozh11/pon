@@ -17,7 +17,7 @@ struct GeneralPage: View {
                             settings.trusted
                                 ? L10n.text("settings.general.takeover") : L10n.text("settings.general.check")
                         ) {
-                            if settings.trusted { settings.retryTakeover?() } else { settings.requestAccess?() }
+                            if settings.trusted { settings.retryTakeover?() } else { settings.beginSetup?(.access) }
                         }.buttonStyle(.borderedProminent)
                     }
                 }
@@ -101,33 +101,42 @@ struct GeneralPage: View {
             }
             GroupLabel(L10n.text("settings.permissions.title")) {
                 LineItem(
-                    L10n.text("settings.permissions.accessibility"),
-                    L10n.text("settings.permissions.accessibility.detail"), symbol: "accessibility"
+                    L10n.text("settings.setup.title"), SetupIdentity.explanation,
+                    symbol: "sparkles.rectangle.stack"
                 ) {
-                    if settings.trusted {
-                        permissionOK
-                    } else {
-                        Button(L10n.text("settings.permissions.allow")) { settings.requestAccess?() }
-                    }
+                    Button(L10n.text("settings.setup.open")) { settings.beginSetup?(nil) }
                 }
                 Rule()
                 LineItem(
-                    L10n.text("settings.permissions.capture"), L10n.text("settings.permissions.capture.detail"),
-                    symbol: "rectangle.on.rectangle"
+                    SetupStep.access.pane,
+                    L10n.text("settings.permissions.accessibility.detail"), symbol: "accessibility"
                 ) {
-                    if settings.capture {
-                        permissionOK
+                    if settings.trusted {
+                        permissionOK(.access)
                     } else {
-                        Button(L10n.text("settings.permissions.thumbnails")) { settings.requestCapture?() }
+                        Button(L10n.text("settings.permissions.allow")) { settings.beginSetup?(.access) }
                     }
                 }
-                if settings.waitingForTap {
+                if #available(macOS 14, *), settings.options.usesThumbnails {
+                    Rule()
+                    LineItem(
+                        SetupStep.previews.pane, L10n.text("settings.permissions.capture.detail"),
+                        symbol: "rectangle.on.rectangle"
+                    ) {
+                        if settings.capture {
+                            permissionOK(.previews)
+                        } else {
+                            Button(L10n.text("settings.permissions.thumbnails")) { settings.beginSetup?(.previews) }
+                        }
+                    }
+                }
+                if settings.waitingForTap && !settings.secure {
                     Rule()
                     LineItem(
                         L10n.text("settings.permissions.input"), L10n.text("settings.permissions.input.detail"),
                         symbol: "keyboard"
                     ) {
-                        Button(L10n.text("settings.general.check")) { Settings.privacyPanel("ListenEvent") }
+                        Button(L10n.text("settings.general.check")) { settings.beginSetup?(.input) }
                     }
                 }
             }
@@ -160,19 +169,13 @@ struct GeneralPage: View {
         }
     }
 
-    private var permissionOK: some View {
-        Label(L10n.text("settings.permissions.granted"), systemImage: "checkmark.circle.fill").foregroundStyle(
-            Color.green
-        )
-        .font(.system(size: 12.5, weight: .medium))
-    }
-}
-
-extension Settings {
-    static func privacyPanel(_ target: String) {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + target)
-        else { return }
-        NSWorkspace.shared.open(url)
+    private func permissionOK(_ step: SetupStep) -> some View {
+        Button {
+            settings.beginSetup?(step)
+        } label: {
+            Label(L10n.text("settings.permissions.granted"), systemImage: "checkmark.circle.fill")
+                .foregroundStyle(Color.green).font(.system(size: 12.5, weight: .medium))
+        }.buttonStyle(.plain).help(L10n.text("settings.setup.open"))
     }
 }
 
