@@ -15,7 +15,7 @@ final class AXFrameApplier: @unchecked Sendable {
     let window: AXUIElement
     let initial: CGRect
     let press: CGPoint
-    let displays: [CGRect]
+    let displays: [DragDisplay]
     let owner: pid_t
 
     // Mutable geometry and AX references are only used on queue.
@@ -24,7 +24,7 @@ final class AXFrameApplier: @unchecked Sendable {
     private var rejectedPosition = false
     private var nextUpdate = DispatchTime.now()
 
-    init?(window: AXWindow, at point: CGPoint, displays: [CGRect], center: CGFloat) {
+    init?(window: AXWindow, at point: CGPoint, displays: [DragDisplay], center: CGFloat) {
         var pid: pid_t = 0
         guard AXUIElementGetPid(window.element, &pid) == .success, pid != getpid() else { return nil }
         self.owner = pid
@@ -39,7 +39,7 @@ final class AXFrameApplier: @unchecked Sendable {
         geometry = DragGeometry(target: target, frame: window.frame, press: point, displays: displays)
     }
 
-    static func begin(at point: CGPoint, displays: [CGRect], center: CGFloat = 0.25) -> AXFrameApplier? {
+    static func begin(at point: CGPoint, displays: [DragDisplay], center: CGFloat = 0.25) -> AXFrameApplier? {
         let result = OSAllocatedUnfairLock<AXFrameApplier?>(initialState: nil)
         let work = DispatchWorkItem {
             guard let window = AXWindow.locate(point),

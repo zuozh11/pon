@@ -9,6 +9,58 @@ final class FusionTests: XCTestCase {
     let second = WindowTarget(pid: 111, number: 24)
     let third = WindowTarget(pid: 333, number: 25)
 
+    @MainActor
+    func testLinkedGripTracksAcceptedSeamWithinExposedSegment() throws {
+        let left = CGRect(x: 100, y: 100, width: 500, height: 700)
+        let right = left.offsetBy(dx: 510, dy: 0)
+        let seam = try XCTUnwrap(SplitSeam(left, right))
+        let exposed = CGRect(x: 600, y: 200, width: 10, height: 600)
+        var split = VisibleSplit(seam: seam, targets: [origin, second], region: exposed)
+        split.seam = seam.moved(by: 120)
+        XCTAssertEqual(split.hintCenter, CGPoint(x: 725, y: 500))
+        split.seam = seam.moved(by: 0)
+        XCTAssertEqual(split.hintCenter, CGPoint(x: 605, y: 500))
+    }
+
+    @MainActor
+    func testSettingsOnlyClipsTheSeamWhenInFront() throws {
+        let left = CGRect(x: 100, y: 100, width: 500, height: 700)
+        let right = left.offsetBy(dx: 510, dy: 0)
+        let settings = WindowTarget(pid: getpid(), number: 99)
+        let cover = CGRect(x: 400, y: 300, width: 450, height: 300)
+        var stack: [WindowSwap.Surface] = [(settings, cover), (origin, left), (second, right)]
+        func split(_ y: CGFloat) -> VisibleSplit? {
+            VisibleSplit.at(CGPoint(x: 605, y: y), windows: stack, screen: main, options: Preferences())
+        }
+        XCTAssertNil(split(450))
+        XCTAssertEqual(try XCTUnwrap(split(200)).panelFrame.maxY, cover.minY)
+        XCTAssertEqual(try XCTUnwrap(split(700)).panelFrame.minY, cover.maxY)
+        stack[0].frame.origin.x = 613
+        XCTAssertEqual(try XCTUnwrap(split(450)).panelFrame.maxX, 613)
+        stack[0].frame = cover
+        stack.append(stack.removeFirst())
+        XCTAssertEqual(try XCTUnwrap(split(450)).region.height, left.height)
+        stack = [(settings, left), (second, right)]
+        XCTAssertNil(split(450))
+    }
+
+    @MainActor
+    func testLiveDividerUsesActualEdgesAndRejectsCover() throws {
+        let left = CGRect(x: 100, y: 100, width: 500, height: 700)
+        let right = CGRect(x: 610, y: 100, width: 500, height: 700)
+        var windows: [WindowSwap.Surface] = [(origin, left), (second, right)]
+        func live() -> VisibleSplit? {
+            VisibleSplit.live(for: 0, windows: windows, screen: main, options: Preferences())
+        }
+        XCTAssertEqual(try XCTUnwrap(live()).region.midX, 605)
+        windows[0].frame.size.width -= 20
+        XCTAssertNil(live())
+        windows[0].frame.origin.x += 20
+        XCTAssertEqual(try XCTUnwrap(live()).region.midY, 450)
+        windows.insert((third, CGRect(x: 550, y: 300, width: 120, height: 300)), at: 1)
+        XCTAssertNil(live())
+    }
+
     func testDuplicateCaptionsUseOrdinalsAfterAddingApplicationName() {
         let raw = [origin: "文档", second: "编辑器 · 文档"]
         XCTAssertTrue(CandidateLabels.distinct(raw, app: "编辑器", total: 2).isEmpty)
@@ -18,6 +70,15 @@ final class FusionTests: XCTestCase {
         XCTAssertEqual(
             CandidateLabels.distinct([origin: "编辑器 2", second: "首页"], app: "编辑器", total: 2),
             [origin: "编辑器 2", second: "编辑器 · 首页"])
+    }
+
+    func testManualSwapUsesSharedEdgeAndCentralThirtyPercent() {
+        let a = CGRect(x: 80, y: 100, width: 720, height: 640)
+        let b = CGRect(x: 818, y: 115, width: 1000, height: 600)
+        XCTAssertTrue(a.canSwap(with: b, in: main))
+        XCTAssertEqual(b.swapZone, CGRect(x: 1168, y: 325, width: 300, height: 180))
+        XCTAssertFalse(a.canSwap(with: b.offsetBy(dx: -30, dy: 0), in: main))
+        XCTAssertFalse(a.canSwap(with: b.offsetBy(dx: 10, dy: 0), in: main))
     }
 
     func testAlternateGapsPreserveEveryTileAndSeam() {
@@ -49,7 +110,82 @@ final class FusionTests: XCTestCase {
         }
     }
 
-    func testNearbySpaceDoesNotSelectUntilPointerEntersCell() {
+    @MainActor
+    func testGripFollowsThePointerAndStaysAtTheGrabbedPosition() throws {
+        let tile = CGRect(x: 40, y: 60, width: 1000, height: 1000)
+        for neighbor in [tile.offsetBy(dx: 1010, dy: 0), tile.offsetBy(dx: 0, dy: 1010)] {
+            let seam = try XCTUnwrap(SplitSeam(tile, neighbor))
+            let gap = seam.strip
+            let split = VisibleSplit(seam: seam, targets: [origin, second], region: gap)
+            func point(_ offset: CGFloat) -> CGPoint {
+                seam.vertical
+                    ? CGPoint(x: gap.midX, y: gap.minY + offset)
+                    : CGPoint(x: gap.minX + offset, y: gap.midY)
+            }
+            for offset: CGFloat in [249, 751] {
+                XCTAssertNil(split.hoverHandle(at: point(offset)))
+                XCTAssertFalse(split.hoverFrame.contains(point(offset)))
+            }
+            for (offset, expected): (CGFloat, CGFloat) in [
+                (250, 350), (300, 350), (350, 350), (435, 435), (650, 650), (700, 650), (750, 650),
+            ] {
+                let handle = try XCTUnwrap(split.hoverHandle(at: point(offset)))
+                XCTAssertEqual(handle.center, point(expected))
+                let track = seam.dragTrack(for: handle)
+                XCTAssertEqual(track.center, point(expected))
+                XCTAssertEqual(seam.moved(by: 130).dragTrack(for: handle), track)
+            }
+        }
+    }
+
+    @MainActor
+    func testGripUsesOnlyTheExposedSegmentAndFitsShortGaps() throws {
+        let left = CGRect(x: 40, y: 60, width: 870, height: 1060)
+        let right = CGRect(x: 927, y: 68, width: 900, height: 1040)
+        let seam = try XCTUnwrap(SplitSeam(left, right))
+        let obstacle = CGRect(x: 880, y: 330, width: 180, height: 120)
+        let point = CGPoint(x: 917, y: 145)
+        let clipped = try XCTUnwrap(seam.exposedStrip(at: point, covers: [obstacle]))
+        XCTAssertEqual(clipped.maxY, 330)
+        let split = VisibleSplit(seam: seam, targets: [origin, second], region: clipped)
+        XCTAssertEqual(try XCTUnwrap(split.hoverHandle(at: point)).midY, 159.7, accuracy: 0.001)
+        XCTAssertNil(split.hoverHandle(at: CGPoint(x: 917, y: 300)))
+        XCTAssertNil(seam.exposedStrip(at: CGPoint(x: 920, y: 380), covers: [obstacle]))
+        XCTAssertEqual(seam.exposedStrip(at: CGPoint(x: 917, y: 1107), covers: [obstacle])?.minY, 450)
+
+        let near = CGPoint(x: 917, y: 84)
+        let short = try XCTUnwrap(seam.exposedStrip(at: near, covers: [obstacle.offsetBy(dx: 0, dy: -212)]))
+        let small = VisibleSplit(seam: seam, targets: [origin, second], region: short)
+        let handle = try XCTUnwrap(small.hoverHandle(at: near))
+        XCTAssertEqual(handle.minY, short.minY)
+        XCTAssertEqual(handle.maxY, short.maxY)
+    }
+
+    func testManualSeamPreservesGapAndOffsetsUnlessHandleIsCovered() throws {
+        let left = CGRect(x: 100, y: 80, width: 1400, height: 1200)
+        let right = CGRect(x: 1517, y: 87, width: 1650, height: 1186)
+        let hover = CGPoint(x: 1508, y: 350)
+        for spacing: CGFloat in [4, 10] {
+            let split = try XCTUnwrap(
+                SplitSeam.locate(at: hover, in: [right, left], on: main, spacing: spacing))
+            XCTAssertEqual(split.indices, [1, 0])
+            let moved = split.seam.moved(by: 80)
+            XCTAssertEqual(moved.first, CGRect(x: 100, y: 80, width: 1480, height: 1200))
+            XCTAssertEqual(moved.second, CGRect(x: 1597, y: 87, width: 1570, height: 1186))
+        }
+
+        let top = CGRect(x: 110, y: 50, width: 1210, height: 500)
+        let bottom = CGRect(x: 90, y: 572, width: 1180, height: 510)
+        let row = try XCTUnwrap(SplitSeam.locate(at: CGPoint(x: 600, y: 571), in: [top, bottom], on: main))
+        XCTAssertEqual(row.seam.strip, CGRect(x: 110, y: 550, width: 1160, height: 22))
+        XCTAssertEqual(row.seam.moved(by: -60).gap, 22)
+
+        // The pointer is in the open gap, but a foreground window hides the grip.
+        let cover = CGRect(x: 1400, y: 600, width: 220, height: 160)
+        XCTAssertNil(SplitSeam.locate(at: hover, in: [cover, right, left], on: main))
+    }
+
+    func testNearbyShakeDoesNotSelectUntilPointerEntersCell() {
         for area in [main, builtIn, CGRect(x: -510, y: 200, width: 510, height: 620)] {
             for p in [
                 area.center, CGPoint(x: area.minX + 5, y: area.minY + 6),
@@ -75,7 +211,7 @@ final class FusionTests: XCTestCase {
 
     func testEdgePickerAndSwapCanBeSwitchedIndependently() {
         var hover = Hover()
-        let model = Island(screen: main, notch: false)
+        let model = Island(screen: main)
         hover.update(CGPoint(x: 13, y: 470), model, threshold: 8)
         XCTAssertNil(hover.tile)
         hover.update(CGPoint(x: 13, y: 470), model, threshold: 24)
@@ -83,12 +219,12 @@ final class FusionTests: XCTestCase {
         XCTAssertTrue(hover.remaining.isEmpty)
         hover.update(CGPoint(x: 10, y: 470), model, edge: false)
         XCTAssertNil(hover.tile)
-        hover.update(CGPoint(x: main.midX, y: main.minY + 9), model, picker: false)
+        hover.update(CGPoint(x: main.midX, y: main.minY + 9), model)
         XCTAssertFalse(hover.expanded)
         XCTAssertEqual(hover.tile, .full)
-        hover.update(main.center, model, edge: false, picker: false)
+        hover.update(main.center, model, edge: false)
         XCTAssertTrue(hover.allowsSwap)
-        XCTAssertTrue(hover.hidden)
+        XCTAssertFalse(hover.expanded)
     }
 
     func testGridAlwaysMatchesLookupWithCustomCenter() {
@@ -171,6 +307,59 @@ final class FusionTests: XCTestCase {
             [.maskShift, .maskCommand])
     }
 
+    func testDepthOnlyJoinsNativeOverviewWithoutRestoringOldNavigation() throws {
+        let suite = "local.windowisle.test." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var saved: [String: Any] = [
+            "commandTab": false, "originGlow": false, "blueSelection": false, "arrowPair": false,
+            "appIcons": false, "closeControls": false, "quitShortcut": false,
+        ]
+        defaults.set(saved, forKey: Settings.key)
+        XCTAssertFalse(Preferences.load(defaults).hasOverview)
+        saved["depthStrength"] = 1.0
+        defaults.set(saved, forKey: Settings.key)
+        let depthOnly = Preferences.load(defaults)
+        XCTAssertTrue(depthOnly.hasOverview)
+        XCTAssertTrue(depthOnly.overviewNavigation)
+        XCTAssertFalse(depthOnly.overviewKeyNavigation)
+    }
+
+    func testSystemOverviewNavigationRequiresExplicitConfirmation() {
+        var options = Preferences()
+        options.commandTab = false
+        options.closeControls = false
+        options.appIcons = false
+        XCTAssertTrue(options.overviewNavigation)
+        var gesture = SwitchGesture(at: 1, delay: 0, reverse: false, external: true)
+        func input(_ code: UInt16, _ flags: CGEventFlags = []) -> SwitchGesture.Input? {
+            gesture.input(code, flags: flags, reverseKey: options.reverseKeyCode)
+        }
+        XCTAssertEqual(input(48), .navigate(reverse: false))
+        XCTAssertEqual(input(48, .maskShift), .navigate(reverse: true))
+        XCTAssertEqual(input(123, [.maskNumericPad, .maskSecondaryFn]), .pair(.left))
+        gesture.pair(.left)
+        XCTAssertFalse(gesture.releaseCommand([], at: 2))
+        XCTAssertFalse(gesture.released)
+        XCTAssertEqual(input(36), .confirm)
+        XCTAssertEqual(input(76, .maskNumericPad), .confirm)
+        XCTAssertNil(input(123, .maskControl))
+        XCTAssertNil(input(48, .maskAlternate))
+        XCTAssertNil(input(36, .maskCommand))
+        gesture.cancel()
+        XCTAssertNil(input(36))
+    }
+
+    func testCommandOverviewStillRequiresCommand() {
+        var gesture = SwitchGesture(at: 1, delay: 0.18, reverse: false)
+        XCTAssertNil(gesture.input(48, flags: [], reverseKey: 50))
+        XCTAssertNil(gesture.input(36, flags: [], reverseKey: 50))
+        XCTAssertEqual(gesture.input(123, flags: .maskCommand, reverseKey: 50), .pair(.left))
+        XCTAssertFalse(gesture.releaseCommand(.maskCommand, at: 2))
+        XCTAssertTrue(gesture.releaseCommand([], at: 3))
+        XCTAssertTrue(gesture.released)
+    }
+
     func testHoldBoundaryAndDelayedReleaseProcessing() {
         var tap = SwitchGesture(at: 10, delay: 0.18, reverse: false)
         tap.release(at: 10.179)
@@ -224,14 +413,44 @@ final class FusionTests: XCTestCase {
         XCTAssertFalse(SwitchGesture.accepts([.maskControl, .maskCommand]))
     }
 
+    @MainActor
+    func testPartnerHintOnlyOnceOnNewInstall() throws {
+        let suite = "local.windowisle.test." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let fresh = Settings(defaults: defaults)
+        XCTAssertFalse(fresh.partnerHintDone)
+        fresh.options.gap = 12
+        let resumed = Settings(defaults: defaults)
+        XCTAssertFalse(resumed.partnerHintDone)
+        resumed.finishPartnerHint()
+        XCTAssertTrue(Settings(defaults: defaults).partnerHintDone)
+
+        defaults.removePersistentDomain(forName: suite)
+        defaults.set(["edge": true], forKey: Settings.key)
+        XCTAssertTrue(Settings(defaults: defaults).partnerHintDone)
+        XCTAssertTrue(Settings(defaults: nil).partnerHintDone)
+    }
+
     func testSettingsLoadMissingKeysAndClampOutOfRange() throws {
         let suite = "local.windowisle.test." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(["edge": false, "gap": 55.0, "holdDelay": -1.0, "centerFraction": 0.82], forKey: Settings.key)
         let result = Preferences.load(defaults)
+        XCTAssertEqual(result.depthStrength, 1)
+        for (value, expected) in [(-1.0, 0.0), (0.4, 0.4), (2.0, 1.0)] {
+            defaults.set(["depthStrength": value], forKey: Settings.key)
+            XCTAssertEqual(Preferences.load(defaults).depthStrength, expected)
+        }
         XCTAssertFalse(result.edge)
-        XCTAssertTrue(result.island)
+        XCTAssertFalse(result.originGlow)
+        XCTAssertTrue(result.blueSelection)
+        defaults.set(["originGlow": true], forKey: Settings.key)
+        XCTAssertTrue(Preferences.load(defaults).originGlow)
+        XCTAssertTrue(result.quickIsland)
+        defaults.set(["island": false, "quickIsland": true], forKey: Settings.key)
+        XCTAssertFalse(Preferences.load(defaults).quickIsland)
         XCTAssertEqual(result.gap, 24)
         XCTAssertEqual(result.holdDelay, 0)
         XCTAssertEqual(result.centerFraction, 0.50)

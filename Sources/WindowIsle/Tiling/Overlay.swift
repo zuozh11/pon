@@ -49,13 +49,10 @@ final class Overlay: NSPanel {
     }
     // Normalized keyframes from WindowServer observations, sampled at 50 ms.
     enum Transition: Equatable {
-        case appear, expand, fold, disappear, release, grow, slide, fade, drop
+        case expand, disappear, release, grow, slide, fade, drop
         var values: [Double] {
             switch self {
-            case .appear: return [0, 0.23, 0.68, 1.01, 1.09, 1.07, 1.04, 1.01, 1]
-            case .expand:
-                return [0, 0.13, 0.5, 0.84, 1.01, 1.075, 1.075, 1.04, 1.012, 1, 0.995, 0.996, 1]
-            case .fold: return [0, 0.03, 0.26, 0.58, 0.8, 0.93, 0.99, 1.01, 1.01, 1.006, 1]
+            case .expand: return [0, 0.72, 0.96, 1]
             case .disappear: return [0, 0.14, 0.43, 0.67, 0.82, 0.91, 0.95, 0.97, 0.99, 1]
             case .release: return [0, 0, 0, 0.06, 0.35, 0.63, 0.76, 0.89, 0.95, 0.98, 1]
             case .grow: return [0, 0.33, 0.78, 0.94, 0.997, 1]
@@ -66,7 +63,6 @@ final class Overlay: NSPanel {
         }
         var opacity: [Double] {
             switch self {
-            case .appear: return [0, 0.25, 0.45, 0.61, 0.73, 0.83, 0.90, 0.95, 0.98, 0.99, 1]
             case .disappear: return [0, 0.25, 0.55, 0.75, 0.88, 0.96, 0.99, 1]
             case .release: return [0, 0, 0, 0.17, 0.48, 0.71, 0.81, 0.94, 0.98, 1]
             default: return values
@@ -85,7 +81,7 @@ final class Overlay: NSPanel {
             spring = nil
             alphaValue = opacity
             displayFrame(dest)
-            if opacity == 0 { orderOut(nil) }
+            if opacity == 0 { finishHiding() }
             motion = nil
             return
         }
@@ -129,11 +125,7 @@ final class Overlay: NSPanel {
                 timer.invalidate()
                 self.motion = nil
                 self.spring = nil
-                if opacity == 0 { self.orderOut(nil) }
-                if let view = self.contentView as? PickerView, dest.width < 400 {
-                    view.model = nil
-                    view.needsDisplay = true
-                }
+                if opacity == 0 { self.finishHiding() }
             }
         }
         motion = timer
@@ -155,7 +147,7 @@ final class Overlay: NSPanel {
             orderFrontRegardless()
         }
         let kind: Transition =
-            picker ? (rect.width > 400 ? .expand : (fresh ? .appear : .fold)) : (fresh ? .grow : .slide)
+            picker ? .expand : (fresh ? .grow : .slide)
         target = rect
         animate(kind, to: dest, opacity: 1)
     }
@@ -165,10 +157,15 @@ final class Overlay: NSPanel {
         motion?.invalidate()
         motion = nil
         alphaValue = 0
+        finishHiding()
+    }
+    private func finishHiding() {
         orderOut(nil)
+        (contentView as? PickerView)?.model = nil
     }
     func hide(released: Bool = false) {
         guard target != nil else { return }
+        if alphaValue == 0 { return clear() }
         target = nil
         if contentView is PickerView {
             animate(
@@ -230,15 +227,19 @@ final class LandingSurface: NSView {
 @MainActor
 final class HUD {
     let picker = PickerView()
+    private var activeArea: CGRect?
     var options = Preferences() {
         didSet {
             picker.tint = options.tint.color
             picker.animated = options.animate
             preview.animateChanges = options.animate
+            originPreview.animateChanges = options.animate
+            (originPreview.contentView as? LandingSurface)?.tint = options.tint.color
             island.animateChanges = options.animate
             (preview.contentView as? LandingSurface)?.tint = options.tint.color
         }
     }
+    private let originPreview = Overlay(LandingSurface(frame: .zero), level: NSWindow.Level.floating.rawValue)
     private let swapIcon = ExchangeBadge()
     private let scene = FavoritePreview()
     lazy var island = Overlay(picker, level: NSWindow.Level.statusBar.rawValue + 2)
@@ -253,9 +254,19 @@ final class HUD {
         return Overlay(v, level: NSWindow.Level.floating.rawValue)
     }()
     func draw(
-        _ h: Hover, _ m: Island, area: CGRect, cursor: CGPoint, source: WindowTarget?, swap: WindowSwap.Surface?,
+        _ h: Hover, _ m: Island, area: CGRect, cursor: CGPoint, source: WindowSwap.Surface?, swap: WindowSwap.Surface?,
         favorites: [SavedLayout.Match], selected: SavedLayout.Match?
     ) {
+        // A local hover exit can reverse its fade. A new drag or display
+        // must never inherit a still-visible panel from the previous one.
+        if activeArea != area {
+            if activeArea != nil { scene.hide() }
+            activeArea = area
+            if preview.isVisible { preview.clear() }
+            if originPreview.isVisible { originPreview.clear() }
+            if island.isVisible { island.clear() }
+        }
+        if h.expanded, let current = picker.model, current.nearby != m.nearby { island.clear() }
         if picker.chosen != selected?.id || picker.favorites.count != favorites.count
             || picker.favorites.first?.id != favorites.first?.id
         {
@@ -264,47 +275,42 @@ final class HUD {
             picker.needsDisplay = true
         }
         scene.show(selected, area: area, options: options)
-        if h.hidden {
+        if !h.expanded {
             island.hide()
         } else {
-            if picker.model?.nearby != m.nearby { island.clear() }
-            let changed = picker.selection != h.index || (h.expanded && picker.model?.screen != m.screen)
-            if h.expanded { picker.model = m } else if island.displayedFrame.width < 400 { picker.model = nil }
+            let changed = picker.selection != h.index || picker.model?.screen != m.screen
+            picker.model = m
             picker.selection = h.index
             if changed { picker.needsDisplay = true }
-            let w: CGFloat = m.notch ? 210 : 196
-            island.show(
-                h.expanded
-                    ? m.frame
-                    : CGRect(x: m.screen.midX - w / 2, y: m.screen.minY, width: w, height: m.notch ? 38 : 30))
+            island.show(m.frame)
         }
         if let source, let swap {
-            swapIcon.show(source: source, target: swap.target, animated: options.motion)
+            originPreview.show(source.frame, from: source.frame.center)
+            swapIcon.show(source: source.target, target: swap.target, animated: options.motion)
         } else {
+            originPreview.hide()
             swapIcon.clear()
         }
-        if let rect = swap?.frame ?? h.tile?.frame(area, gap: options.spacing) {
+        if let rect = swap?.frame ?? h.fitted ?? h.tile?.frame(area, gap: options.spacing) {
             preview.show(rect, from: cursor)
         } else {
             preview.hide()
         }
     }
-    private func clearShelf() {
-        scene.hide()
-        if island.alphaValue == 0 { picker.model = nil }
-    }
     func clear() {
+        activeArea = nil
         island.clear()
-        clearShelf()
+        scene.hide()
         swapIcon.clear()
+        originPreview.clear()
         preview.clear()
-        picker.model = nil
-        picker.selection = nil
     }
     func hide(released: Bool = false) {
+        activeArea = nil
         island.hide(released: released)
-        clearShelf()
+        scene.hide()
         swapIcon.clear()
+        originPreview.hide(released: released)
         preview.hide(released: released)
     }
 }

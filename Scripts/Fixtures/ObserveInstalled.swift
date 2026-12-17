@@ -235,7 +235,7 @@ func observe(folder: URL) throws {
         forKey: "Pull.preferences.v1")
     {
         try require(
-            ["controlDrag", "controlSnap", "island", "quickIsland", "edge", "divider", "commandTab", "partnerTab"]
+            ["controlDrag", "controlSnap", "quickIsland", "edge", "divider", "commandTab", "partnerTab"]
                 .allSatisfy {
                     prefs[$0] as? Bool != false
                 } && (prefs["gap"] as? Double ?? 10) == 10 && (prefs["holdDelay"] as? Double ?? 0.18) > 0.09,
@@ -356,10 +356,13 @@ func observe(folder: URL) throws {
     let b = initial.offsetBy(dx: 69, dy: 44)
     try input.begin(notes, q)
     input.mouse(.leftMouseDragged, c)
-    try awaitState("confirmed drag before space") { notes.frame == initial }
+    try awaitState("confirmed drag before shake") { notes.frame == initial }
     try checkActive()
     let beforeIsland = try Usage(app)
-    input.key(49)
+    for dx: CGFloat in [24, -24, 0] {
+        input.mouse(.leftMouseDragged, CGPoint(x: c.x + dx, y: c.y))
+        run(0.04)
+    }
     run(0.24)
     func overlays(minWidth: CGFloat = 100) -> [CGRect] {
         let rows =
@@ -374,9 +377,9 @@ func observe(folder: URL) throws {
     }
     try Usage(app).report("quick island", since: beforeIsland)
     let picker = overlays()
-    print("Space overlay", picker)
+    print("Shake overlay", picker)
     try require(
-        picker.contains { $0.width > 580 && $0.height < 270 && $0.minY > 80 }, "Space did not show a nearby island")
+        picker.contains { $0.width > 580 && $0.height < 270 && $0.minY > 80 }, "Shake did not show a nearby island")
     try checkActive()
     let escStart = now()
     input.key(53)
@@ -385,7 +388,7 @@ func observe(folder: URL) throws {
     try awaitState("island dismissal") { overlays().isEmpty }
     print(String(format: "island offscreen %.2f ms", (now() - escStart) * 1000))
     try require(canvas.frame == original, "peer moved")
-    print("OK Space near pointer, Esc restores exact source without moving peer")
+    print("OK Shake near pointer, Esc restores exact source without moving peer")
     let edge = CGPoint(x: 1, y: q.y)
     // Make the peer the most recently focused candidate. Preview only. Pull
     // back to the safe interior before releasing even if cancellation failed.

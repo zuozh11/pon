@@ -56,6 +56,7 @@ enum Pane: String, Identifiable, CaseIterable {
 @MainActor
 final class SettingsNavigation: ObservableObject {
     @Published var pane: Pane = .home
+    @Published var lesson: OverviewLesson = .partner
     @Published var creating = false
     @Published var visible = false
     @Published var guide = false
@@ -73,7 +74,8 @@ struct SettingsView: View {
             Rectangle().fill(Color.primary.opacity(0.1)).frame(width: 0.65)
             VStack(spacing: 0) {
                 HStack(alignment: .center) {
-                    Text(navigation.pane.title).font(.system(size: 23.5, weight: .bold))
+                    Text(navigation.pane == .home ? navigation.lesson.title : navigation.pane.title)
+                        .font(.system(size: 22, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button {
@@ -89,7 +91,7 @@ struct SettingsView: View {
                 ScrollView {
                     Group {
                         switch navigation.pane {
-                        case .home: HomePage(settings: settings, navigation: navigation)
+                        case .home: OverviewPage(settings: settings, navigation: navigation)
                         case .motion: MotionPage(settings: settings)
                         case .snap: SnapPage(settings: settings)
                         case .mission: MissionPage(settings: settings)
@@ -164,7 +166,7 @@ struct SettingsView: View {
 
     private func sidebarTitle(_ label: String) -> some View {
         Text(label).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-            .padding(.leading, 12).padding(.top, 22).padding(.bottom, 6)
+            .padding(.leading, 12).padding(.top, 17).padding(.bottom, 6)
     }
 
     private func row(_ pane: Pane) -> some View {
@@ -182,13 +184,14 @@ private struct PaneButton: View {
         Button {
             current = pane
         } label: {
-            HStack(spacing: 11) {
+            HStack(spacing: 0) {
                 Image(systemName: pane.icon).font(.system(size: 15, weight: .medium))
                     .foregroundStyle(selected ? tint.onFill : Color.primary.opacity(0.72))
-                    .frame(width: 20)
+                    .frame(width: 20).padding(.trailing, 11)
                 Text(pane.title).font(.system(size: 13.5, weight: selected ? .semibold : .regular))
                     .lineLimit(1).minimumScaleFactor(0.9)
                 Spacer(minLength: 0)
+                if pane == .about { UpdateBadge() }
             }
             .padding(.horizontal, 12).frame(height: 35)
             .foregroundStyle(selected ? tint.onFill : Color.primary)
@@ -205,102 +208,46 @@ private struct PaneButton: View {
     }
 }
 
-private struct HomePage: View {
-    @ObservedObject var settings: Settings
-    @ObservedObject var navigation: SettingsNavigation
-    var body: some View {
-        VStack(alignment: .leading, spacing: 21) {
-            if !settings.trusted || settings.paused || settings.waitingForTap || settings.takeoverError != nil {
-                Surface {
-                    LineItem(
-                        settings.status,
-                        settings.takeoverError
-                            ?? (settings.paused
-                                ? L10n.text("settings.home.paused")
-                                : settings.waitingForTap ? L10n.text("settings.permissions.input.detail")
-                                : L10n.text("settings.home.access", L10n.brand)),
-                        symbol: "hand.raised", color: .orange
-                    ) {
-                        Button(
-                            settings.takeoverError != nil && settings.trusted
-                                ? L10n.text("settings.home.review")
-                                : settings.paused
-                                    ? L10n.text("settings.resume") : L10n.text("settings.home.permissions")
-                        ) {
-                            if settings.paused {
-                                settings.paused = false
-                            } else if !settings.trusted {
-                                settings.beginSetup?(.access)
-                            } else if settings.waitingForTap {
-                                settings.beginSetup?(.input)
-                            } else {
-                                navigation.pane = .general
-                            }
-                        }.buttonStyle(.borderedProminent)
-                    }
-                }
-            }
-            GestureStudio(animate: settings.options.animate, active: navigation.visible)
-            GroupLabel(L10n.text("settings.home.features")) {
-                jump(.motion, L10n.text("settings.home.move"), settings.options.tint == .pull ? Tint.graphite : .blue, $settings.options.controlDrag)
-                Rule()
-                jump(
-                    .snap, L10n.text("settings.home.tile"), settings.options.tint == .pull ? Tint.pull.fill : .teal, $settings.options.island,
-                    title: L10n.text("settings.home.island"))
-                Rule()
-                jump(
-                    .mission, L10n.text("settings.home.switch"), settings.options.tint == .pull ? Tint.graphite : .indigo, $settings.options.commandTab,
-                    title: L10n.text("settings.home.switcher"))
-            }
-        }
-    }
+private struct UpdateBadge: View {
+    @ObservedObject private var updates = PullUpdates.shared
 
-    private func jump(
-        _ pane: Pane, _ detail: String, _ color: Color, _ value: Binding<Bool>,
-        title: String? = nil
-    ) -> some View {
-        HStack(spacing: 14) {
-            Button {
-                navigation.pane = pane
-            } label: {
-                HStack(spacing: 13) {
-                    Image(systemName: pane.icon)
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(settings.options.tint == .pull && pane == .snap ? Tint.graphite : Color.white)
-                        .frame(width: 32, height: 32)
-                        .background(color.gradient, in: RoundedRectangle(cornerRadius: 8.3, style: .continuous))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(title ?? pane.title).font(.system(size: 13.5, weight: .medium))
-                        Text(detail).font(.system(size: 12)).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel(L10n.text("settings.home.open", pane.title))
-            Toggle(pane.title, isOn: value).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(settings.options.tint.fill)
-                .accessibilityLabel(title ?? pane.title)
+    var body: some View {
+        if updates.hasUpdate {
+            Text(L10n.text("settings.sidebar.update"))
+                .font(.system(size: 11, weight: .semibold))
+                .fixedSize()
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .background(.foreground.opacity(0.12), in: Capsule())
+                .accessibilityLabel(L10n.text("settings.sidebar.update.accessibility"))
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
     }
 }
 
 private struct AboutPage: View {
     @ObservedObject var settings: Settings
     var body: some View {
-        VStack(spacing: 21) {
-            VStack(spacing: 8) {
-                Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 120, height: 120)
-                Text(L10n.brand).font(.system(size: 24, weight: .bold, design: .rounded))
-                Text(L10n.text("settings.about.version", UI.version)).foregroundStyle(.secondary).font(
-                    .system(size: 12))
-            }.padding(.vertical, 13).frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 14) {
+                Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 82, height: 82)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(L10n.brand).font(.system(size: 21, weight: .bold, design: .rounded))
+                    Text(L10n.text("settings.about.version", UI.version)).foregroundStyle(.secondary)
+                    Link(L10n.text("settings.about.author", "zuozh11"), destination: URL(string: "https://github.com/zuozh11")!)
+                }
+                Spacer()
+                Link("GitHub", destination: URL(string: "https://github.com/zuozh11/pull")!)
+                Link(L10n.text("settings.about.feedback"), destination: URL(string: "https://github.com/zuozh11/pull/issues")!)
+            }
+            GroupLabel(L10n.text("settings.about.updates")) {
+                UpdateSettingsSection().frame(maxWidth: .infinity, alignment: .leading).padding(16)
+            }
             GroupLabel(L10n.text("settings.about.mac")) {
                 LineItem(
                     L10n.text("settings.about.privacy"), L10n.text("settings.about.privacy.detail"),
                     symbol: "lock.shield"
                 ) {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    EmptyView()
                 }
                 Rule()
                 LineItem(
@@ -311,7 +258,7 @@ private struct AboutPage: View {
                 }
             }
             Button(L10n.text("settings.about.licenses")) {
-                let urls = ["Pull-LICENSE", "MissionTab-LICENSE", "CursorResize-LICENSE"].compactMap {
+                let urls = ["Pull-LICENSE", "MissionTab-LICENSE", "CursorResize-LICENSE", "Sparkle-LICENSE"].compactMap {
                     Bundle.main.url(forResource: $0, withExtension: "txt")
                 }
                 if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
@@ -364,7 +311,7 @@ struct HelpSheet: View {
                     GroupLabel(L10n.text("settings.guide.dragging")) {
                         row(L10n.text("settings.guide.drag.keys"), L10n.text("settings.guide.drag"))
                         Rule()
-                        row(L10n.text("settings.guide.space.keys"), L10n.text("settings.guide.space"))
+                        row(L10n.text("settings.guide.shake.keys"), L10n.text("settings.guide.shake"))
                         Rule()
                         row(L10n.text("settings.guide.partner.keys"), L10n.text("settings.guide.partner"))
                         Rule()
@@ -378,9 +325,13 @@ struct HelpSheet: View {
                         row("Tab · ↑ ↓ · ↩", L10n.text("settings.guide.fill"))
                         Rule()
                         row(L10n.text("settings.guide.swap.keys"), L10n.text("settings.guide.swap"))
+                        Rule()
+                        row(L10n.text("settings.guide.divider.keys"), L10n.text("settings.guide.divider"))
                     }
                     GroupLabel(L10n.text("settings.pane.mission")) {
                         row("⌘ Tab", L10n.text("settings.guide.switch"))
+                        Rule()
+                        row(L10n.text("settings.guide.focus.keys"), L10n.text("settings.guide.focus"))
                         Rule()
                         row("← ↑ ↓ →", L10n.text("settings.guide.arrows"))
                         Rule()

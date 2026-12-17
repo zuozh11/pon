@@ -23,7 +23,10 @@ final class StatusController: NSObject, NSPopoverDelegate {
         item.button?.setAccessibilityLabel(L10n.brand)
         popover.behavior = .transient
         popover.delegate = self
-        hub.tiling.placement.notify = { [weak self] in self?.toast.show($0) }
+        hub.tiling.placement.notify = { [weak self] text in
+            guard let self else { return }
+            self.toast.show(text, motion: self.settings.options.motion)
+        }
         settings.library.recall = { [weak self] layout, id in
             guard let self else { return }
             let ticket = self.hub.tiling.placement.token
@@ -153,7 +156,7 @@ final class StatusController: NSObject, NSPopoverDelegate {
         menu.addItem(.separator())
         add(L10n.text("app.menu.controlDrag"), 2, on: settings.options.controlDrag)
         add(L10n.text("app.menu.edge"), 3, on: settings.options.edge)
-        add(L10n.text("app.menu.island"), 4, on: settings.options.island)
+        add(L10n.text("app.menu.island"), 4, on: settings.options.quickIsland)
         add(L10n.text("app.menu.switcher"), 5, on: settings.options.commandTab)
         menu.addItem(.separator())
         add(
@@ -169,7 +172,7 @@ final class StatusController: NSObject, NSPopoverDelegate {
         case 1: settings.paused.toggle()
         case 2: settings.options.controlDrag.toggle()
         case 3: settings.options.edge.toggle()
-        case 4: settings.options.island.toggle()
+        case 4: settings.options.quickIsland.toggle()
         case 5: settings.options.commandTab.toggle()
         case 6: NSApp.terminate(nil)
         case 7: settings.beginSetup?(nil)
@@ -189,17 +192,21 @@ struct StatusPopover: View {
     let recall: (SavedLayout) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 13) {
+        let reconnecting = settings.waitingForTap && !settings.secure
+        let status = reconnecting ? L10n.text("app.popover.reconnecting") : settings.status
+        let pauseTitle = settings.paused ? L10n.text("app.popover.resume") : L10n.text("app.popover.pause")
+        VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 8) {
                 Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 39, height: 39)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.brand).font(.system(size: 16, weight: .bold, design: .rounded))
                     Button { setup?() } label: {
                         HStack(spacing: 4) {
-                            StatusDot(on: settings.running && !settings.waitingForTap && !settings.secure)
-                            Text(settings.status).font(.caption)
+                            StatusDot(on: settings.running && !reconnecting && !settings.secure)
+                            Text(status).font(.system(size: 12))
                             Image(systemName: "chevron.right").font(.system(size: 8.5, weight: .semibold))
-                        }.foregroundStyle(.secondary).contentShape(Rectangle())
+                        }.frame(minHeight: 20).foregroundStyle(.primary.opacity(0.78)).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).help(L10n.text("settings.setup.menu"))
                     .accessibilityLabel(L10n.text("settings.setup.title"))
@@ -211,17 +218,20 @@ struct StatusPopover: View {
                 } label: {
                     Image(systemName: settings.paused ? "play.fill" : "pause.fill").imageScale(.small)
                 }.buttonStyle(PlainIcon())
-                    .help(settings.paused ? L10n.text("app.popover.resume") : L10n.text("app.popover.pause"))
+                    .accessibilityLabel(pauseTitle).help(pauseTitle)
                 Button {
                     show(.home)
                 } label: {
                     Image(systemName: "gearshape")
                 }
                 .buttonStyle(PlainIcon())
+                .accessibilityLabel(L10n.text("app.popover.settings"))
                 .help(L10n.text("app.popover.settings")).keyboardShortcut(",", modifiers: .command)
             }
-            if !settings.trusted || (settings.waitingForTap && !settings.secure) {
-                Button(L10n.text("app.popover.access")) { setup?() }.buttonStyle(.borderedProminent)
+            if !settings.trusted || reconnecting {
+                Button(reconnecting ? L10n.text("app.popover.checkInput") : L10n.text("app.popover.access")) {
+                    setup?()
+                }.buttonStyle(.borderedProminent)
             } else if settings.running {
                 DividerLine()
                 HStack {
@@ -232,9 +242,9 @@ struct StatusPopover: View {
                         run(.undo)
                     } label: {
                         Label(L10n.text("app.menu.undo"), systemImage: "arrow.uturn.backward")
-                            .font(.system(size: 12))
-                    }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
-                        .disabled(settings.undoTitle == nil).opacity(settings.undoTitle == nil ? 0.52 : 1)
+                            .font(.system(size: 12)).frame(minHeight: 22).contentShape(Rectangle())
+                    }.buttonStyle(.plain).fixedSize()
+                        .disabled(settings.undoTitle == nil)
                         .help(
                             settings.undoTitle.map { L10n.text("app.popover.undo", $0) }
                                 ?? L10n.text("app.history.empty"))
@@ -281,12 +291,11 @@ struct StatusPopover: View {
                     Label(L10n.text("app.popover.layouts"), systemImage: "bookmark")
                 }.buttonStyle(.plain)
                 Spacer()
-                Button(L10n.text("app.menu.settings")) { show(.home) }.buttonStyle(.plain)
                 Button(settings.willHandBack ? L10n.text("app.popover.quitRestore") : L10n.text("app.popover.quit")) {
                     NSApp.terminate(nil)
                 }.buttonStyle(.plain)
                     .keyboardShortcut("q")
-            }.font(.system(size: 12.5)).foregroundStyle(.secondary).padding(.horizontal, 4)
+            }.font(.system(size: 12.5)).foregroundStyle(.primary.opacity(0.72)).padding(.horizontal, 4)
         }.padding(16).frame(width: settings.willHandBack ? 345 : 314).fixedSize(horizontal: false, vertical: true)
             .environment(\.windowTint, settings.options.tint)
             .tint(settings.options.tint.control(scheme)).accentColor(settings.options.tint.control(scheme))
@@ -317,7 +326,7 @@ struct StatusPopover: View {
             run(action)
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: action.icon).frame(width: 17).foregroundStyle(.secondary)
+                Image(systemName: action.icon).frame(width: 17).foregroundStyle(.secondary).accessibilityHidden(true)
                 Text(action.title).font(.system(size: 13)).lineLimit(1)
                 Spacer(minLength: 2)
                 if let hotkey = settings.options.hotkeys[action.rawValue] {
@@ -343,7 +352,7 @@ private struct PopoverRow: ButtonStyle {
         var body: some View {
             label.padding(.horizontal, 7).frame(height: tile ? 33 : 29)
                 .background(
-                    hover && enabled
+                    (hover || pressed) && enabled
                         ? tint.fill.opacity(pressed ? 0.32 : 0.19)
                         : Color.primary.opacity(tile ? 0.055 : 0), in: RoundedRectangle(cornerRadius: 7)
                 )
@@ -370,9 +379,10 @@ private final class Toast {
         return Overlay(view, level: NSWindow.Level.statusBar.rawValue)
     }()
     private var timer: Timer?
-    func show(_ text: String) {
+    func show(_ text: String, motion: Bool) {
         guard let screen = NSScreen.at(MainLoop.pointer) ?? NSScreen.main else { return }
         timer?.invalidate()
+        timer = nil
         let rect = screen.visibleFrame
         label.stringValue = text
         label.sizeToFit()
@@ -381,8 +391,27 @@ private final class Toast {
         panel.setFrame(
             CGRect(x: (rect.midX - width / 2).rounded(), y: rect.minY + 62, width: width, height: 40), display: true
         )
-        panel.alphaValue = 1
+        // Replace any in-flight fade on the same animator before presenting new text.
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            panel.animator().alphaValue = 1
+        }
         panel.orderFrontRegardless()
-        timer = MainLoop.timer(1.55) { [weak self] _ in self?.panel.orderOut(nil) }
+        let fade: TimeInterval = motion ? 0.12 : 0
+        timer = MainLoop.timer(1.55 - fade) { [weak self] source in
+            guard let self, self.timer === source else { return }
+            let finish: @MainActor @Sendable () -> Void = { [weak self, weak source] in
+                guard let self, let source, self.timer === source else { return }
+                self.timer = nil
+                self.panel.orderOut(nil)
+            }
+            guard motion else { return finish() }
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = fade
+                self.panel.animator().alphaValue = 0
+            } completionHandler: {
+                DispatchQueue.main.async(execute: finish)
+            }
+        }
     }
 }

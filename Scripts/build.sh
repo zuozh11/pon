@@ -20,8 +20,12 @@ if [[ "$identity" != "-" ]] && ! security find-identity -p codesigning | grep -F
     echo "未找到签名身份 $identity。可以用 PULL_SIGN_IDENTITY 指定本机已有证书。" >&2
     exit 1
 fi
-swift build "${flags[@]}"
-dir="$(swift build "${flags[@]}" --show-bin-path)"
+export PULL_PACKAGE_UPDATES=0
+if [[ "$mode" == release && "$bundle" == local.zuozhi.Pull ]]; then
+    export PULL_PACKAGE_UPDATES=1
+fi
+swift build -j 3 "${flags[@]}"
+dir="$(swift build -j 3 "${flags[@]}" --show-bin-path)"
 output="${PULL_OUTPUT_ROOT:-$PWD/out}/$mode"
 app="$output/Pull.app"
 mkdir -p "$output"
@@ -34,6 +38,10 @@ if [[ "$mode" == release ]] && LC_ALL=C grep -aEq -- '--(simulate-no-taps|showca
     echo "正式版意外包含验收工具，已停止打包。" >&2
     exit 1
 fi
+if [[ "$mode" == release ]]; then
+    # SwiftPM leaves absolute object paths in the executable's debug map.
+    strip -S -x "$candidate/Contents/MacOS/Pull"
+fi
 cp Resources/Info.plist "$candidate/Contents/"
 plutil -replace CFBundleIdentifier -string "$bundle" "$candidate/Contents/Info.plist"
 cp LICENSE "$candidate/Contents/Resources/Pull-LICENSE.txt"
@@ -42,8 +50,21 @@ cp -R Sources/WindowIsle/Localization/*.lproj "$candidate/Contents/Resources/"
 for file in AppIcon.icns AppIcon.png; do
     if [[ -f "Resources/$file" ]]; then cp "Resources/$file" "$candidate/Contents/Resources/"; fi
 done
+if [[ "$PULL_PACKAGE_UPDATES" == 1 ]]; then
+    framework="$candidate/Contents/Frameworks/Sparkle.framework"
+    mkdir -p "$candidate/Contents/Frameworks"
+    ditto --noextattr --noqtn "$dir/Sparkle.framework" "$framework"
+    cp .build/artifacts/sparkle/Sparkle/LICENSE "$candidate/Contents/Resources/Sparkle-LICENSE.txt"
+    nested="$framework/Versions/Current"
+    for directory in Headers PrivateHeaders Modules; do
+        rm -rf "$framework/$directory" "$nested/$directory"
+    done
+    for component in "$nested"/XPCServices/*.xpc "$nested/Autoupdate" "$nested/Updater.app" "$framework"; do
+        codesign --force --timestamp=none --preserve-metadata=entitlements --sign "$identity" "$component"
+    done
+fi
 codesign --force --timestamp=none --sign "$identity" "$candidate"
-codesign --verify --strict --verbose=1 "$candidate"
+codesign --verify --deep --strict --verbose=1 "$candidate"
 codesign -d -r- "$candidate"
 if [[ -d "$app" ]]; then mv "$app" "$stage/old.app"; fi
 mv "$candidate" "$app"

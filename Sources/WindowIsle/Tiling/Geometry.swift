@@ -9,6 +9,17 @@ enum SnapMotion {
 }
 
 extension CGRect {
+    // AppKit can pin a title bar below the menu bar while the pointer continues upward.
+    func followsDrag(from initial: CGRect, down: CGPoint, to point: CGPoint, visibleTop: CGFloat?) -> Bool {
+        let dx = minX - initial.minX
+        let dy = minY - initial.minY
+        guard size == initial.size, hypot(dx, dy) > 2, abs(dx - (point.x - down.x)) < 3 else { return false }
+        let expectedY = initial.minY + point.y - down.y
+        if abs(minY - expectedY) < 3 { return true }
+        guard let visibleTop, expectedY < visibleTop, point.y < down.y else { return false }
+        return abs(minY - visibleTop) < 3
+    }
+
     // Matching sizes alone can leave the dragged window under the companion picker.
     func matchesPlacement(_ target: CGRect, tolerance: CGFloat = 3) -> Bool {
         abs(minX - target.minX) < tolerance && abs(minY - target.minY) < tolerance
@@ -28,7 +39,14 @@ extension CGRect {
         return (top && bottom) || (side && (top || bottom))
     }
 
+    var swapZone: CGRect { insetBy(dx: width * 0.35, dy: height * 0.35) }
+
     func canSwap(with other: CGRect, in area: CGRect, gap: CGFloat = 10) -> Bool {
+        // Manual pairs share the divider's tolerance. Standard layouts also
+        // support nonadjacent slots and unequal rows in a grid.
+        if area.contains(self), area.contains(other), SplitSeam(self, other, spacing: gap) != nil {
+            return true
+        }
         guard isSplitSlot(in: area, gap: gap), other.isSplitSlot(in: area, gap: gap) else { return false }
         let xGap = max(minX, other.minX) - min(maxX, other.maxX)
         let yGap = max(minY, other.minY) - min(maxY, other.maxY)
@@ -91,27 +109,35 @@ struct Island {
     // The same tile can belong to different layouts, e.g. the two left halves.
     static let layouts = [Tile.halves, Tile.wideLeft, [.left, .tr, .br], Tile.quarters]
     let screen: CGRect
-    let notch: Bool
     var nearby: CGRect? = nil
     var shelfCount = 0
-    var gridHeight: CGFloat { notch ? 180 : 158 }
+    var gridHeight: CGFloat { 158 }
     var height: CGFloat { gridHeight + (shelfCount > 0 ? 61 : 0) }
     var scale: CGFloat { min(1, screen.width / 660) }
     var frame: CGRect {
-        nearby ?? CGRect(x: screen.midX - 330 * scale, y: screen.minY, width: 660 * scale, height: height * scale)
+        nearby ?? .zero
     }
 
-    // The pointer starts on the neutral lip so Space alone never chooses a tile.
+    // Keep the panel stationary through the tail of the shake. A deliberate
+    // exit still hands the pointer back to edge snapping.
+    func retains(_ point: CGPoint) -> Bool {
+        guard let nearby else { return false }
+        return nearby.insetBy(dx: -300, dy: -144).contains(point)
+    }
+
     static func near(_ p: CGPoint, in area: CGRect, favorites: Int = 0) -> Island {
-        var model = Island(screen: area, notch: false)
+        var model = Island(screen: area)
         // Keep a neutral landing strip on either side of the pointer. On a
         // short display, omit the shelf instead of opening under the cursor.
-        let room = max(p.y - area.minY, area.maxY - p.y)
-        if room >= 219 * model.scale { model.shelfCount = min(3, max(0, favorites)) }
+        let above = p.y - area.minY, below = area.maxY - p.y
+        if max(above, below) >= 219 * model.scale { model.shelfCount = min(3, max(0, favorites)) }
         let w = 660 * model.scale
         let h = model.height * model.scale
         let x = min(max(area.minX, p.x - w / 2), area.maxX - w)
-        let y = p.y + h - 12 * model.scale <= area.maxY ? p.y - 12 * model.scale : p.y - h + 6 * model.scale
+        let gap = 36 * model.scale
+        // Preserve the neutral gap when possible, including the saved layouts.
+        let placeAbove = above >= h + gap || (below < h + gap && above >= below)
+        let y = placeAbove ? p.y - h - gap : p.y + gap
         model.nearby = CGRect(x: x, y: max(area.minY, min(area.maxY - h, y)), width: w, height: h)
         return model
     }
@@ -132,10 +158,9 @@ struct Island {
         return cells.firstIndex { $0.rect.contains(q) }
     }
     typealias Cell = (tile: Tile, rect: CGRect, layout: [Tile])
-    private static let flatCells = buildCells(y: 32)
-    private static let notchCells = buildCells(y: 54)
-    var cells: [Cell] { notch ? Self.notchCells : Self.flatCells }
-    private static func buildCells(y: CGFloat) -> [Cell] {
+    var cells: [Cell] { Self.layoutCells }
+    private static let layoutCells: [Cell] = {
+        let y: CGFloat = 32
         return Self.layouts.enumerated().flatMap { index, layout in
             let x = 47 + 144 * CGFloat(index)
             return layout.map { tile in
@@ -148,17 +173,18 @@ struct Island {
                 return (tile, rect, layout)
             }
         }
-    }
+    }()
 }
 struct Hover {
     var expanded = false
     var index: Int?
     var tile: Tile?
+    var fitted: CGRect?
     private(set) var remaining: [Tile] = []
-    var hidden = false
+    var previewsEdge: Bool { tile != nil && !expanded }
     var allowsSwap: Bool { tile == nil && !expanded }
     mutating func update(
-        _ p: CGPoint, _ island: Island, edge: Bool = true, picker: Bool = true, threshold: CGFloat = 16
+        _ p: CGPoint, _ island: Island, edge: Bool = true, threshold: CGFloat = 16
     ) {
         let s = island.screen
         let x = p.x - s.minX
@@ -171,11 +197,11 @@ struct Hover {
         let upper = y < h / 2
         let prior = tile
         tile = nil
+        fitted = nil
         index = nil
         remaining = []
         if island.nearby != nil {
-            expanded = picker && island.frame.insetBy(dx: -10, dy: -10).contains(p)
-            hidden = !expanded
+            expanded = island.retains(p)
             if expanded, let i = island.index(at: p) {
                 let cell = island.cells[i]
                 index = i
@@ -184,20 +210,7 @@ struct Hover {
             }
             return
         }
-        expanded =
-            picker
-            && (expanded
-                ? island.frame.contains(p) : (abs(x - w / 2) <= 100 && y <= (island.notch ? 54 : 40)))
-        hidden = !picker || (!expanded && (side < 80 || h - y < 80))
-        if expanded {
-            let cells = island.cells
-            if let i = island.index(at: p) {
-                index = i
-                tile = cells[i].tile
-                remaining = cells[i].layout.filter { $0 != tile }
-                return
-            }
-        }
+        expanded = false
         guard edge else { return }
         if side <= 40 && end <= 40 {
             tile = upper ? (left ? .tl : .tr) : (left ? .bl : .br)
@@ -231,19 +244,40 @@ struct SplitSeam: Equatable {
     var first: CGRect { frames.prefix(split).reduce(CGRect.null) { $0.union($1) } }
     var second: CGRect { frames.dropFirst(split).reduce(CGRect.null) { $0.union($1) } }
 
+    // A hand-arranged pair can have a different gap from the snap preset.
+    private static func maximumGap(_ spacing: CGFloat) -> CGFloat { max(24, spacing + 8) }
+
     init?(_ a: CGRect, _ b: CGRect, spacing: CGFloat = 10) {
         guard min(a.width, b.width, a.height, b.height) >= 64 else { return nil }
-        if abs(a.minY - b.minY) <= 1 && abs(a.maxY - b.maxY) <= 1 {
+        if a.maxX < b.minX || b.maxX < a.minX {
             vertical = true
             frames = a.minX < b.minX ? [a, b] : [b, a]
-        } else if abs(a.minX - b.minX) <= 1 && abs(a.maxX - b.maxX) <= 1 {
+        } else if a.maxY < b.minY || b.maxY < a.minY {
             vertical = false
             frames = a.minY < b.minY ? [a, b] : [b, a]
         } else {
             return nil
         }
-        // Thirds on a display not divisible by three can differ by one point.
-        guard abs(gap - spacing) <= 1 else { return nil }
+        // Require substantial common edge, so a short window beside a full
+        // column doesn't accidentally replace a missing member of a grid.
+        let overlap = vertical
+            ? min(a.maxY, b.maxY) - max(a.minY, b.minY)
+            : min(a.maxX, b.maxX) - max(a.minX, b.minX)
+        let longer = vertical ? max(a.height, b.height) : max(a.width, b.width)
+        guard gap <= Self.maximumGap(spacing), overlap >= longer * 0.8 else { return nil }
+    }
+
+    // Probe the shared part of adjacent edges. locate still decides whether
+    // these are exposed peers, including a column made up of several rows.
+    static func probe(for frame: CGRect, beside other: CGRect, spacing: CGFloat) -> CGPoint? {
+        let top = max(frame.minY, other.minY), bottom = min(frame.maxY, other.maxY)
+        let left = max(frame.minX, other.minX), right = min(frame.maxX, other.maxX)
+        if (bottom > top && left > right && left - right <= maximumGap(spacing))
+            || (right > left && top > bottom && top - bottom <= maximumGap(spacing))
+        {
+            return CGPoint(x: (left + right) / 2, y: (top + bottom) / 2)
+        }
+        return nil
     }
 
     // WindowServer returns windows front to back. Walk the exposed edges from the
@@ -283,11 +317,11 @@ struct SplitSeam: Equatable {
                 return row
             }
             // At a T or a cross the pointer itself can be between two rows.
-            let probe = max(24, expected + 12)
+            let probe = maximumGap(expected) + 4
             for y in [p.y, p.y - max(16, expected + 6), p.y + max(16, expected + 6)] {
                 guard let a = front(p.x - probe, y), let b = front(p.x + probe, y),
                     rects[a].maxX <= p.x, p.x < rects[b].minX,
-                    abs(rects[b].minX - rects[a].maxX - expected) <= 1
+                    rects[b].minX - rects[a].maxX <= maximumGap(expected)
                 else { continue }
                 var left = chain(a, leading: true)
                 var right = chain(b, leading: false)
@@ -316,6 +350,7 @@ struct SplitSeam: Equatable {
                     seam.gripX = frames[a].midX
                 }
                 let center = vertical ? seam.handle.midY : seam.handle.midX
+                if let cover = front(p.x, p.y), cover < min(a, b) { continue }
                 if let cover = front(p.x, center), cover < min(a, b) { continue }
                 func exposed(_ side: [Int], x: CGFloat) -> Bool {
                     for i in side {
@@ -335,20 +370,59 @@ struct SplitSeam: Equatable {
     }
     var gap: CGFloat { vertical ? second.minX - first.maxX : second.minY - first.maxY }
     var strip: CGRect {
+        let a = first, b = second
         if vertical {
-            return CGRect(x: first.maxX, y: first.minY, width: gap, height: first.height)
+            let top = max(a.minY, b.minY)
+            return CGRect(x: a.maxX, y: top, width: gap, height: min(a.maxY, b.maxY) - top)
         }
-        return CGRect(x: first.minX, y: first.maxY, width: first.width, height: gap)
+        let left = max(a.minX, b.minX)
+        return CGRect(x: left, y: a.maxY, width: min(a.maxX, b.maxX) - left, height: gap)
     }
+    // Clip the hit surface to the contiguous exposed section containing the
+    // pointer. A floating window across the seam must still receive its clicks.
+    func exposedStrip(at point: CGPoint, covers: [CGRect]) -> CGRect? {
+        var region = strip
+        if let gripX, let column = frames.prefix(split).first(where: { $0.midX == gripX }) {
+            region.origin.x = column.minX
+            region.size.width = column.width
+        }
+        for cover in covers where cover.intersects(region) {
+            if vertical {
+                if cover.maxY <= point.y {
+                    region = region.divided(atDistance: cover.maxY - region.minY, from: .minYEdge).remainder
+                } else if cover.minY > point.y {
+                    region.size.height = cover.minY - region.minY
+                } else { return nil }
+            } else {
+                if cover.maxX <= point.x {
+                    region = region.divided(atDistance: cover.maxX - region.minX, from: .minXEdge).remainder
+                } else if cover.minX > point.x {
+                    region.size.width = cover.minX - region.minX
+                } else { return nil }
+            }
+        }
+        guard region.contains(point), (vertical ? region.height : region.width) >= 50 else { return nil }
+        return region
+    }
+
     var handle: CGRect {
-        let size = vertical ? CGSize(width: 28, height: 84) : CGSize(width: 84, height: 28)
-        return CGRect(
-            x: floor((gripX ?? strip.midX) - size.width / 2), y: floor(strip.midY - size.height / 2),
-            width: size.width, height: size.height)
+        handle(at: CGPoint(x: floor(gripX ?? strip.midX), y: floor(strip.midY)), in: strip)
     }
-    var dragTrack: CGRect {
+
+    func handle(at point: CGPoint, in region: CGRect) -> CGRect {
+        let length = min(84, vertical ? region.height : region.width)
+        if vertical {
+            let y = min(max(point.y - length / 2, region.minY), region.maxY - length)
+            return CGRect(x: floor(strip.midX - 14), y: y, width: 28, height: length)
+        }
+        let x = min(max(point.x - length / 2, region.minX), region.maxX - length)
+        return CGRect(x: x, y: floor(strip.midY - 14), width: length, height: 28)
+    }
+
+    var dragTrack: CGRect { dragTrack(for: handle) }
+
+    func dragTrack(for grip: CGRect) -> CGRect {
         let span = first.union(second)
-        let grip = handle
         return vertical
             ? CGRect(x: span.minX, y: grip.minY, width: span.width, height: grip.height)
             : CGRect(x: grip.minX, y: span.minY, width: grip.width, height: span.height)

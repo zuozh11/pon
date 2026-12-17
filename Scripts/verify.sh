@@ -24,6 +24,6 @@ Scripts/check-live.sh --isolate --visuals
 Scripts/check-live.sh --isolate --overview-actions
 Scripts/check-live.sh --isolate --system-input
 Scripts/check-live.sh --isolate --system-input --stress-chords
-Scripts/check-live.sh --isolate --system-input --stress-space
+Scripts/check-live.sh --isolate --system-input --stress-shake
 PULL_TEST_MODE=lab Scripts/check-live.sh --isolate --system-input --benchmark --queued-release
 echo '全部验收通过。'

@@ -1,3 +1,4 @@
+"app.partner.discover" = "Keep holding the mouse button. Press Tab to pick another window.";
 "app.appearance.system" = "System";
 "app.appearance.light" = "Light";
 "app.appearance.dark" = "Dark";
@@ -49,7 +50,7 @@
 "app.menu.pause" = "Pause %@";
 "app.menu.controlDrag" = "Control-Drag";
 "app.menu.edge" = "Edge Snapping";
-"app.menu.island" = "Split Island";
+"app.menu.island" = "Quick Island";
 "app.menu.switcher" = "⌘Tab Window Switching";
 "app.menu.quitRestore" = "Quit %@ and Restore Services";
 
@@ -61,6 +62,8 @@
 "app.popover.undo" = "Undo “%@”";
 "app.popover.takeover" = "Review Takeover Settings…";
 "app.popover.access" = "Open Permission Guide…";
+"app.popover.reconnecting" = "Reconnecting…";
+"app.popover.checkInput" = "Check Input Monitoring…";
 "app.popover.layouts" = "Saved Layouts";
 "app.popover.quitRestore" = "Quit & Restore";
 "app.popover.quit" = "Quit";
@@ -108,8 +111,6 @@
 "app.mission.pairFailed" = "Couldn’t tile both windows";
 "app.mission.switched" = "Switched windows";
 "app.mission.focusFailed" = "Couldn’t focus the selected window";
-"app.mission.horizontal" = "Release ⌘ to pair";
-"app.mission.vertical" = "Release ⌘ to stack";
 
 "app.window.fallback" = "Window";
 
@@ -157,3 +158,13 @@
 "app.layout.canceled" = "A window changed. Layout canceled.";
 "app.layout.failed" = "A window didn’t fit. Tried to restore the layout.";
 "app.layout.applied" = "Applied “%@”";
+
+"app.update.check" = "Check for Updates…";
+"app.update.checks" = "Check for updates automatically";
+"app.update.installs" = "Download automatically and install when Pull quits";
+"app.update.unavailable" = "Updates are unavailable in this build.";
+"app.update.failed" = "Couldn’t check or install the update. Try again later.";
+"app.update.offline" = "You’re offline. Reconnect and try again.";
+"app.update.current" = "Pull is up to date.";
+"app.update.available" = "Pull %@ is available.";
+"app.update.ready" = "Pull %@ will install when you quit.";

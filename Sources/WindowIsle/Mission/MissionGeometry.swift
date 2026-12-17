@@ -103,11 +103,57 @@ enum MissionGeometry {
     }
 
     static func exposedPoint(for target: MissionTile, among tiles: [MissionTile]) -> CGPoint? {
-        var pieces = [target.frame]
-        for other in tiles where other.id != target.id {
+        let covers = tiles.filter { $0.id != target.id }.map(\.frame)
+        let pieces = uncovered(target.frame, by: covers, minimum: 8)
+        let largest = pieces.max { $0.width * $0.height < $1.width * $1.height }
+        return largest.map { CGPoint(x: $0.midX, y: $0.midY) }
+    }
+
+    static func wallpaperWeights(
+        stack: [(target: WindowTarget, frame: CGRect)], screen: CGRect
+    ) -> [WindowTarget: CGFloat] {
+        var front: [CGRect] = []
+        var visibility: [WindowTarget: CGFloat] = [:]
+        for (target, frame) in stack {
+            let rect = frame.intersection(screen)
+            guard !rect.isEmpty else { continue }
+            // Each cut only removes pixels that survived the previous cuts.
+            let area = uncovered(rect, by: front, minimum: 0).reduce(CGFloat.zero) { $0 + $1.width * $1.height }
+            visibility[target] = min(1, area / (rect.width * rect.height))
+            front.append(rect)
+        }
+        return wallpaperWeights(visibility: visibility)
+    }
+
+    static func wallpaperWeights(visibility: [WindowTarget: CGFloat]) -> [WindowTarget: CGFloat] {
+        let levels = Set(visibility.values).sorted()
+        guard let low = levels.first, let high = levels.last, high - low > 0.000001 else { return [:] }
+
+        // Equal gaps stay linear. More uneven spacing gently expands clusters while
+        // keeping large gaps dominant. Duplicate windows must not bias the curve.
+        let gaps = zip(levels.dropFirst(), levels).map { $0 - $1 }
+        let mean = (high - low) / CGFloat(gaps.count)
+        let imbalance = gaps.reduce(CGFloat.zero) { $0 + abs($1 - mean) } / (2 * (high - low))
+        let exponent = max(0.72, 1 - 0.55 * imbalance)
+        var distance: [CGFloat: CGFloat] = [:]
+        var total: CGFloat = 0
+        for (level, gap) in zip(levels.dropFirst(), gaps) {
+            // Bound amplification near zero, where sub-pixel differences can dominate.
+            total += min(2 * gap, mean * pow(gap / mean, exponent))
+            distance[level] = total
+        }
+        // Omit the lowest level (fully clear), preserving the highest level's original blend.
+        return visibility.compactMapValues { level in
+            distance[level].map { 0.6 * high * ($0 / total) }
+        }
+    }
+
+    private static func uncovered(_ frame: CGRect, by covers: [CGRect], minimum: CGFloat) -> [CGRect] {
+        var pieces = [frame]
+        for other in covers where other.intersects(frame) {
             var remaining: [CGRect] = []
             for rect in pieces {
-                let cut = rect.intersection(other.frame)
+                let cut = rect.intersection(other)
                 if cut.isEmpty {
                     remaining.append(rect)
                     continue
@@ -120,13 +166,12 @@ enum MissionGeometry {
                     CGRect(x: rect.minX, y: cut.minY, width: cut.minX - rect.minX, height: cut.height),
                     CGRect(x: cut.maxX, y: cut.minY, width: rect.maxX - cut.maxX, height: cut.height),
                 ]
-                remaining.append(contentsOf: strips.filter { $0.width >= 8 && $0.height >= 8 })
+                remaining.append(contentsOf: strips.filter { !$0.isEmpty && min($0.width, $0.height) >= minimum })
             }
-            if remaining.isEmpty { return nil }
+            if remaining.isEmpty { return [] }
             pieces = remaining
         }
-        let largest = pieces.max { $0.width * $0.height < $1.width * $1.height }
-        return largest.map { CGPoint(x: $0.midX, y: $0.midY) }
+        return pieces
     }
 
     static func stable(_ before: [MissionTile], _ after: [MissionTile]) -> Bool {
@@ -135,6 +180,25 @@ enum MissionGeometry {
             guard let current = after.first(where: { $0.id == tile.id }) else { return false }
             return maxChange(tile.frame, current.frame) <= 2
         }
+    }
+
+    // Interactive trackpad entry can pause or reverse. Use the live distance
+    // to each endpoint rather than assuming the gesture has a fixed duration.
+    static func wallpaperProgress(from original: CGRect, live: CGRect, to destination: CGRect) -> CGFloat {
+        let travelled = maxChange(original, live)
+        let remaining = maxChange(live, destination)
+        guard travelled + remaining > 0 else { return 1 }
+        let t = travelled / (travelled + remaining)
+        return t * t * (3 - 2 * t)
+    }
+
+    static func exitOpacity(from start: CGRect, to live: CGRect) -> CGFloat {
+        let drift = max(abs(live.minX - start.minX), abs(live.maxX - start.maxX),
+                        abs(live.minY - start.minY), abs(live.maxY - start.maxY))
+        // An old rectangle becomes conspicuous as soon as the native tile moves.
+        let tolerance = min(12, min(start.width, start.height) / 8)
+        guard tolerance > 0 else { return 0 }
+        return max(0, 1 - drift / tolerance)
     }
 
     static func landed(_ frame: CGRect, live: CGRect) -> Bool {

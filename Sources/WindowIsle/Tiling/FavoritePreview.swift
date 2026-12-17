@@ -1,8 +1,11 @@
 import AppKit
+import SwiftUI
 
 extension PickerView {
     func drawFavorites(_ model: Island) {
         guard model.shelfCount > 0 else { return }
+        let contrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        let detailColor = NSColor(white: 1, alpha: contrast ? 1 : 0.71)
         for (box, match) in zip(model.shelf, favorites) {
             let active = chosen == match.id
             let path = NSBezierPath(roundedRect: box, xRadius: 11, yRadius: 11)
@@ -48,7 +51,7 @@ extension PickerView {
             (detail as NSString).draw(
                 in: CGRect(x: x, y: box.minY + 25, width: width, height: 16),
                 withAttributes: [
-                    .foregroundColor: NSColor(white: 1, alpha: 0.71), .font: NSFont.systemFont(ofSize: 11),
+                    .foregroundColor: detailColor, .font: NSFont.systemFont(ofSize: 11),
                     .paragraphStyle: style,
                 ])
         }
@@ -65,13 +68,15 @@ final class FavoritePreview {
     func show(_ match: SavedLayout.Match?, area: CGRect, options: Preferences) {
         guard let match else { return hide() }
         guard match.id != view.match?.id || view.bounds.size != area.size else { return }
+        let frame = flip(area)
+        let entering = view.match == nil || panel.frame != frame
         view.match = match
         view.options = options
-        panel.setFrame(flip(area), display: true)
+        panel.setFrame(frame, display: true)
         view.needsDisplay = true
         panel.alphaValue = 1
         panel.orderFrontRegardless()
-        if options.motion {
+        if entering && options.motion {
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = 0.26
             fade.toValue = 1
@@ -100,6 +105,8 @@ final class FavoritePreview {
 
         override func draw(_ dirtyRect: NSRect) {
             guard let match else { return }
+            let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+            let partnerColor = NSColor(white: 0.07, alpha: solid ? 1 : 0.82)
             for (index, slot) in match.layout.slots.enumerated() {
                 let rect = slot.frame(on: bounds, spacing: options.spacing)
                 let primary = match.source == index
@@ -120,11 +127,12 @@ final class FavoritePreview {
                 let label = match.windows[index].name as NSString
                 let attributes: [NSAttributedString.Key: Any] = [
                     .font: NSFont.systemFont(ofSize: 14, weight: .semibold),
-                    .foregroundColor: NSColor.white, .paragraphStyle: style,
+                    .foregroundColor: primary ? NSColor(options.tint.onFill) : NSColor.white,
+                    .paragraphStyle: style,
                 ]
                 let w = min(rect.width - 30, min(302, label.size(withAttributes: attributes).width + 32))
                 let chip = CGRect(x: rect.midX - w / 2, y: rect.minY + 18, width: w, height: 34)
-                (primary ? color : NSColor(white: 0.07, alpha: 0.82)).setFill()
+                (primary ? color : partnerColor).setFill()
                 NSBezierPath(roundedRect: chip, xRadius: 17, yRadius: 17).fill()
                 label.draw(in: chip.insetBy(dx: 12, dy: 7), withAttributes: attributes)
             }

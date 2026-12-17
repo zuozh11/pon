@@ -16,6 +16,17 @@ enum SystemWindow {
     )
     .map { unsafeBitCast($0, to: NotifyDock.self) }
 
+    // Swift no longer imports this legacy Process Manager call. Keep it optional
+    // and use it only for an explicit user switch after AppKit activation failed.
+    @MainActor
+    static func activateCurrentProcessForSwitch() {
+        typealias Activate = @convention(c) (UnsafePointer<ProcessSerialNumber>, OptionBits) -> OSStatus
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "SetFrontProcessWithOptions") else { return }
+        var current = ProcessSerialNumber(highLongOfPSN: 0, lowLongOfPSN: UInt32(kCurrentProcess))
+        let options = OptionBits(kSetFrontProcessFrontWindowOnly | kSetFrontProcessCausedByUser)
+        _ = unsafeBitCast(symbol, to: Activate.self)(&current, options)
+    }
+
     static var supportsNumbers: Bool { readNumber != nil }
     static var supportsDock: Bool { notifyDock != nil }
     static var secureInput: Bool { IsSecureEventInputEnabled() }

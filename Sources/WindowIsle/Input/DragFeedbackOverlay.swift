@@ -28,6 +28,8 @@ final class DragFeedbackOverlay {
     private let panel = makePanel(frame: .zero)
     private let view = ResizeRegionPreviewView(frame: .zero)
     private var canvas: CGRect?
+    private lazy var pointerPanel = Self.makePanel(frame: .zero)
+    private var hotSpot: CGPoint?
 
     init() {
         panel.contentView = view
@@ -53,6 +55,45 @@ final class DragFeedbackOverlay {
     func hide() {
         canvas = nil
         if panel.isVisible { panel.orderOut(nil) }
+    }
+
+    // WindowServer can show the native resize handle's location between two
+    // physical samples. Show the pointer at the untouched input position instead.
+    func beginPointer(at point: CGPoint) {
+        let cursor = NSCursor.currentSystem ?? .arrow
+        let image = cursor.image
+        let defaults = UserDefaults.standard.persistentDomain(forName: "com.apple.universalaccess")
+        let scale = max(1, (defaults?["mouseDriverCursorSize"] as? NSNumber)?.doubleValue ?? 1)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let view = NSImageView(frame: CGRect(origin: .zero, size: size))
+        view.image = image
+        view.imageScaling = .scaleProportionallyUpOrDown
+        pointerPanel.contentView = view
+        pointerPanel.setContentSize(size)
+        pointerPanel.level = .popUpMenu
+        pointerPanel.setAccessibilityElement(false)
+        setBackgroundCursor(true)
+        guard CGDisplayHideCursor(CGMainDisplayID()) == .success else {
+            setBackgroundCursor(false)
+            return
+        }
+        hotSpot = CGPoint(x: cursor.hotSpot.x * scale, y: cursor.hotSpot.y * scale)
+        movePointer(to: point)
+        pointerPanel.orderFrontRegardless()
+    }
+
+    func movePointer(to point: CGPoint) {
+        guard let hotSpot else { return }
+        let origin = CGPoint(x: point.x - hotSpot.x, y: point.y - hotSpot.y)
+        pointerPanel.setFrameOrigin(flip(CGRect(origin: origin, size: pointerPanel.frame.size)).origin)
+    }
+
+    func endPointer() {
+        guard hotSpot != nil else { return }
+        hotSpot = nil
+        _ = CGDisplayShowCursor(CGMainDisplayID())
+        pointerPanel.orderOut(nil)
+        setBackgroundCursor(false)
     }
 
     private static func makePanel(frame: NSRect) -> NSPanel {
@@ -107,7 +148,6 @@ final class ResizeRegionPreviewView: NSView {
         grid.cornerRadius = 10
         grid.masksToBounds = true
         grid.borderWidth = 1
-        outline.cornerRadius = 10
         outline.borderWidth = 2
         for bar in dark { bar.backgroundColor = NSColor.black.withAlphaComponent(0.14).cgColor }
         for bar in light { bar.backgroundColor = NSColor.white.withAlphaComponent(0.67).cgColor }

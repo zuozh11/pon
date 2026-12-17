@@ -191,14 +191,27 @@
             return hub.drag.handle(type, event, post: post)
         }
 
+        func shake(at point: CGPoint) {
+            for dx: CGFloat in [24, -24, 0] {
+                send(.leftMouseDragged, CGPoint(x: point.x + dx, y: point.y))
+            }
+        }
+
         private func mouseChecks(_ first: Window, _ second: Window) async {
             let center = start.center
-            let active = SystemWindow.frontmost()
+            guard let clicked = first.target, let otherTarget = second.target else {
+                return check(false, "fixture window identity")
+            }
+            otherTarget.focus(second.element)
+            check(await within { SystemWindow.frontmost() == otherTarget }, "Control-click starts in background")
             check(!hub.tiling.choosePartner(reverse: false), "no partner shortcut outside a drag")
             let enhanced = attribute(SystemWindow.application(first.pid), "AXEnhancedUserInterface") as? Bool
             check(send(.leftMouseDown, center, []), "ordinary click passes")
             var click = 0
             let held = !send(.leftMouseDown, center)
+            check(
+                await within(200) { SystemWindow.frontmost() == clicked && first.frame == start },
+                "Control press focuses the clicked window before drag or release")
             let up = send(.leftMouseUp, center) { event in
                 if event.location == center && event.flags.contains(.maskControl) { click += 1 }
             }
@@ -210,20 +223,31 @@
             send(.leftMouseUp, change)
             let moved = await within { first.frame == start.offsetBy(dx: 46, dy: 33) }
             check(
-                began && moved && SystemWindow.frontmost() == active,
-                "background move with no activation, \(Int((now-elapsed)*1000))ms actual=\(String(describing: first.frame))"
+                began && moved && SystemWindow.frontmost() == clicked,
+                "Control move keeps the pressed window focused, \(Int((now-elapsed)*1000))ms actual=\(String(describing: first.frame))"
             )
             first.apply(start)
             let corner = CGPoint(x: start.maxX - 24, y: start.maxY - 24)
             send(.leftMouseDown, corner)
             let edge = CGPoint(x: full.maxX - 1, y: full.maxY - 1)
-            send(.leftMouseDragged, edge)
+            // This direct harness has no event-tap proxy to deliver a native
+            // press. Verify the handoff here. System input exercises actual resizing.
+            var down: CGPoint?
+            let forwarded = send(.leftMouseDragged, edge) { event in
+                if event.type == .leftMouseDown && !event.flags.contains(.maskControl) { down = event.location }
+            }
             check(!hub.tiling.previewing, "corner resize never offers snapping")
-            send(.leftMouseUp, edge)
-            _ = await within { first.frame != start }
-            check(
-                first.frame?.origin == start.origin && (first.frame?.width ?? 0) > start.width,
-                "corner locks the opposite point")
+            let released = send(.leftMouseUp, edge)
+            if let down {
+                check(
+                    forwarded && released && down == CGPoint(x: start.maxX - 5, y: start.maxY - 5),
+                    "native corner receives the redirected press, drag and release")
+            } else {
+                _ = await within { first.frame != start }
+                check(
+                    first.frame?.origin == start.origin && (first.frame?.width ?? 0) > start.width,
+                    "AX corner locks the opposite point")
+            }
             first.apply(start)
             await pause(65)
             send(.leftMouseDown, center)
@@ -252,12 +276,12 @@
             await pause(50)
             send(.leftMouseDown, center)
             send(.leftMouseDragged, change)
-            let toggled = hub.tiling.toggleNearby()
+            shake(at: change)
             let near = Island.near(change, in: area)
             let cell = near.cells[0].rect
             let quick = CGPoint(x: near.frame.minX + cell.midX, y: near.frame.minY + cell.midY)
             send(.leftMouseDragged, quick)
-            check(toggled && hub.tiling.previewing, "space brings up a nearby island")
+            check(hub.tiling.previewing, "shake brings up a nearby island")
             send(.leftMouseUp, quick)
             let both = await within(1800) { first.frame == left && second.frame == right }
             check(both, "one remaining candidate fills the last slot")
@@ -269,8 +293,9 @@
             second.apply(other)
             await pause(60)
             send(.leftMouseDown, center)
-            let model = Island(screen: full, notch: NSScreen.screens.first?.safeAreaInsets.top ?? 0 > 0)
-            send(.leftMouseDragged, CGPoint(x: full.midX, y: full.minY + 2))
+            send(.leftMouseDragged, change)
+            shake(at: change)
+            let model = Island.near(change, in: area)
             let slot = model.cells[4].rect
             let location = CGPoint(x: model.frame.minX + slot.midX, y: model.frame.minY + slot.midY)
             send(.leftMouseDragged, location)
@@ -348,7 +373,8 @@
             _ = await within { first.target?.currentFrame == left && second.target?.currentFrame == right }
             send(.leftMouseDown, left.center)
             send(.leftMouseDragged, right.center)
-            let offered = hub.tiling.previewing
+            check(!hub.tiling.previewing, "swap waits for a dwell")
+            let offered = await within { hub.tiling.previewing && hub.tiling.hud.preview.alphaValue > 0 }
             send(.leftMouseUp, right.center)
             let exchanged = await within { first.frame == right && second.frame == left }
             check(offered && exchanged, "Control-center swap preserves each slot")
@@ -369,25 +395,19 @@
                 second.apply(right)
                 _ = await within { a.currentFrame == left && b.currentFrame == right }
                 let bar = CGPoint(x: left.midX, y: left.minY + 15)
-                let over = CGPoint(x: right.midX, y: right.minY + 15)
+                let over = right.center
                 observed(.leftMouseDown, bar)
-                first.apply(left.offsetBy(dx: over.x - bar.x, dy: 0))
+                first.apply(left.offsetBy(dx: over.x - bar.x, dy: over.y - bar.y))
                 observed(.leftMouseDragged, over)
                 // A listen-only move can outrun the AppKit monitor's queued up.
                 // The system button is already up when these callbacks arrive.
                 hub.tiling.pointerMoved()
                 observed(.leftMouseUp, over)
                 observed(.mouseMoved, over)
+                await pause(360)
                 check(
-                    await within {
-                        first.frame == right && second.frame == left && a.currentFrame == right
-                            && b.currentFrame == left
-                    },
-                    "queued passive drag survives pointer motion delivered before its mouse-up")
-                hub.tiling.placement.undo()
-                check(
-                    await within { first.frame == left && second.frame == right },
-                    "fast passive swap restores the original slots")
+                    !hub.tiling.previewing && second.frame == right && b.currentFrame == right,
+                    "fast passive release leaves the destination untouched")
                 first.apply(start)
                 second.apply(other)
                 await pause(100)
@@ -565,6 +585,12 @@
                 await pause(36)
             }
 
+            func postShake(at point: CGPoint) async {
+                for dx: CGFloat in [24, -24, 0] {
+                    pointer(.leftMouseDragged, CGPoint(x: point.x + dx, y: point.y), .maskControl)
+                    await pause(35)
+                }
+            }
             func beginDrag(_ point: CGPoint) async -> Bool {
                 guard verified(point) else { return false }
                 await control(true)
@@ -811,9 +837,7 @@
                     let next = CGPoint(x: p.x + 55, y: p.y + 25)
                     pointer(.leftMouseDragged, next, .maskControl)
                     await pause(28)
-                    key(49, true, .maskControl)
-                    key(49, false, .maskControl)
-                    await pause(46)
+                    await postShake(at: next)
                     pointer(.leftMouseDragged, CGPoint(x: p.x - 125, y: p.y + 92), .maskControl)
                     await pause(24)
                     let active = hub.drag.active
@@ -924,15 +948,14 @@
                 "real event tap Control drag, Tab, paired release a=\(String(describing: first.frame)) b=\(String(describing: second.frame))"
             )
             guard await reset(), await beginDrag(p) else {
-                check(false, "posted space press")
+                check(false, "posted shake press")
                 return
             }
             pointer(.leftMouseDragged, q, .maskControl)
             await pause(60)
-            key(49, true, .maskControl)
-            key(49, false, .maskControl)
+            await postShake(at: q)
             await pause(110)
-            check(hub.tiling.previewing, "posted Space opens the local island")
+            check(hub.tiling.previewing, "posted shake opens the local island")
             let model = Island.near(q, in: area)
             let c = model.cells[0].rect.center
             let islandPoint = CGPoint(x: model.frame.minX + c.x, y: model.frame.minY + c.y)
@@ -944,7 +967,7 @@
             }
             check(
                 islandPlaced,
-                "posted Space drop and auto-fill a=\(String(describing: first.frame)) b=\(String(describing: second.frame)) companion=\(hub.tiling.companion.active)"
+                "posted shake drop and auto-fill a=\(String(describing: first.frame)) b=\(String(describing: second.frame)) companion=\(hub.tiling.companion.active)"
             )
             if CommandLine.arguments.contains("--stress-chords") {
                 // Queue drag, key and release within a single paint interval. The
@@ -955,13 +978,10 @@
                         check(false, "chord setup \(i)")
                         return
                     }
-                    let pairing = i.isMultiple(of: 2)
-                    pointer(.leftMouseDragged, pairing ? edge : q, .maskControl)
-                    let code: CGKeyCode = pairing ? 48 : 49
-                    key(code, true, .maskControl)
-                    key(code, false, .maskControl)
-                    if !pairing { pointer(.leftMouseDragged, islandPoint, .maskControl) }
-                    pointer(.leftMouseUp, pairing ? edge : islandPoint, .maskControl)
+                    pointer(.leftMouseDragged, edge, .maskControl)
+                    key(48, true, .maskControl)
+                    key(48, false, .maskControl)
+                    pointer(.leftMouseUp, edge, .maskControl)
                     usleep(7000)
                     await pause(48)
                     await control(false)
@@ -971,14 +991,14 @@
                         matched += 1
                     } else {
                         print(
-                            "MISS overlapping chord \(i) pairing=\(pairing), first=\(String(describing: first.frame)) second=\(String(describing: second.frame))"
+                            "MISS overlapping chord \(i), first=\(String(describing: first.frame)) second=\(String(describing: second.frame))"
                         )
                     }
                 }
-                check(matched == 24, "\(matched)/24 back-to-back drag + Tab or Space + release")
+                check(matched == 24, "\(matched)/24 back-to-back drag + Tab + release")
                 return
             }
-            if CommandLine.arguments.contains("--stress-space") {
+            if CommandLine.arguments.contains("--stress-shake") {
                 for i in 0..<30 {
                     guard await reset(), await beginDrag(p) else {
                         check(false, "cycle start")
@@ -986,8 +1006,7 @@
                     }
                     pointer(.leftMouseDragged, q, .maskControl)
                     await pause(60)
-                    key(49, true, .maskControl)
-                    key(49, false, .maskControl)
+                    await postShake(at: q)
                     await pause(110)
                     pointer(.leftMouseDragged, islandPoint, .maskControl)
                     await pause(56 + (i % 13))

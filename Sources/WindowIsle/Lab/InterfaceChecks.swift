@@ -36,7 +36,7 @@
             await pause(300)
             menu.testShow()
             await pause(350)
-            let opened = await Self.press(L10n.text("app.menu.settings"), popover: menu.testPopover)
+            let opened = await Self.press(L10n.text("app.popover.settings"), popover: menu.testPopover)
             await pause(440)
             check(
                 opened && host.window?.isVisible == true && host.navigation.pane == .home, "popover opens settings")

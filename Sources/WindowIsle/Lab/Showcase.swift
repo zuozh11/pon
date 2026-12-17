@@ -343,7 +343,8 @@
                 let r = self.island.cells[i].rect
                 return .init(x: r.midX + self.island.frame.minX, y: r.midY + self.island.frame.minY)
             }
-            var p = mix(a.center, start, progress(t, 0.55, 0.64))
+            var p = mix(a.center, start, progress(t, 0.55, 0.44))
+            p.x += 32 * sin(2 * .pi * progress(t, 1.0, 0.30))
             let path: [(Double, Double, CGPoint)] = [
                 (1.96, 0.47, center(0)), (2.74, 0.30, center(1)), (3.28, 0.25, center(2)),
                 (3.72, 0.38, center(9)), (4.39, 0.23, center(4)), (4.72, 0.20, center(10)),
@@ -376,7 +377,7 @@
             window(mix(b, right, end), gallery: true, night: true)
             let current = mix(moving, left, end)
             window(current, night: true)
-            if t >= 0.32 && t < 1.3 {
+            if t >= 0.32 && t < 6.57 {
                 grid.frame = CGRect(origin: .zero, size: current.size)
                 group {
                     canvas.translateBy(x: current.minX, y: current.minY)
@@ -412,8 +413,7 @@
             }
             if t < 2.94 {
                 return (
-                    L10n.text("gestures.key.space"),
-                    copy("轻按空格，随手岛就在指针旁展开。", "Press Space to open Quick Island next to the pointer."))
+                    L10n.text("gestures.key.shake"), L10n.text("gestures.lesson.quick.shake"))
             }
             if t < 5.62 {
                 return (
@@ -445,31 +445,24 @@
                 group {
                     canvas.setAlpha(progress(t, 1.24, 0.14))
                     OverviewHUD.sample(in: origin, origin: true)
-                    OverviewHUD.sample(in: picked, origin: false)
+                    // Simulate the system rim in the offline demo only.
                     let rim = NSBezierPath(roundedRect: picked.insetBy(dx: -2, dy: -2), xRadius: 12, yRadius: 12)
-                    let blue = Tint.sea.color
-                    blue.setStroke()
+                    NSColor.systemBlue.setStroke()
                     rim.lineWidth = 3
                     rim.stroke()
-                    let badges = [
-                        (origin, copy("出发窗口", "Original"), NSColor.orange, darkInk),
-                        (picked, copy("选中窗口", "Selected"), blue, NSColor.white),
-                    ]
-                    for (frame, text, color, foreground) in badges {
-                        let width = max(96, textWidth(text, size: 15, weight: .semibold) + 24)
-                        chip(
-                            .init(x: frame.midX - width / 2, y: frame.maxY - 14, width: width, height: 33),
-                            10, color: color)
-                        label(
-                            text, at: .init(x: frame.midX, y: frame.maxY + 2), size: 15, weight: .semibold,
-                            color: foreground, center: true)
-                    }
+                    OverviewHUD.sample(in: picked, origin: false)
+                    let text = copy("照片", "Photos")
+                    let width = textWidth(text, size: 15, weight: .semibold) + 28
+                    chip(.init(x: picked.midX - width / 2, y: picked.maxY - 16, width: width, height: 32),
+                         16, color: NSColor(white: 0.14, alpha: 1))
+                    label(text, at: .init(x: picked.midX, y: picked.maxY), size: 15, weight: .semibold,
+                          color: .white, center: true)
                     if t > 3.50 {
                         let hint = copy("松开 ⌘ 并排", "Release ⌘ to tile")
                         let width = max(194, 94 + textWidth(hint, size: 16, weight: .semibold))
                         let plate = CGRect(x: area.midX - width / 2, y: area.maxY - 82, width: width, height: 65)
                         chip(plate, 15, color: NSColor(white: 0.08, alpha: 0.95))
-                        chip(.init(x: plate.minX + 12, y: plate.minY + 10, width: 22, height: 45), 5, color: blue)
+                        chip(.init(x: plate.minX + 12, y: plate.minY + 10, width: 22, height: 45), 5, color: Tint.pull.color)
                         chip(
                             .init(x: plate.minX + 37, y: plate.minY + 10, width: 22, height: 45), 5,
                             color: NSColor(white: 0.34, alpha: 1))
@@ -488,7 +481,7 @@
             if t < 3.5 {
                 return (
                     "Tab",
-                    copy("暖光标记出发窗口，蓝色标记要去的窗口。", "A warm glow marks the original window. Blue marks the next one."))
+                    copy("强调色四角标记出发窗口，浅蓝灰四角标记上一次窗口。蓝色遮罩跟随选择。", "Accent corners mark the original window. Pale blue-gray corners mark the previous window. Blue shading follows the selection."))
             }
             if t < 5.85 {
                 return (

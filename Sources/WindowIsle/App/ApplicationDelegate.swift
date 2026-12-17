@@ -101,6 +101,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         timer = MainLoop.timer(0.5, repeats: true) { [weak self] _ in self?.refresh() }
         timer?.tolerance = 0.08
         if !args.contains("--status-once") {
+            PullUpdates.shared.start()
             route(
                 background: login || args.contains("--background"), setup: args.contains("--setup"),
                 preferences: args.contains("--settings"))

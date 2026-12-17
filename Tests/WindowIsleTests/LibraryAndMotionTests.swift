@@ -5,6 +5,41 @@ import XCTest
 final class LibraryAndMotionTests: XCTestCase {
     private let area = CGRect(x: -1520, y: -960, width: 1500, height: 928)
 
+    @MainActor
+    func testCrossDisplayDropRechecksOnlyLatestGesture() async throws {
+        let placement = Placement(Settings(defaults: nil))
+        let target = WindowTarget(pid: 42, number: 7)
+        let dest = Tile.br.frame(CGRect(x: 0, y: 25, width: 3337, height: 1372), gap: 10)
+        var visible = CGRect(x: 640, y: -1100, width: 1693, height: 1100)
+        placement.verifyDrop(target, at: dest, read: {
+            XCTFail("Cancelled gesture read the new window position")
+            return nil
+        }) { _ in XCTFail("Cancelled gesture completed") }
+        placement.advance()
+        var result: CGRect?
+        placement.verifyDrop(target, at: dest, read: { visible }) { result = $0 }
+        visible = dest
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(result, dest)
+        XCTAssertFalse(placement.correcting)
+    }
+
+    @MainActor
+    func testSameDisplayDropRequiresCorrectCorner() async throws {
+        let placement = Placement(Settings(defaults: nil))
+        let screen = CGRect(x: 0, y: 25, width: 3337, height: 1372)
+        let bottom = Tile.br.frame(screen, gap: 10)
+        let top = Tile.tr.frame(screen, gap: 10)
+        var results: [CGRect?] = []
+        for (number, frame) in [top, bottom].enumerated() {
+            placement.verifyDrop(WindowTarget(pid: 42, number: UInt32(number + 1)), at: top, read: { frame }) {
+                results.append($0)
+            }
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(results, [top, nil])
+    }
+
     func testLayoutRoundTripPreservesOddOriginsAndDraggedDividers() throws {
         let other = CGRect(x: 640, y: 1434, width: 1693, height: 1063)
         for screen in [area, other] {

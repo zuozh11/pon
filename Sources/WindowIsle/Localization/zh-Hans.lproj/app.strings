@@ -1,3 +1,4 @@
+"app.partner.discover" = "先别松手，按 Tab 选另一扇窗";
 "app.appearance.system" = "跟随系统";
 "app.appearance.light" = "浅色";
 "app.appearance.dark" = "深色";
@@ -49,7 +50,7 @@
 "app.menu.pause" = "暂停 %@";
 "app.menu.controlDrag" = "Control 拖动";
 "app.menu.edge" = "边缘吸附";
-"app.menu.island" = "分屏岛";
+"app.menu.island" = "随手岛";
 "app.menu.switcher" = "⌘Tab 窗口切换";
 "app.menu.quitRestore" = "退出 %@ 并恢复服务";
 
@@ -61,6 +62,8 @@
 "app.popover.undo" = "撤销「%@」";
 "app.popover.takeover" = "检查接管设置…";
 "app.popover.access" = "打开权限向导…";
+"app.popover.reconnecting" = "正在重连…";
+"app.popover.checkInput" = "检查输入监控…";
 "app.popover.layouts" = "布局收藏";
 "app.popover.quitRestore" = "退出并交还";
 "app.popover.quit" = "退出";
@@ -108,8 +111,6 @@
 "app.mission.pairFailed" = "窗口未能并排";
 "app.mission.switched" = "已切换窗口";
 "app.mission.focusFailed" = "目标窗口未获得焦点";
-"app.mission.horizontal" = "松开 ⌘ 并排";
-"app.mission.vertical" = "松开 ⌘ 上下排列";
 
 "app.window.fallback" = "窗口";
 
@@ -157,3 +158,13 @@
 "app.layout.canceled" = "窗口已变化，已取消这次布局";
 "app.layout.failed" = "有窗口无法放入，已尝试还原";
 "app.layout.applied" = "已应用「%@」";
+
+"app.update.check" = "检查更新…";
+"app.update.checks" = "自动检查更新";
+"app.update.installs" = "自动下载并在退出 Pull 时安装";
+"app.update.unavailable" = "此版本不支持应用内更新。";
+"app.update.failed" = "检查或安装更新失败，请稍后重试。";
+"app.update.offline" = "网络已断开，请联网后重试。";
+"app.update.current" = "Pull 已是最新版本。";
+"app.update.available" = "发现新版本 Pull %@。";
+"app.update.ready" = "退出时将安装 Pull %@。";
