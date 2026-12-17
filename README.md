@@ -82,6 +82,8 @@ open /Applications/Pull.app
 
 ## 参与开发
 
+遇到问题或有新想法？请先[搜索已有讨论](https://github.com/zuozh11/pull/issues?q=is%3Aissue)，也可以直接[报告问题](https://github.com/zuozh11/pull/issues/new?template=bug_report.yml)或[提出功能建议](https://github.com/zuozh11/pull/issues/new?template=feature_request.yml)。
+
 修复问题、翻译和文档可以直接向 `main` 提交 PR。新功能和手势变化请先开 Issue 讨论。开发环境与提交步骤见[贡献指南](CONTRIBUTING.md)。
 
 ## 维护
