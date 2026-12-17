@@ -1,5 +1,22 @@
 import AppKit
 
+extension WindowTarget {
+    func allowsOverview(_ options: Preferences, settings: WindowTarget?, quit: Bool = false) -> Bool {
+        if pid == getpid() { return !quit && self == settings }
+        return !options.excludes(pid)
+    }
+
+    @MainActor
+    func focusFromOverview() {
+        guard pid == getpid() else {
+            focus()
+            return
+        }
+        guard let window = SettingsWindow.window(for: self) else { return }
+        SettingsWindow.bringToFront(window)
+    }
+}
+
 struct OverviewItem {
     let element: AXUIElement
     let target: WindowTarget
@@ -61,9 +78,10 @@ struct OverviewSnapshot {
         return r
     }
 
+    @MainActor
     static func read() -> OverviewSnapshot? {
         guard let (pid, root, groups) = displays() else { return nil }
-        let visible = WindowTarget.visible()
+        let visible = WindowTarget.visible(including: SettingsWindow.visibleTarget)
         let lookup = Dictionary(visible.map { ($0.target.number, $0) }, uniquingKeysWith: { first, _ in first })
         var items: [OverviewItem] = []
         for display in groups {

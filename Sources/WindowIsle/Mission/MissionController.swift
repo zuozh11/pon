@@ -100,7 +100,9 @@ final class MissionController {
                     }
                 } else if seen || now >= until {
                     self.restorePointer(run)
-                    if run.certain && self.settings.trusted && !SystemWindow.secureInput { run.source?.focus() }
+                    if run.certain && self.settings.trusted && !SystemWindow.secureInput {
+                        run.source?.focusFromOverview()
+                    }
                     timer.invalidate()
                     self.cleanup = nil
                     return
@@ -301,16 +303,18 @@ final class MissionController {
         guard let display = NSScreen.at(run.originalPoint) else { return finish(L10n.text("app.mission.pointer")) }
         run.display = display.displayID
         run.area = flip(display.visibleFrame)
-        let surfaces = WindowTarget.visible()
+        let quick = !run.gesture.isLong(now) && run.gesture.pair == nil
+        let local = quick ? nil : SettingsWindow.visibleTarget
+        let surfaces = WindowTarget.visible(including: local)
         let candidates = surfaces.filter {
-            !options.excludes($0.target.pid) && $0.target.owner?.activationPolicy == .regular
+            ($0.target == local || (!options.excludes($0.target.pid) && $0.target.owner?.activationPolicy == .regular))
                 && NSScreen.owning($0.frame)?.displayID == run.display && min($0.frame.width, $0.frame.height) >= 20
         }.map(\.target)
         let info = focus.freeze(surfaces.map(\.target))
         run.source = info.source
         run.certain = info.certain
         run.recent = info.recent.filter { candidates.contains($0) }
-        if !run.gesture.isLong(now) && run.gesture.pair == nil {
+        if quick {
             if run.gesture.offset != 0, let source = run.source, candidates.contains(source) {
                 run.recent.append(source)
             }
@@ -367,7 +371,10 @@ final class MissionController {
             return finish(L10n.text("app.mission.restarted"), dropQueue: true)
         }
         run.engine = snapshot.process
-        let candidates = snapshot.items.filter { $0.display == run.display && !options.excludes($0.target.pid) }
+        let local = SettingsWindow.visibleTarget
+        let candidates = snapshot.items.filter {
+            $0.display == run.display && $0.target.allowsOverview(options, settings: local)
+        }
         if !run.mouse, run.gesture.released, let confirmed = run.lastConfirmed,
             !candidates.contains(where: { $0.target == confirmed })
         {
@@ -401,15 +408,16 @@ final class MissionController {
                 return close(run, at: now, cancel: true)
             }
             if let destination = run.target {
-                let resolved = destination.axElement()
-                guard resolved != nil else {
+                // AppKit brings our settings forward once the system overview has exited.
+                let resolved = destination.pid == getpid() ? nil : destination.axElement()
+                guard destination == local || resolved != nil else {
                     run.endMessage = L10n.text("app.mission.unavailable")
                     return close(run, at: now, cancel: true)
                 }
                 run.needsPair = canPair(run, snapshot: snapshot)
                 run.focusAfterExit = true
                 close(run, at: now, cancel: false)
-                if !run.needsPair { destination.focus(resolved) }
+                if !run.needsPair, let resolved { destination.focus(resolved) }
             } else {
                 close(run, at: now, cancel: false)
             }
@@ -506,7 +514,7 @@ final class MissionController {
     private func canPair(_ run: Run, snapshot: OverviewSnapshot) -> Bool {
         guard options.arrowPair, run.gesture.pair != nil, run.certain, let source = snapshot.item(run.source),
             let target = snapshot.item(run.target), source.target != target.target,
-            !options.excludes(source.target.pid), source.display == target.display
+            !options.excludes(source.target.pid), !options.excludes(target.target.pid), source.display == target.display
         else { return false }
         return true
     }
@@ -574,7 +582,7 @@ final class MissionController {
         }
         if run.gesture.cancelled {
             restorePointer(run)
-            if run.certain, let source = run.source, SystemWindow.frontmost() != source { source.focus() }
+            if run.certain, let source = run.source, FocusTracker.frontmost() != source { source.focusFromOverview() }
             return finish(run.endMessage ?? L10n.text("app.mission.canceled"))
         }
         guard run.focusAfterExit, let target = run.target else { return finish(L10n.text("app.mission.exited")) }
@@ -588,7 +596,7 @@ final class MissionController {
                 run.endMessage = ok ? L10n.text("app.mission.paired") : L10n.text("app.mission.pairFailed")
             }
         }
-        target.focus()
+        target.focusFromOverview()
         startConfirming(run, target: target, now: now)
     }
 
@@ -609,14 +617,16 @@ final class MissionController {
 
     private func confirmFocus(_ run: Run, now: CFTimeInterval) {
         guard now >= run.checkAt, let target = run.activationTarget else { return }
-        let current = SystemWindow.frontmost()
+        let current = FocusTracker.frontmost()
         if current == target { return finish(run.endMessage ?? L10n.text("app.mission.switched")) }
         if now >= run.focusDeadline { return finish(L10n.text("app.mission.focusFailed")) }
         if !run.focusRetry, let current, current.pid == target.pid || current == run.source,
-            let frame = target.currentFrame, NSScreen.owning(frame)?.displayID == run.display
+            let frame = WindowTarget.visible(including: SettingsWindow.visibleTarget)
+                .first(where: { $0.target == target })?.frame,
+            NSScreen.owning(frame)?.displayID == run.display
         {
             run.focusRetry = true
-            target.focus()
+            target.focusFromOverview()
         }
     }
 

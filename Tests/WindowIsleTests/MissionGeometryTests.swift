@@ -13,6 +13,18 @@ final class MissionGeometryTests: XCTestCase {
         MissionGeometry.ordered(tiles).map(\.id)
     }
 
+    func testOverviewAllowsOnlyTheCurrentSettingsWindowAndNeverQuitsPull() {
+        let options = Preferences()
+        let settings = WindowTarget(pid: getpid(), number: 7)
+        let overlay = WindowTarget(pid: getpid(), number: 8)
+        XCTAssertTrue(options.excludes(settings.pid))
+        XCTAssertTrue(settings.allowsOverview(options, settings: settings))
+        XCTAssertFalse(settings.allowsOverview(options, settings: settings, quit: true))
+        XCTAssertFalse(overlay.allowsOverview(options, settings: settings))
+        XCTAssertFalse(settings.allowsOverview(options, settings: nil))
+        XCTAssertFalse(settings.allowsOverview(options, settings: WindowTarget(pid: getpid() + 1, number: 7)))
+    }
+
     func testGridIsReadDownEachColumnFromTheLeft() {
         let grid = [
             tile(6, 200, 100, 60, 60), tile(3, 200, 0, 60, 60), tile(4, 0, 100, 60, 60),

@@ -3,6 +3,23 @@ import SwiftUI
 
 @MainActor
 final class SettingsWindow: NSObject, NSWindowDelegate {
+    private static weak var primary: SettingsWindow?
+
+    static var visibleTarget: WindowTarget? {
+        guard let window = primary?.window, window.isVisible, !window.isMiniaturized,
+            let number = CGWindowID(exactly: window.windowNumber), number > 0
+        else { return nil }
+        return WindowTarget(pid: getpid(), number: number)
+    }
+
+    static var focusedTarget: WindowTarget? {
+        primary?.window?.isKeyWindow == true ? visibleTarget : nil
+    }
+
+    static func window(for target: WindowTarget) -> NSWindow? {
+        target == visibleTarget ? primary?.window : nil
+    }
+
     let settings: Settings
     let navigation = SettingsNavigation()
     private(set) var window: NSWindow?
@@ -20,13 +37,17 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         guard let window else { return }
         window.appearance = settings.options.appearance.value
         if !window.isVisible && !gallery { navigation.visible = true }
+        Self.bringToFront(window)
+        settings.syncLogin()
+    }
+
+    static func bringToFront(_ window: NSWindow) {
         window.makeKeyAndOrderFront(nil)
         if #available(macOS 14, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
         if !NSApp.isActive {
             _ = NSRunningApplication.current.activate(options: [.activateAllWindows])
         }
         window.makeKey()
-        settings.syncLogin()
     }
 
     private func makeWindow() {
@@ -59,6 +80,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window.delegate = self
         self.window = window
         if !gallery {
+            Self.primary = self
             observer = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self, weak window] event in
                 guard let self, let window, window.isKeyWindow, event.window === window,
                     self.settings.recording == nil,
