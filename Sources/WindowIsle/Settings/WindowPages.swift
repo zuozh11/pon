@@ -1,46 +1,48 @@
 import SwiftUI
 
+private struct DemoOption: View {
+    @Environment(\.windowTint) private var tint
+    let kind: DemoKind
+    let options: Preferences
+    let title: String
+    let detail: String
+    @Binding var value: Bool
+    var enabled = true
+
+    var body: some View {
+        LineItem(title, detail) {
+            FeatureDemoButton(kind: kind, options: options)
+            Toggle(title, isOn: $value)
+                .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(tint.fill)
+                .accessibilityHint(detail).disabled(!enabled)
+        }
+    }
+}
+
 struct MotionPage: View {
     @ObservedObject var settings: Settings
+
     var body: some View {
-        VStack(spacing: 22) {
-            ZoneDemo(fraction: settings.options.centerFraction)
+        VStack(spacing: 18) {
+            ZoneDemo(fraction: settings.options.centerFraction, options: settings.options)
             GroupLabel(L10n.text("gestures.move.group")) {
-                OptionRow(
-                    L10n.text("gestures.move.enabled"), L10n.text("gestures.move.enabled.detail"),
-                    $settings.options.controlDrag)
+                LineItem(L10n.text("gestures.move.enabled"), L10n.text("gestures.move.enabled.detail")) {
+                    Picker(L10n.text("gestures.move.enabled"), selection: $settings.options.dragMode) {
+                        Text(L10n.text("gestures.move.off")).tag(Preferences.DragMode.off)
+                        Text(L10n.text("gestures.move.only")).tag(Preferences.DragMode.move)
+                        Text(L10n.text("gestures.move.snap")).tag(Preferences.DragMode.tile)
+                    }.labelsHidden().fixedSize()
+                }
                 Rule()
-                OptionRow(
-                    L10n.text("gestures.move.grid"), L10n.text("gestures.move.grid.detail"),
-                    $settings.options.grid)
-                    .disabled(!settings.options.controlDrag)
+                DemoOption(kind: .grid, options: settings.options,
+                    title: L10n.text("gestures.move.grid"), detail: L10n.text("gestures.move.grid.detail"),
+                    value: $settings.options.grid, enabled: settings.options.controlDrag)
                 Rule()
                 LineItem(L10n.text("gestures.move.center"), L10n.text("gestures.move.center.detail")) {
-                    ValueSlider(
-                        amount: $settings.options.centerFraction, range: 0.15...0.50, step: 0.05,
-                        label: L10n.text("gestures.move.center"),
-                        unit: .percent)
+                    ValueSlider(amount: $settings.options.centerFraction, range: 0.15...0.50, step: 0.05,
+                        label: L10n.text("gestures.move.center"), unit: .percent)
                 }.disabled(!settings.options.controlDrag)
             }
-            GroupLabel(L10n.text("gestures.move.tiling")) {
-                OptionRow(
-                    L10n.text("gestures.move.snap"), L10n.text("gestures.move.snap.detail"),
-                    $settings.options.controlSnap)
-                Rule()
-                OptionRow(
-                    L10n.text("gestures.move.quick"), L10n.text("gestures.move.quick.detail"),
-                    $settings.options.quickIsland)
-                    .disabled(!settings.options.controlSnap || !settings.options.island)
-                Rule()
-                OptionRow(
-                    L10n.text("gestures.move.partner"), L10n.text("gestures.move.partner.detail"),
-                    $settings.options.partnerTab)
-                    .disabled(!settings.options.controlSnap || !settings.options.edge)
-                Rule()
-                OptionRow(
-                    L10n.text("gestures.move.link"), L10n.text("gestures.move.link.detail"),
-                    $settings.options.linkedControlResize)
-            }.disabled(!settings.options.controlDrag)
             Footnote(L10n.text("gestures.move.note", L10n.brand))
         }
     }
@@ -49,6 +51,7 @@ struct MotionPage: View {
 private struct ZoneDemo: View {
     @Environment(\.windowTint) private var tint
     let fraction: CGFloat
+    let options: Preferences
     @State private var hover = ResizeTarget.move
     @Environment(\.colorScheme) var scheme
     private var zoneTitle: String {
@@ -135,6 +138,16 @@ private struct ZoneDemo: View {
                         .font(.system(size: 17, weight: .semibold))
                     Text(zoneDetail).font(.system(size: 13)).lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 12) {
+                        HStack(spacing: 3) {
+                            FeatureDemoButton(kind: .move, options: options)
+                            Text(L10n.text("gestures.move.move"))
+                        }
+                        HStack(spacing: 3) {
+                            FeatureDemoButton(kind: .resize, options: options)
+                            Text(L10n.text("gestures.move.resize"))
+                        }
+                    }.font(.callout)
                 }
                 Spacer(minLength: 0)
             }.padding(12)
@@ -144,55 +157,86 @@ private struct ZoneDemo: View {
 
 struct SnapPage: View {
     @ObservedObject var settings: Settings
+    private var options: Preferences { settings.options }
+
+    private var fillDetail: String {
+        switch options.islandMode {
+        case .off: L10n.text("gestures.tile.fill.off")
+        case .single: L10n.text("gestures.tile.fill.single")
+        case .choose: L10n.text("gestures.tile.fill.choose")
+        case .automatic: L10n.text("gestures.tile.fill.detail")
+        }
+    }
+
     var body: some View {
-        VStack(spacing: 22) {
-            IslandDemo(
-                spacing: settings.options.gap, tint: settings.options.tint, animated: settings.options.animate)
+        VStack(spacing: 18) {
             GroupLabel(L10n.text("gestures.tile.group")) {
-                OptionRow(
-                    L10n.text("gestures.tile.edges"), L10n.text("gestures.tile.edges.detail"),
-                    $settings.options.edge)
+                DemoOption(kind: .snap, options: options,
+                    title: L10n.text("gestures.tile.edges"), detail: L10n.text("gestures.tile.edges.detail"),
+                    value: $settings.options.edge)
                 Rule()
-                LineItem(L10n.text("gestures.tile.range"), L10n.text("gestures.tile.range.detail")) {
-                    Picker(L10n.text("gestures.tile.range.picker"), selection: $settings.options.sensitivity) {
-                        ForEach(EdgeWidth.allCases, id: \.self) { width in Text(width.title).tag(width) }
-                    }.labelsHidden().pickerStyle(.segmented).frame(minWidth: 165).fixedSize()
-                }.disabled(!settings.options.edge)
+                DemoOption(kind: .partner, options: options,
+                    title: L10n.text("gestures.tile.partner"),
+                    detail: options.canSnapFromCenter ? L10n.text("gestures.tile.partner.detail")
+                        : L10n.text("gestures.tile.requires"),
+                    value: $settings.options.partnerTab, enabled: options.canSnapFromCenter)
+            }
+            GroupLabel(L10n.text("gestures.tile.island")) {
+                LineItem(L10n.text("gestures.tile.shake"), options.dragMode == .tile
+                    ? L10n.text("gestures.tile.shake.control") : L10n.text("gestures.tile.shake.detail")) {
+                    FeatureDemoButton(kind: .shake, options: options)
+                    Picker(L10n.text("gestures.tile.shake"), selection: $settings.options.islandMode) {
+                        Text(L10n.text("gestures.tile.off")).tag(Preferences.IslandMode.off)
+                        Text(L10n.text("gestures.tile.single")).tag(Preferences.IslandMode.single)
+                        Text(L10n.text("gestures.tile.choose")).tag(Preferences.IslandMode.choose)
+                        Text(L10n.text("gestures.tile.auto")).tag(Preferences.IslandMode.automatic)
+                    }.labelsHidden().fixedSize()
+                }
                 Rule()
-                OptionRow(
-                    L10n.text("gestures.tile.island"), L10n.text("gestures.tile.island.detail"),
-                    $settings.options.island)
-                Rule()
-                LineItem(L10n.text("gestures.tile.gap"), L10n.text("gestures.tile.gap.detail")) {
-                    ValueSlider(
-                        amount: $settings.options.gap, range: 4...24, step: 2,
-                        label: L10n.text("gestures.tile.gap"),
-                        unit: .points)
+                IslandDemo(spacing: options.gap, tint: options.tint, animated: options.animate)
+                LineItem(L10n.text("gestures.tile.fill"), fillDetail) {
+                    FeatureDemoButton(kind: .fill, options: options)
                 }
             }
-            GroupLabel(L10n.text("gestures.tile.fill")) {
-                OptionRow(
-                    L10n.text("gestures.tile.candidates"), L10n.text("gestures.tile.candidates.detail"),
-                    $settings.options.companions)
-                    .disabled(!settings.options.island)
+            GroupLabel(L10n.text("gestures.tile.adjust")) {
+                LineItem(L10n.text("gestures.tile.link"), options.controlDrag
+                    ? L10n.text("gestures.tile.link.detail") : L10n.text("gestures.tile.link.requires")) {
+                    HStack(spacing: 16) {
+                        HStack(spacing: 4) {
+                            Toggle(L10n.text("gestures.tile.divider"), isOn: $settings.options.divider)
+                            FeatureDemoButton(kind: .divider, options: options)
+                        }
+                        HStack(spacing: 4) {
+                            Toggle(L10n.text("gestures.tile.linked"), isOn: $settings.options.linkedControlResize)
+                                .disabled(!options.controlDrag)
+                            FeatureDemoButton(kind: .linked, options: options)
+                        }
+                    }.toggleStyle(.checkbox).fixedSize()
+                }
                 Rule()
-                OptionRow(L10n.text("gestures.tile.autoFill"), $settings.options.autoFill)
-                    .disabled(!settings.options.island || !settings.options.companions)
+                DemoOption(kind: .swap, options: options,
+                    title: L10n.text("gestures.tile.swap"), detail: L10n.text("gestures.tile.swap.detail"),
+                    value: $settings.options.swap)
                 Rule()
-                OptionRow(
-                    L10n.text("gestures.tile.thumbnails"),
+                DemoOption(kind: .restore, options: options,
+                    title: L10n.text("gestures.tile.restore"), detail: "", value: $settings.options.restoreOnDrag)
+            }
+            GroupLabel(L10n.text("gestures.tile.display")) {
+                OptionRow(L10n.text("gestures.tile.thumbnails"),
                     settings.capture ? L10n.text("gestures.tile.capture") : L10n.text("gestures.tile.noCapture"),
                     $settings.options.thumbnails)
                 Rule()
-                OptionRow(
-                    L10n.text("gestures.tile.divider"), L10n.text("gestures.tile.divider.detail"),
-                    $settings.options.divider)
+                LineItem(L10n.text("gestures.tile.gap"), L10n.text("gestures.tile.gap.detail")) {
+                    ValueSlider(amount: $settings.options.gap, range: 4...24, step: 2,
+                        label: L10n.text("gestures.tile.gap"), unit: .points)
+                }
                 Rule()
-                OptionRow(
-                    L10n.text("gestures.tile.swap"), L10n.text("gestures.tile.swap.detail"),
-                    $settings.options.swap)
-                Rule()
-                OptionRow(L10n.text("gestures.tile.restore"), $settings.options.restoreOnDrag)
+                LineItem(L10n.text("gestures.tile.range"), options.edge
+                    ? L10n.text("gestures.tile.range.detail") : L10n.text("gestures.tile.range.requires")) {
+                    Picker(L10n.text("gestures.tile.range"), selection: $settings.options.sensitivity) {
+                        ForEach(EdgeWidth.allCases, id: \.self) { width in Text(width.title).tag(width) }
+                    }.labelsHidden().pickerStyle(.segmented).fixedSize().disabled(!options.edge)
+                }
             }
             Footnote(L10n.text("gestures.tile.note"))
         }
@@ -205,7 +249,7 @@ private struct IslandDemo: View {
     let animated: Bool
     @State private var current = 4
     @Environment(\.colorScheme) private var scheme
-    private let model = Island(screen: .init(x: 0, y: 0, width: 660, height: 440), notch: false)
+    private let model = Island(screen: .init(x: 0, y: 0, width: 660, height: 440))
     private var group: Int { [0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 3][current] }
     private var title: String {
         switch group {
@@ -216,168 +260,128 @@ private struct IslandDemo: View {
         }
     }
     var body: some View {
-        Surface {
-            VStack(spacing: 12) {
-                HStack(spacing: 20) {
-                    ZStack {
-                        IsleLandscape(night: scheme == .dark)
-                        GeometryReader { geo in
-                            let window = CGRect(origin: .zero, size: geo.size)
-                            ForEach(model.cells[current].layout, id: \.self) { tile in
-                                let layout = tile.frame(
-                                    CGRect(x: 0, y: 0, width: window.width * 4, height: window.height * 4),
-                                    gap: max(7, spacing))
-                                let on = tile == model.cells[current].tile
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                    .fill(on ? tint.fill : Color.white.opacity(0.63))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 5).strokeBorder(
-                                            .white.opacity(0.6), lineWidth: 0.7)
-                                    )
-                                    .overlay {
-                                        if on {
-                                            Image(systemName: "checkmark").foregroundStyle(tint.onFill).font(.headline)
-                                        }
-                                    }
-                                    .frame(width: layout.width / 4, height: layout.height / 4)
-                                    .position(x: layout.midX / 4, y: layout.midY / 4)
-                            }
-                        }.padding(9)
-                    }
-                    .frame(width: 204, height: 122)
-                    .clipShape(RoundedRectangle(cornerRadius: 9))
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text(title).font(.system(size: 15, weight: .semibold))
-                            Spacer()
-                            Text(L10n.text("gestures.layout.preview")).font(.system(size: 12)).foregroundStyle(.secondary)
-                        }
-                        GeometryReader { geo in
-                            let w = geo.size.width
-                            let h = geo.size.height
-                            ZStack {
-                                NativePickerSample(selection: current, tint: tint, animated: animated)
-                                    .allowsHitTesting(false)
-                                ForEach(model.cells.indices, id: \.self) { i in
-                                    let r = model.cells[i].rect
-                                    Button {
-                                        current = i
-                                    } label: {
-                                        Color.clear.frame(width: r.width / 594 * w, height: r.height / 128 * h)
-                                            .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .onHover { inside in if inside { current = i } }
-                                    .accessibilityLabel(L10n.text("gestures.layout.tile", i + 1))
-                                    .position(x: (r.midX - 33) / 594 * w, y: (r.midY - 16) / 128 * h)
+        HStack(spacing: 20) {
+            ZStack {
+                IsleLandscape(night: scheme == .dark)
+                GeometryReader { geo in
+                    let window = CGRect(origin: .zero, size: geo.size)
+                    ForEach(model.cells[current].layout, id: \.self) { tile in
+                        let layout = tile.frame(
+                            CGRect(x: 0, y: 0, width: window.width * 4, height: window.height * 4),
+                            gap: max(7, spacing))
+                        let on = tile == model.cells[current].tile
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(on ? tint.fill : Color.white.opacity(0.63))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5).strokeBorder(
+                                    .white.opacity(0.6), lineWidth: 0.7)
+                            )
+                            .overlay {
+                                if on {
+                                    Image(systemName: "checkmark").foregroundStyle(tint.onFill).font(.headline)
                                 }
                             }
-                        }.frame(height: 79)
+                            .frame(width: layout.width / 4, height: layout.height / 4)
+                            .position(x: layout.midX / 4, y: layout.midY / 4)
                     }
-                    .padding(.trailing, 6)
+                }.padding(9)
+            }
+            .frame(width: 204, height: 122)
+            .clipShape(RoundedRectangle(cornerRadius: 9))
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(title).font(.system(size: 15, weight: .semibold))
+                    Spacer()
+                    Text(L10n.text("gestures.layout.preview")).font(.system(size: 12)).foregroundStyle(.secondary)
                 }
-            }.padding(12)
+                GeometryReader { geo in
+                    let w = geo.size.width
+                    let h = geo.size.height
+                    ZStack {
+                        NativePickerSample(selection: current, tint: tint, animated: animated)
+                            .allowsHitTesting(false)
+                        ForEach(model.cells.indices, id: \.self) { i in
+                            let r = model.cells[i].rect
+                            Button {
+                                current = i
+                            } label: {
+                                Color.clear.frame(width: r.width / 594 * w, height: r.height / 128 * h)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .onHover { inside in if inside { current = i } }
+                            .accessibilityLabel(L10n.text("gestures.layout.tile", i + 1))
+                            .position(x: (r.midX - 33) / 594 * w, y: (r.midY - 16) / 128 * h)
+                        }
+                    }
+                }.frame(height: 79)
+            }
+            .padding(.trailing, 6)
         }
+        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4)
     }
 }
 
 struct MissionPage: View {
     @ObservedObject var settings: Settings
     @State private var more = false
-    @State private var direction: Direction? = .right
-    @Environment(\.colorScheme) var scheme
+    private var options: Preferences { settings.options }
+
+    private var switchDetail: String {
+        guard options.commandTab else { return L10n.text("gestures.mission.system.detail") }
+        return options.holdDelay == 0
+            ? L10n.text("gestures.mission.immediate") : L10n.text("gestures.mission.commandTab.detail")
+    }
 
     var body: some View {
-        VStack(spacing: 22) {
-            Surface {
-                HStack(spacing: 20) {
-                    ZStack {
-                        IsleLandscape(night: scheme == .dark)
-                        GeometryReader { proxy in
-                            let area = CGRect(origin: .zero, size: proxy.size)
-                            let a =
-                                direction?.tiles.source.frame(area, gap: 5)
-                                ?? CGRect(x: 8, y: 9, width: area.width * 0.47, height: area.height * 0.60)
-                            let b =
-                                direction?.tiles.selected.frame(area, gap: 5)
-                                ?? CGRect(
-                                    x: area.width * 0.44, y: area.height * 0.36, width: area.width * 0.51,
-                                    height: area.height * 0.57)
-                            block(L10n.text("gestures.mission.original"), rect: a, selected: false)
-                            block(L10n.text("gestures.mission.selected"), rect: b, selected: true)
-                        }.padding(12)
-                    }.frame(width: 229, height: 133).clipShape(RoundedRectangle(cornerRadius: 10))
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(
-                            direction == nil ? L10n.text("gestures.mission.switch")
-                                : L10n.text("gestures.mission.tile"))
-                            .font(.system(size: 15.5, weight: .semibold))
-                        Text(L10n.text("gestures.mission.preview"))
-                            .lineSpacing(2).font(.system(size: 12.5)).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: 6) {
-                            ForEach([Direction.left, .up, .down, .right], id: \.self) { d in
-                                Button {
-                                    withAnimation(
-                                        settings.options.motion
-                                            ? .spring(response: 0.29, dampingFraction: 0.87) : nil
-                                    ) {
-                                        direction = direction == d ? nil : d
-                                    }
-                                } label: {
-                                    Text(d.arrow).font(.system(size: 16, weight: .semibold))
-                                        .foregroundStyle(direction == d ? settings.options.tint.onFill : Color.primary)
-                                        .frame(width: 33, height: 25)
-                                        .background(
-                                            direction == d ? settings.options.tint.fill : Color.primary.opacity(0.065),
-                                            in: RoundedRectangle(cornerRadius: 6))
-                                }.buttonStyle(.plain)
-                                    .help(L10n.text("gestures.mission.direction", d.arrow))
-                                    .accessibilityLabel(L10n.text("gestures.mission.direction", d.arrow))
-                            }
-                        }
-                    }.padding(.trailing, 6)
-                    Spacer(minLength: 0)
-                }.padding(12)
-            }
+        VStack(spacing: 18) {
             GroupLabel(L10n.text("gestures.mission.group")) {
-                OptionRow(
-                    L10n.text("gestures.mission.commandTab"), L10n.text("gestures.mission.commandTab.detail"),
-                    $settings.options.commandTab)
+                DemoOption(kind: .focus, options: options,
+                    title: L10n.text("gestures.mission.smartFocus"), detail: L10n.text("gestures.mission.smartFocus.detail"),
+                    value: $settings.options.smartFocus)
                 Rule()
-                LineItem(
-                    L10n.text("gestures.mission.hold"),
-                    settings.options.holdDelay == 0
-                        ? L10n.text("gestures.mission.immediate") : L10n.text("gestures.mission.hold.detail")
-                ) {
-                    ValueSlider(
-                        amount: $settings.options.holdDelay, range: 0...0.6, step: 0.01,
-                        label: L10n.text("gestures.mission.hold"),
-                        unit: .milliseconds)
-                }.disabled(!settings.options.commandTab)
+                LineItem(L10n.text("gestures.mission.commandTab"), switchDetail) {
+                    FeatureDemoButton(kind: .switcher, options: options)
+                    Picker(L10n.text("gestures.mission.commandTab"), selection: $settings.options.switchMode) {
+                        Text(L10n.text("gestures.mission.system")).tag(Preferences.SwitchMode.system)
+                        Text(L10n.text("gestures.mission.recent")).tag(Preferences.SwitchMode.recent)
+                        Text(L10n.text("gestures.mission.covered")).tag(Preferences.SwitchMode.covered)
+                    }.labelsHidden().fixedSize()
+                }
                 Rule()
-                OptionRow(
-                    L10n.text("gestures.mission.arrowPair"), L10n.text("gestures.mission.arrowPair.detail"),
-                    $settings.options.arrowPair)
-                    .disabled(!settings.options.commandTab)
+                LineItem(L10n.text("gestures.mission.hold"), options.commandTab
+                    ? L10n.text("gestures.mission.hold.detail") : L10n.text("gestures.mission.hold.requires")) {
+                    FeatureDemoButton(kind: .overview, options: options)
+                    ValueSlider(amount: $settings.options.holdDelay, range: 0...0.6, step: 0.01,
+                        label: L10n.text("gestures.mission.hold"), unit: .milliseconds)
+                        .disabled(!options.commandTab)
+                }
             }
             GroupLabel(L10n.text("gestures.mission.appearance")) {
-                OptionRow(L10n.text("gestures.mission.glow"), $settings.options.originGlow)
-                    .disabled(!settings.options.commandTab)
+                DemoOption(kind: .pair, options: options,
+                    title: L10n.text("gestures.mission.arrowPair"), detail: L10n.text("gestures.mission.arrowPair.detail"),
+                    value: $settings.options.arrowPair)
                 Rule()
-                OptionRow(L10n.text("gestures.mission.highlight"), $settings.options.blueSelection)
-                    .disabled(!settings.options.commandTab)
+                LineItem(L10n.text("gestures.mission.marks")) {
+                    HStack(spacing: 14) {
+                        Toggle(L10n.text("gestures.mission.icons"), isOn: $settings.options.appIcons)
+                        Toggle(L10n.text("gestures.mission.glow"), isOn: $settings.options.originGlow)
+                        Toggle(L10n.text("gestures.mission.highlight"), isOn: $settings.options.blueSelection)
+                    }.toggleStyle(.checkbox).fixedSize()
+                }
                 Rule()
-                OptionRow(
-                    L10n.text("gestures.mission.icons"), L10n.text("gestures.mission.icons.detail"),
-                    $settings.options.appIcons)
+                LineItem(L10n.text("gestures.mission.depth"), L10n.text("gestures.mission.depth.detail")) {
+                    FeatureDemoButton(kind: .visuals, options: options)
+                    ValueSlider(amount: $settings.options.depthStrength, range: 0...1, step: 0.05,
+                        label: L10n.text("gestures.mission.depth"), unit: .percent)
+                }
+            }
+            GroupLabel(L10n.text("gestures.mission.actions")) {
+                DemoOption(kind: .close, options: options,
+                    title: L10n.text("gestures.mission.close"), detail: L10n.text("gestures.mission.close.detail"),
+                    value: $settings.options.closeControls)
                 Rule()
-                OptionRow(
-                    L10n.text("gestures.mission.close"), L10n.text("gestures.mission.close.detail"),
-                    $settings.options.closeControls)
-                Rule()
-                OptionRow(
-                    L10n.text("gestures.mission.quit"), L10n.text("gestures.mission.quit.detail"),
+                OptionRow(L10n.text("gestures.mission.quit"), L10n.text("gestures.mission.quit.detail"),
                     $settings.options.quitShortcut)
             }
             DisclosureGroup(L10n.text("gestures.mission.more"), isExpanded: $more) {
@@ -417,17 +421,6 @@ struct MissionPage: View {
             Footnote(L10n.text("gestures.mission.note"))
         }
     }
-
-    private func block(_ label: String, rect: CGRect, selected: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 7)
-            .fill(selected ? (settings.options.tint == .pull ? Tint.sea.fill : settings.options.tint.fill) : Color(white: 0.98).opacity(0.95))
-            .overlay {
-                Text(label).font(.system(size: 12, weight: .semibold)).foregroundStyle(
-                    selected ? .white : Color(white: 0.15))
-            }
-            .shadow(color: selected ? Color.clear : Color.yellow.opacity(0.8), radius: 5)
-            .frame(width: rect.width, height: rect.height).position(rect.center)
-    }
 }
 
 /// The mini island uses exactly the production view and its actual hit boxes.
@@ -440,7 +433,7 @@ private struct NativePickerSample: NSViewRepresentable {
         view.sampleMode = true
         view.animated = animated
         view.model = Island(
-            screen: .init(x: 0, y: 0, width: 660, height: 440), notch: false,
+            screen: .init(x: 0, y: 0, width: 660, height: 440),
             nearby: .init(x: 0, y: 0, width: 660, height: 158))
         return view
     }

@@ -6,7 +6,7 @@ struct WindowTarget: Hashable, Sendable {
     let pid: pid_t
     let number: CGWindowID
 
-    static func visible() -> [(target: WindowTarget, frame: CGRect)] {
+    static func visible(including ownWindow: WindowTarget? = nil) -> [(target: WindowTarget, frame: CGRect)] {
         guard
             let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
                 as? [[String: Any]]
@@ -15,9 +15,11 @@ struct WindowTarget: Hashable, Sendable {
             guard row["kCGWindowLayer"] as? Int == 0, let pid = row["kCGWindowOwnerPID"] as? pid_t,
                 let id = row["kCGWindowNumber"] as? CGWindowID, let bounds = row["kCGWindowBounds"],
                 let frame = CGRect(dictionaryRepresentation: bounds as! CFDictionary), frame.isUsable,
-                pid != getpid(), (row["kCGWindowAlpha"] as? NSNumber)?.doubleValue != 0
+                (row["kCGWindowAlpha"] as? NSNumber)?.doubleValue != 0
             else { return nil }
-            return (WindowTarget(pid: pid, number: id), frame)
+            let target = WindowTarget(pid: pid, number: id)
+            guard pid != getpid() || target == ownWindow else { return nil }
+            return (target, frame)
         }
     }
 
@@ -61,7 +63,6 @@ struct WindowSwap {
             return nil
         }
         let area = flip(screen.visibleFrame)
-        guard frame.isSplitSlot(in: area, gap: gap) else { return nil }
         var pid: pid_t = 0
         let list = atPress ?? WindowTarget.visible()
         guard AXUIElementGetPid(window.element, &pid) == .success,
@@ -76,7 +77,7 @@ struct WindowSwap {
 
     func destination(at point: CGPoint) -> Surface? {
         guard let hit = behind.first(where: { $0.frame.contains(point) }),
-            source.frame.canSwap(with: hit.frame, in: area, gap: gap)
+            hit.frame.swapZone.contains(point), source.frame.canSwap(with: hit.frame, in: area, gap: gap)
         else { return nil }
         return hit
     }

@@ -24,6 +24,14 @@ struct GeneralPage: View {
             }
             GroupLabel(L10n.text("settings.general.startup")) {
                 LineItem(
+                    L10n.text("settings.general.management"),
+                    settings.recentAction ?? L10n.text("settings.general.displays", NSScreen.screens.count)
+                ) {
+                    StatusDot(on: settings.running && !settings.waitingForTap && !settings.secure)
+                    Text(settings.status).font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+                Rule()
+                LineItem(
                     L10n.text("settings.general.login"), L10n.text("settings.general.login.detail", L10n.brand)
                 ) {
                     Toggle(
@@ -49,8 +57,9 @@ struct GeneralPage: View {
                             : L10n.text("settings.general.legacy.detail"),
                         $settings.manageLegacy)
                 }
-                Rule()
-                LineItem(L10n.text("settings.general.appearance")) {
+            }
+            GroupLabel(L10n.text("settings.general.appearance")) {
+                LineItem(L10n.text("settings.general.theme")) {
                     Picker(L10n.text("settings.general.appearance"), selection: $settings.options.appearance) {
                         ForEach(Appearance.allCases, id: \.self) { item in Text(item.title).tag(item) }
                     }.labelsHidden().pickerStyle(.segmented).frame(width: 226)
@@ -140,20 +149,15 @@ struct GeneralPage: View {
                     }
                 }
             }
-            GroupLabel(L10n.text("settings.general.status")) {
-                LineItem(
-                    L10n.text("settings.general.management"),
-                    settings.recentAction ?? L10n.text("settings.general.displays", NSScreen.screens.count)
-                ) {
-                    StatusDot(on: settings.running && !settings.waitingForTap && !settings.secure)
-                    Text(settings.status).font(.system(size: 12)).foregroundStyle(.secondary)
+            DisclosureGroup(L10n.text("settings.general.status")) {
+                Surface {
+                    LineItem(L10n.text("settings.general.defaults"), L10n.text("settings.general.defaults.detail"))
+                    {
+                        Button(L10n.text("settings.general.defaults.open")) { resets = true }
+                    }
                 }
-                Rule()
-                LineItem(L10n.text("settings.general.defaults"), L10n.text("settings.general.defaults.detail")) {
-                    Button(L10n.text("settings.general.defaults.open")) { resets = true }
-                }
+                Footnote(L10n.text("settings.general.conflict"))
             }
-            Footnote(L10n.text("settings.general.conflict"))
         }
         .onAppear { settings.syncLogin() }
         .alert(L10n.text("settings.general.defaults.confirm"), isPresented: $resets) {
@@ -184,55 +188,42 @@ struct IgnoredPage: View {
     @State private var error: String?
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                Text(L10n.text("settings.exceptions.detail"))
-                    .foregroundStyle(.secondary).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 18)
-                Button {
-                    chooseApp()
-                } label: {
-                    Label(L10n.text("settings.exceptions.add"), systemImage: "plus")
-                }
-                .buttonStyle(.borderedProminent)
-            }
-            if settings.options.ignored.isEmpty {
-                Surface {
-                    VStack(spacing: 10) {
-                        Image(systemName: "macwindow.badge.plus").font(.system(size: 34, weight: .light))
-                            .foregroundStyle(Color.accentColor).padding(.bottom, 4)
-                        Text(L10n.text("settings.exceptions.empty")).font(.system(size: 16, weight: .semibold))
-                        Text(L10n.text("settings.exceptions.empty.detail"))
-                            .foregroundStyle(.secondary)
-                        Button(L10n.text("settings.exceptions.choose")) { chooseApp() }.padding(.top, 6)
+            Surface {
+                VStack(spacing: 0) {
+                    LineItem(
+                        settings.options.ignored.isEmpty
+                            ? L10n.text("settings.exceptions.empty") : L10n.text("settings.exceptions.title"),
+                        L10n.text("settings.exceptions.detail")
+                    ) {
+                        Button {
+                            chooseApp()
+                        } label: {
+                            Label(L10n.text("settings.exceptions.add"), systemImage: "plus")
+                        }.fixedSize()
                     }
-                    .frame(maxWidth: .infinity, minHeight: 235)
-                }
-            } else {
-                Surface {
-                    VStack(spacing: 0) {
-                        ForEach(settings.options.ignored, id: \.self) { id in
-                            if id != settings.options.ignored.first { Rule() }
-                            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
-                            HStack(spacing: 12) {
-                                if let url {
-                                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                                        .resizable().frame(width: 34, height: 34)
-                                } else {
-                                    Image(systemName: "app.dashed").frame(width: 34)
-                                }
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(url?.deletingPathExtension().lastPathComponent ?? id).fontWeight(.medium)
-                                    Text(id).foregroundStyle(.secondary).font(.caption)
-                                }
-                                Spacer()
-                                Button {
-                                    settings.options.ignored.removeAll { $0 == id }
-                                } label: {
-                                    Image(systemName: "minus")
-                                }.buttonStyle(PlainIcon()).help(L10n.text("settings.exceptions.remove"))
-                                    .accessibilityLabel(L10n.text("settings.exceptions.remove.label", id))
-                            }.padding(.horizontal, 15).padding(.vertical, 12)
-                        }
+                    ForEach(settings.options.ignored, id: \.self) { id in
+                        Rule()
+                        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+                        HStack(spacing: 12) {
+                            if let url {
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                                    .resizable().frame(width: 34, height: 34)
+                            } else {
+                                Image(systemName: "app.dashed").frame(width: 34)
+                            }
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(url?.deletingPathExtension().lastPathComponent ?? id).fontWeight(.medium)
+                                if url != nil { Text(id).foregroundStyle(.secondary).font(.caption) }
+                            }
+                            .lineLimit(2).truncationMode(.middle).help(id)
+                            Spacer()
+                            Button {
+                                settings.options.ignored.removeAll { $0 == id }
+                            } label: {
+                                Image(systemName: "minus")
+                            }.buttonStyle(PlainIcon()).help(L10n.text("settings.exceptions.remove"))
+                                .accessibilityLabel(L10n.text("settings.exceptions.remove.label", id))
+                        }.padding(.horizontal, 15).padding(.vertical, 12)
                     }
                 }
             }
@@ -274,9 +265,10 @@ struct ShortcutsPage: View {
                     .foregroundStyle(.secondary).lineSpacing(2)
                 Spacer()
                 Button(L10n.text("settings.shortcuts.clearAll")) { confirmClear = true }
-                    .disabled(settings.options.hotkeys.isEmpty)
+                    .fixedSize().disabled(settings.options.hotkeys.isEmpty)
             }
-            group(L10n.text("settings.shortcuts.tools"), Action.tools)
+            group(L10n.text("settings.shortcuts.tools"), [.maximize, .center, .nextDisplay, .restore, .undo])
+            group(L10n.text("settings.shortcuts.together"), [.pair, .solo])
             group(L10n.text("settings.shortcuts.halves"), Action.halves)
             group(L10n.text("settings.shortcuts.corners"), Action.corners)
             group(L10n.text("settings.shortcuts.thirds"), Action.thirds)
@@ -304,9 +296,17 @@ struct ShortcutsPage: View {
                 HStack(spacing: 11) {
                     Image(systemName: action.icon).font(.system(size: 15, weight: .medium))
                         .foregroundStyle(Color.accentColor).frame(width: 22)
-                    Text(action.title)
-                    if action == .solo {
-                        Text(L10n.text("settings.shortcuts.solo")).foregroundStyle(.secondary).font(.caption)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(action.title)
+                        if action == .restore {
+                            HStack(spacing: 3) {
+                                Text(L10n.text("settings.shortcuts.drag")).font(.caption).foregroundStyle(
+                                    .secondary)
+                                FeatureDemoButton(kind: .restore, options: settings.options)
+                            }
+                        } else if action == .solo {
+                            Text(L10n.text("settings.shortcuts.solo")).foregroundStyle(.secondary).font(.caption)
+                        }
                     }
                     Spacer()
                     let saved = settings.options.hotkeys[action.rawValue]
@@ -327,13 +327,18 @@ struct ShortcutsPage: View {
                                 ? L10n.text("settings.shortcuts.recording")
                                 : saved?.title ?? L10n.text("settings.shortcuts.record")
                         ).font(.system(size: 12.5, weight: .medium))
-                            .frame(minWidth: 92, minHeight: 25)
+                            .padding(.horizontal, 9).frame(minWidth: 92, minHeight: 25)
                             .foregroundStyle(
-                                active ? settings.options.tint.onFill : (saved == nil ? Color.secondary : Color.primary)
+                                active
+                                    ? settings.options.tint.onFill
+                                    : (saved == nil ? Color.secondary : Color.primary)
                             )
-                            .background(active ? settings.options.tint.fill : Color.primary.opacity(0.055), in: Capsule())
-                    }.buttonStyle(.plain).accessibilityLabel(
-                        L10n.text("settings.shortcuts.record.label", action.title))
+                            .background(
+                                active ? settings.options.tint.fill : Color.primary.opacity(0.055),
+                                in: RoundedRectangle(cornerRadius: 6))
+                    }.buttonStyle(.plain).fixedSize()
+                        .accessibilityLabel(L10n.text("settings.shortcuts.record.label", action.title))
+                        .accessibilityValue(active ? L10n.text("settings.shortcuts.recording") : saved?.title ?? "")
                 }.padding(.horizontal, 16).padding(.vertical, 8)
                 if invalidAction == action, let notification {
                     Label(notification, systemImage: "exclamationmark.circle")

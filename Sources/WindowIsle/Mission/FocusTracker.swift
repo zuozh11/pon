@@ -14,6 +14,7 @@ private func focusChanged(
 @MainActor
 final class FocusTracker {
     private var recents = WindowRecents()
+    private var screens = ScreenHistory()
     private var observer: AXObserver?
     private var pid: pid_t?
     private var activation: NSObjectProtocol?
@@ -59,10 +60,15 @@ final class FocusTracker {
         return NSWorkspace.shared.frontmostApplication
     }
 
+    static func frontmost(_ application: NSRunningApplication? = nil) -> WindowTarget? {
+        guard let app = application ?? NSWorkspace.shared.frontmostApplication else { return nil }
+        guard app.processIdentifier == getpid() else { return SystemWindow.frontmost(app) }
+        return SettingsWindow.focusedTarget
+    }
+
     func refresh(_ activated: NSRunningApplication? = nil) {
         guard activation != nil, !frozen, let application = activated ?? front else { return }
         let newPID = application.processIdentifier
-        guard newPID != getpid() else { return }
         if activated != nil || pid != newPID {
             recentActivation = application
             retryUntil = CACurrentMediaTime() + 0.2
@@ -71,7 +77,7 @@ final class FocusTracker {
             reset()
             pid = newPID
             var candidate: AXObserver?
-            if AXObserverCreate(newPID, focusChanged, &candidate) == .success, let candidate {
+            if newPID != getpid(), AXObserverCreate(newPID, focusChanged, &candidate) == .success, let candidate {
                 let app = SystemWindow.application(newPID)
                 let result = AXObserverAddNotification(
                     candidate, app, kAXFocusedWindowChangedNotification as CFString,
@@ -82,9 +88,12 @@ final class FocusTracker {
                 }
             }
         }
-        if let target = SystemWindow.frontmost(application) {
+        if let target = Self.frontmost(application) {
+            if target != history.first, let frame = target.switchFrame, let display = NSScreen.owning(frame) {
+                screens.remember(target, on: display.displayID)
+            }
             recents.remember(target)
-        } else if CACurrentMediaTime() < retryUntil && retry == nil {
+        } else if newPID != getpid(), CACurrentMediaTime() < retryUntil && retry == nil {
             retry = MainLoop.timer(0.03) { [weak self] _ in
                 self?.retry = nil
                 self?.refresh()
@@ -96,15 +105,26 @@ final class FocusTracker {
         if observer == nil || pid != NSWorkspace.shared.frontmostApplication?.processIdentifier { refresh() }
     }
 
-    func freeze(_ visible: [WindowTarget]) -> (source: WindowTarget?, certain: Bool, recent: [WindowTarget]) {
+    func freeze(
+        _ stack: [(target: WindowTarget, frame: CGRect)], candidates: [CGDirectDisplayID: [WindowTarget]],
+        smartQuickSwitch: Bool
+    ) -> (restore: WindowTarget?, entries: [CGDirectDisplayID: ScreenHistory.Entry]) {
+        let visible = stack.map(\.target)
         frozen = true
         let app = front
-        let owned = visible.filter { $0.pid == app?.processIdentifier }
-        let focused = SystemWindow.frontmost(app)
+        let owned = visible.filter { $0.pid == app?.processIdentifier && $0.pid != getpid() }
+        let focused = Self.frontmost(app)
         let source = focused ?? owned.first(where: { $0 == history.first }) ?? owned.first
         let certain = focused != nil || owned.count == 1
-        if certain { recents.remember(source) }
-        return (source, certain, recents.ordered(visible, excluding: source))
+        if certain, let source {
+            recents.remember(source)
+            if let id = candidates.first(where: { $0.value.contains(source) })?.key {
+                screens.remember(source, on: id)
+            }
+        }
+        let displays = Dictionary(uniqueKeysWithValues: NSScreen.screens.map { ($0.displayID, flip($0.frame)) })
+        return (certain ? source : nil, screens.entries(
+            candidates: candidates, stack: stack, displays: displays, smartQuickSwitch: smartQuickSwitch))
     }
 
     func resume() {

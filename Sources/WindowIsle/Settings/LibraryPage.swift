@@ -10,7 +10,6 @@ struct LibraryPage: View {
     @State private var label = ""
     @State private var removing: SavedLayout?
     @State private var confirmRemoval = false
-    @Environment(\.colorScheme) private var scheme
 
     private var screen: NSScreen? {
         NSScreen.screens.first(where: { $0.displayID == display }) ?? NSScreen.at(MainLoop.pointer) ?? NSScreen.main
@@ -18,60 +17,50 @@ struct LibraryPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 12) {
-                Picker(L10n.text("settings.library.display"), selection: $display) {
-                    ForEach(NSScreen.screens, id: \.displayID) { s in
-                        Text(s.localizedName).tag(s.displayID)
-                    }
-                }.frame(maxWidth: 302)
-                Spacer()
-                Button {
-                    creating = true
-                } label: {
-                    Label(L10n.text("settings.library.create"), systemImage: "plus")
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text(L10n.text("settings.library.empty")).font(.headline)
+                    FeatureDemoButton(kind: .layout, options: settings.options)
                 }
-                .buttonStyle(.borderedProminent).disabled(!settings.running)
+                if library.layouts.isEmpty {
+                    Text(L10n.text("settings.library.empty.detail"))
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
-            if library.layouts.isEmpty {
-                Surface {
-                    VStack(spacing: 14) {
-                        ZStack {
-                            IsleLandscape(night: scheme == .dark)
-                            HStack(spacing: 4) {
-                                panel("doc.text", .orange)
-                                VStack(spacing: 4) {
-                                    panel("photo", .blue)
-                                    panel("terminal", .teal)
-                                }
-                            }.padding(16)
-                        }.frame(width: 220, height: 134)
-                            .clipShape(RoundedRectangle(cornerRadius: 11))
-                            .shadow(color: .black.opacity(0.12), radius: 5, y: 3)
-                        Text(L10n.text("settings.library.empty")).font(.system(size: 17, weight: .semibold))
-                            .padding(.top, 5)
-                        Text(L10n.text("settings.library.empty.detail"))
-                            .lineSpacing(4).multilineTextAlignment(.center).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button(L10n.text("settings.library.choose")) { creating = true }.disabled(!settings.running)
-                            .padding(.top, 4)
-                    }.frame(maxWidth: .infinity).padding(.vertical, 36)
-                }
-            } else {
-                ForEach(library.layouts) { layout in
-                    Surface {
+            Surface {
+                VStack(spacing: 0) {
+                    HStack(spacing: 12) {
+                        Picker(L10n.text("settings.library.display"), selection: $display) {
+                            ForEach(NSScreen.screens, id: \.displayID) { s in
+                                Text(s.localizedName).tag(s.displayID)
+                            }
+                        }.frame(maxWidth: 302, alignment: .leading)
+                        Spacer()
+                        Button {
+                            creating = true
+                        } label: {
+                            Label(
+                                library.layouts.isEmpty
+                                    ? L10n.text("settings.library.choose") : L10n.text("settings.library.create"),
+                                systemImage: "plus")
+                        }.buttonStyle(.borderedProminent).fixedSize().disabled(!settings.running)
+                    }.padding(15)
+                    ForEach(library.layouts) { layout in
+                        Rule()
                         HStack(spacing: 17) {
                             MiniLayout(frames: layout.slots.map(\.unit), active: 0)
                                 .frame(width: 92, height: 57).padding(6)
                                 .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
                             VStack(alignment: .leading, spacing: 6) {
-                                Text(layout.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                                Text(layout.name).font(.headline).fixedSize(horizontal: false, vertical: true).help(
+                                    layout.name)
                                 Text(layout.slots.map(\.name).joined(separator: " · ")).lineLimit(2)
                                     .font(.system(size: 12)).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Button(L10n.text("settings.library.apply")) {
                                 if let screen { library.recall?(layout, screen.displayID) }
-                            }.disabled(!settings.running)
+                            }.fixedSize().disabled(!settings.running)
                             Menu {
                                 Button(L10n.text("settings.library.rename")) {
                                     label = layout.name
@@ -89,18 +78,23 @@ struct LibraryPage: View {
                     }
                 }
             }
-            Surface {
-                OptionRow(
-                    L10n.text("settings.library.shelf"), L10n.text("settings.library.shelf.detail"),
-                    $settings.options.favoriteShelf
-                )
-                .disabled(
-                    !settings.options.quickIsland || !settings.options.controlDrag
-                        || !settings.options.controlSnap || !settings.options.island)
-            }
-            if let message = library.message { Footnote(message, symbol: "rectangle.3.group") }
-            Footnote(L10n.text("settings.library.storage"))
             if !settings.running { Footnote(L10n.text("settings.library.access")) }
+            if let message = library.message { Footnote(message, symbol: "rectangle.3.group") }
+            Surface {
+                LineItem(
+                    L10n.text("settings.library.shelf"),
+                    settings.options.quickIsland
+                        ? L10n.text("settings.library.shelf.detail") : L10n.text("settings.library.shelf.off")
+                ) {
+                    FeatureDemoButton(kind: .shake, options: settings.options)
+                    Toggle(L10n.text("settings.library.shelf"), isOn: $settings.options.favoriteShelf)
+                        .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(settings.options.tint.fill)
+                        .disabled(!settings.options.quickIsland)
+                }
+            }
+            DisclosureGroup(L10n.text("settings.library.matching")) {
+                Footnote(L10n.text("settings.library.storage"))
+            }
         }
         .onAppear { display = screen?.displayID ?? 0 }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) {
@@ -138,11 +132,6 @@ struct LibraryPage: View {
         } message: {
             Text(L10n.text("settings.library.remove.detail"))
         }
-    }
-
-    private func panel(_ image: String, _ color: Color) -> some View {
-        RoundedRectangle(cornerRadius: 5).fill(.white.opacity(0.9))
-            .overlay { Image(systemName: image).font(.system(size: 17, weight: .semibold)).foregroundStyle(color) }
     }
 }
 
@@ -191,7 +180,7 @@ private struct SaveLayoutSheet: View {
                                         Image(nsImage: icon).resizable().frame(width: 27, height: 27)
                                     }
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(item.name).fontWeight(.medium)
+                                        Text(item.name).fontWeight(.medium).lineLimit(1).help(item.name)
                                         if !item.title.isEmpty {
                                             Text(item.title).foregroundStyle(.secondary).font(.caption).lineLimit(1)
                                         }
@@ -200,7 +189,7 @@ private struct SaveLayoutSheet: View {
                                     Text(
                                         L10n.text(
                                             "settings.library.size", Int(item.rect.width), Int(item.rect.height))
-                                    ).monospacedDigit()
+                                    ).monospacedDigit().fixedSize()
                                         .font(.caption).foregroundStyle(.secondary)
                                 }.contentShape(Rectangle())
                             }.toggleStyle(.checkbox).padding(.vertical, 5)

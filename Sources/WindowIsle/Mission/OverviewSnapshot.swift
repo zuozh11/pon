@@ -1,5 +1,27 @@
 import AppKit
 
+extension WindowTarget {
+    func allowsOverview(_ options: Preferences, settings: WindowTarget?, quit: Bool = false) -> Bool {
+        if pid == getpid() { return !quit && self == settings }
+        return !options.excludes(pid)
+    }
+
+    @MainActor
+    var switchFrame: CGRect? {
+        Self.visible(including: SettingsWindow.visibleTarget).first { $0.target == self }?.frame
+    }
+
+    @MainActor
+    func focusFromOverview() {
+        guard pid == getpid() else {
+            focus()
+            return
+        }
+        guard let window = SettingsWindow.window(for: self) else { return }
+        SettingsWindow.bringToFront(window)
+    }
+}
+
 struct OverviewItem {
     let element: AXUIElement
     let target: WindowTarget
@@ -32,8 +54,10 @@ struct OverviewSnapshot {
         return list
     }
 
-    private static func displays() -> (pid_t, AXUIElement, [AXUIElement])? {
-        for bundle in ["com.apple.WindowManager", "com.apple.dock"] {
+    static let owners = ["com.apple.WindowManager", "com.apple.dock"]
+
+    private static func displays(in bundles: [String] = owners) -> (pid_t, AXUIElement, [AXUIElement])? {
+        for bundle in bundles {
             guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else {
                 continue
             }
@@ -61,9 +85,24 @@ struct OverviewSnapshot {
         return r
     }
 
-    static func read() -> OverviewSnapshot? {
-        guard let (pid, root, groups) = displays() else { return nil }
-        let visible = WindowTarget.visible()
+    // An empty WindowManager display can mask a populated Dock tree.
+    // Only native entry may change owners. Command-Tab pins its original process.
+    @MainActor
+    static func nativeFrame(_ first: OverviewSnapshot?, dock: () -> OverviewSnapshot?) -> OverviewSnapshot? {
+        guard let first else { return dock() }
+        guard first.items.isEmpty, let alternate = dock(), !alternate.items.isEmpty else { return first }
+        return alternate
+    }
+
+    @MainActor
+    static func readNative() -> OverviewSnapshot? {
+        nativeFrame(read(in: ["com.apple.WindowManager"])) { read(in: ["com.apple.dock"]) }
+    }
+
+    @MainActor
+    static func read(in bundles: [String] = owners) -> OverviewSnapshot? {
+        guard let (pid, root, groups) = displays(in: bundles) else { return nil }
+        let visible = WindowTarget.visible(including: SettingsWindow.visibleTarget)
         let lookup = Dictionary(visible.map { ($0.target.number, $0) }, uniquingKeysWith: { first, _ in first })
         var items: [OverviewItem] = []
         for display in groups {
@@ -115,35 +154,30 @@ struct OverviewSnapshot {
     }
 
     func cross(at p: CGPoint, previous: OverviewItem?) -> OverviewItem? {
-        if let target = hovered(p, exact: true) { return target }
-        var nearby: OverviewItem?
-        for item in items {
-            let f = item.frame
-            let dx = max(f.minX - p.x, p.x - f.maxX)
-            let dy = max(f.minY - p.y, p.y - f.maxY)
-            if dx <= 0 && dy <= 0 { return nil }
-            if max(dx, dy) < 8 || (item.matches(previous) && abs(p.x - f.minX) <= 13 && abs(p.y - f.minY + 1) <= 13)
-            {
-                if nearby != nil { return nil }
-                nearby = item
-            }
-        }
-        guard let candidate = nearby,
-            let corner = hovered(
-                CGPoint(
-                    x: candidate.frame.minX + 8,
-                    y: candidate.frame.minY + 8), exact: true),
-            candidate.matches(corner)
+        cross(at: p, previous: previous) { hovered($0, exact: true) }
+    }
+
+    func cross(at p: CGPoint, previous: OverviewItem?, exactHit: (CGPoint) -> OverviewItem?) -> OverviewItem? {
+        if let target = exactHit(p) { return target }
+        // Only the visible button may extend beyond its thumbnail. Never bridge a gap to another tile.
+        guard let previous, previous.containsCross(p),
+            !items.contains(where: { $0.frame.contains(p) }),
+            let corner = exactHit(CGPoint(x: previous.frame.minX + 8, y: previous.frame.minY + 8)),
+            previous.matches(corner)
         else { return nil }
-        return candidate
+        return corner
     }
 
     func pointer(_ point: CGPoint, in candidates: [OverviewItem]) -> (index: Int, hit: Bool)? {
-        if let hit = hovered(point, exact: false),
+        // Do not let a delayed AX hit override the pointer's current tile.
+        // Only overlapping thumbnails need the system to resolve their order.
+        let position = MissionGeometry.pointer(point, in: candidates.map(\.tile))
+        if position?.hit == false, items.contains(where: { $0.frame.contains(point) }),
+            let hit = hovered(point, exact: false), hit.frame.contains(point),
             let i = candidates.firstIndex(where: { $0.target == hit.target })
         {
             return (i, true)
         }
-        return MissionGeometry.pointer(point, in: candidates.map(\.tile))
+        return position
     }
 }

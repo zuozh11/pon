@@ -107,7 +107,8 @@
             func preview() -> Bool {
                 let began = !send(.leftMouseDown, start.center)
                 send(.leftMouseDragged, point)
-                let opened = controller.toggleNearby()
+                shake(at: point)
+                let opened = controller.previewing
                 let ready = controller.hud.picker.favorites.count == 1 && controller.hud.picker.chosen == nil
                 send(.leftMouseDragged, favorite)
                 return began && opened && ready

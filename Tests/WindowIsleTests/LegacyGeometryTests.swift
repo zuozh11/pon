@@ -3,6 +3,40 @@ import XCTest
 @testable import Pull
 
 final class LegacyGeometryTests: XCTestCase {
+    @MainActor
+    func testNearbyDuringWindowMove() {
+        let point = CGPoint(x: 720, y: 450)
+        let area = CGRect(x: 0, y: 30, width: 1440, height: 870)
+        let island = Island.near(point, in: area)
+        var hover = Hover()
+        hover.update(point, island)
+        XCTAssertTrue(hover.expanded)
+        XCTAssertNil(hover.tile)
+        hover.update(CGPoint(x: island.frame.minX + 70 * island.scale, y: island.frame.minY + 75 * island.scale), island)
+        XCTAssertEqual(hover.tile, .left)
+    }
+
+    func testPassiveHitRejectsOwnProcess() {
+        XCTAssertNil(Window(.zero, in: getpid()))
+    }
+
+    func testRetileWithTitleBarPinnedBelowMenu() {
+        let screen = CGRect(x: 0, y: 0, width: 2880, height: 1620)
+        let island = Island(screen: screen)
+        let start = Tile.left.frame(CGRect(x: 0, y: 30, width: 2880, height: 1590), gap: 10)
+        let down = CGPoint(x: 998, y: 64)
+        let top = CGPoint(x: 1440, y: 0)
+        let live = start.offsetBy(dx: top.x - down.x, dy: 30 - start.minY)
+        var hover = Hover()
+        if live.followsDrag(from: start, down: down, to: top, visibleTop: 30) {
+            hover.update(top, island)
+        }
+        XCTAssertFalse(hover.expanded)
+        XCTAssertEqual(hover.tile, .full)
+        XCTAssertFalse(start.followsDrag(from: start, down: down, to: top, visibleTop: 30))
+        XCTAssertFalse(live.insetBy(dx: 0, dy: 5).followsDrag(from: start, down: down, to: top, visibleTop: 30))
+    }
+
     func testEdgeIslandOriginalRoutes() {
 
         // The final step commits the placement and reveals the already prepared picker.
@@ -11,18 +45,20 @@ final class LegacyGeometryTests: XCTestCase {
         precondition(zip(SnapMotion.steps, SnapMotion.steps.dropFirst()).allSatisfy { $0 < $1 })
         print("Passed: snap moves immediately and reaches its target in under 100 ms of animation")
 
-        let main = Island(screen: CGRect(x: 0, y: 0, width: 2560, height: 1440), notch: false)
+        let main = Island(screen: CGRect(x: 0, y: 0, width: 2560, height: 1440))
         let area = CGRect(x: 0, y: 30, width: 2560, height: 1410)
         var h = Hover()
+        var model = main
         func check(_ x: Int, _ y: Int, _ expected: Tile?) {
-            h.update(CGPoint(x: x, y: y), main)
+            h.update(CGPoint(x: x, y: y), model)
             if h.index == nil { precondition(h.remaining.isEmpty, "Only island cells may offer choices") }
             precondition(h.tile == expected, "\(x),\(y) \(String(describing:h.tile))")
         }
         check(1280, 42, nil)
         precondition(!h.expanded)
         check(1280, 40, nil)
-        precondition(h.expanded)
+        precondition(!h.expanded)
+        model = Island.near(CGPoint(x: 1280, y: 0), in: main.screen)
         let tiles: [Tile] = [.left, .right, .leading, .last, .left, .tr, .br, .tl, .bl, .tr, .br]
         let remaining: [[Tile]] = [
             [.right], [.left], [.last], [.leading],
@@ -34,15 +70,11 @@ final class LegacyGeometryTests: XCTestCase {
             (1470, 100), (1540, 55), (1540, 100),
         ]
         for (i, p) in samples.enumerated() {
-            check(p.0, p.1, tiles[i])
+            check(p.0, p.1 + Int(model.frame.minY), tiles[i])
             precondition(h.index == i)
             precondition(h.remaining == remaining[i])
         }
-        check(1280, 180, nil)
-        precondition(!h.expanded && h.remaining.isEmpty)
-        check(1280, 40, nil)
-        check(1390, 55, .tr)
-        precondition(h.remaining == [.left, .br])
+        model = main
         check(2559, 1, .tr)
         check(0, 0, .tl)
         check(2559, 1, .tr)
@@ -77,14 +109,14 @@ final class LegacyGeometryTests: XCTestCase {
 
         // Built-in display in the recording. A correct size at the drag origin must
         // never count as a successful snap or open the companion on top of the window.
-        let notebook = Island(screen: CGRect(x: 0, y: 0, width: 1693, height: 1100), notch: true)
+        let notebook = Island(screen: CGRect(x: 0, y: 0, width: 1693, height: 1100))
         let notebookArea = CGRect(x: 0, y: 37, width: 1693, height: 1063)
         var notebookHover = Hover()
-        notebookHover.update(CGPoint(x: 846, y: 10), notebook)
+        let nearby = Island.near(CGPoint(x: 846, y: 22), in: notebook.screen)
         for (i, p) in samples.enumerated() {
             let point = CGPoint(
-                x: CGFloat(p.0) - main.screen.midX + notebook.screen.midX, y: CGFloat(p.1 + 22))
-            notebookHover.update(point, notebook, edge: false)
+                x: CGFloat(p.0) - main.screen.midX + notebook.screen.midX, y: CGFloat(p.1) + nearby.frame.minY)
+            notebookHover.update(point, nearby, edge: false)
             precondition(notebookHover.tile == tiles[i] && notebookHover.remaining == remaining[i])
         }
         for (path, tile, target, wrongOrigin) in [
@@ -101,7 +133,7 @@ final class LegacyGeometryTests: XCTestCase {
                 CGPoint(x: 155, y: 37)
             ),
         ] {
-            for point in path { notebookHover.update(point, notebook) }
+            for point in path { notebookHover.update(point, tile == .leading ? nearby : notebook) }
             precondition(notebookHover.tile == tile && tile.frame(notebookArea) == target)
             precondition(target.matchesPlacement(target))
             precondition(target.offsetBy(dx: 1, dy: -1).matchesPlacement(target))
@@ -111,7 +143,7 @@ final class LegacyGeometryTests: XCTestCase {
             precondition(!target.insetBy(dx: 2, dy: 0).matchesPlacement(target))
             precondition(!target.insetBy(dx: 0, dy: 2).matchesPlacement(target))
         }
-        print("Passed: right edge, notched island, maximize and misplaced window rejection")
+        print("Passed: right edge, nearby island, maximize and misplaced window rejection")
 
         // A second display can change the global origin without changing the gap.
         let chat = CGRect(x: 650, y: 1444, width: 831, height: 1043)
@@ -145,8 +177,10 @@ final class LegacyGeometryTests: XCTestCase {
         precondition(shifted.second == CGRect(x: 1435, y: 40, width: 1115, height: 1390))
         precondition(shifted.handle == CGRect(x: 1416, y: 693, width: 28, height: 84))
         precondition(shifted.moved(by: -150) == pair)
-        precondition(SplitSeam(left, right.offsetBy(dx: 10, dy: 0)) == nil)
-        precondition(SplitSeam(left, right.offsetBy(dx: 0, dy: 25)) == nil)
+        precondition(SplitSeam(left, right.offsetBy(dx: 10, dy: 0))?.gap == 20)
+        precondition(SplitSeam(left, right.offsetBy(dx: 60, dy: 0)) == nil)
+        precondition(SplitSeam(left, right.offsetBy(dx: 0, dy: 25))?.strip.height == 1365)
+        precondition(SplitSeam(left, right.offsetBy(dx: 0, dy: 800)) == nil)
         precondition(SplitSeam(left, left) == nil)
         for r in [area, CGRect(x: -1512, y: 520, width: 1512, height: 929)] {
             for (a, b) in [
@@ -285,7 +319,7 @@ final class LegacyGeometryTests: XCTestCase {
         var swapHover = Hover()
         for (p, allowed) in [
             (CGPoint(x: 1800, y: 500), true), (.init(x: 2559, y: 1), false),
-            (.init(x: 1280, y: 20), false), (.init(x: 1390, y: 55), false), (.init(x: 1800, y: 500), true),
+            (.init(x: 1280, y: 20), true), (.init(x: 1390, y: 55), true), (.init(x: 1800, y: 500), true),
         ] {
             swapHover.update(p, main)
             precondition(swapHover.allowsSwap == allowed)

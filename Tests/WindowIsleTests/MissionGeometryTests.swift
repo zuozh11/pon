@@ -1,8 +1,176 @@
+import ApplicationServices
 import XCTest
 
 @testable import Pull
 
 final class MissionGeometryTests: XCTestCase {
+    func testSplitWindowsPreferCoveredRecentsAndKeepVisibleFallback() {
+        let source = WindowTarget(pid: 10, number: 1)
+        let neighbor = WindowTarget(pid: 10, number: 2)
+        let hidden = WindowTarget(pid: 20, number: 3)
+        let partial = WindowTarget(pid: 20, number: 4)
+        let screen = CGRect(x: -1000, y: 0, width: 1000, height: 800)
+        let left = CGRect(x: -1000, y: 0, width: 500, height: 600)
+        let right = left.offsetBy(dx: 500, dy: 0)
+        let pair = [(source, left), (neighbor, right)]
+        let stack = pair + [(hidden, left), (partial, right.offsetBy(dx: 0, dy: 300))]
+        let recent = [neighbor, partial, hidden]
+        let order = WindowRecents.prioritized(
+            recent, stack: stack, screen: screen, smartQuickSwitch: Preferences().smartQuickSwitch)
+        XCTAssertEqual(order, [partial, hidden, neighbor])
+        XCTAssertEqual(
+            WindowRecents.prioritized(recent, stack: stack, screen: screen, smartQuickSwitch: false), recent)
+        let visible = pair + [(partial, CGRect(x: -900, y: 600, width: 800, height: 200))]
+        XCTAssertEqual(
+            WindowRecents.prioritized([partial, neighbor], stack: visible, screen: screen, smartQuickSwitch: true),
+            [partial, neighbor])
+    }
+
+    func testPreviousMarkerFollowsDefaultWithKnownDistinctSource() {
+        let source = WindowTarget(pid: 10, number: 1)
+        let previous = WindowTarget(pid: 10, number: 2)
+        let fallback = WindowTarget(pid: 20, number: 3)
+        var recents = WindowRecents()
+        recents.remember(previous)
+        recents.remember(source)
+        let order = recents.ordered([source, fallback, previous], excluding: source)
+        func marker(_ target: WindowTarget?) -> WindowTarget? {
+            MissionMarks.previousWindow(defaultTarget: target, source: source)
+        }
+        XCTAssertEqual(marker(order.first), previous)
+        XCTAssertNil(marker(source))
+        XCTAssertEqual(marker(fallback), fallback)
+        XCTAssertNil(MissionMarks.previousWindow(defaultTarget: previous, source: nil))
+        XCTAssertNil(marker(nil))
+    }
+
+    func testExitOpacityFollowsMovingEdgesAndCutsOffDesktopJumps() {
+        let start = CGRect(x: 200, y: 100, width: 400, height: 200)
+        let moved = start.offsetBy(dx: -6, dy: 2)
+        let expanded = start.insetBy(dx: -6, dy: -3)
+        XCTAssertEqual(MissionGeometry.exitOpacity(from: start, to: start), 1)
+        let mid = MissionGeometry.exitOpacity(from: start, to: moved)
+        XCTAssertEqual(mid, MissionGeometry.exitOpacity(from: start, to: expanded), accuracy: 0.001)
+        XCTAssertEqual(mid, 0.5, accuracy: 0.001)
+        XCTAssertEqual(MissionGeometry.exitOpacity(from: start, to: start.offsetBy(dx: 12, dy: 0)), 0)
+        XCTAssertEqual(MissionGeometry.exitOpacity(from: start, to: start.offsetBy(dx: 200, dy: 0)), 0)
+    }
+
+    func testWallpaperFollowsNativeMotionThroughPauseAndReversal() {
+        let start = CGRect(x: -800, y: 0, width: 800, height: 600)
+        let end = start.insetBy(dx: 200, dy: 150)
+        let samples: [CGFloat] = [0, 0.25, 0.5, 0.5, 0.25, 0.75, 1]
+        let progress = samples.map { t in
+            MissionGeometry.wallpaperProgress(from: start, live: start.insetBy(dx: 200 * t, dy: 150 * t), to: end)
+        }
+        XCTAssertEqual(progress, [0, 0.15625, 0.5, 0.5, 0.15625, 0.84375, 1])
+    }
+
+    func testWallpaperContrastKeepsTheBrightEndpointAndClearsTies() {
+        let a = WindowTarget(pid: 42, number: 1)
+        let b = WindowTarget(pid: 42, number: 2)
+        let c = WindowTarget(pid: 42, number: 3)
+        let weights = MissionGeometry.wallpaperWeights(visibility: [a: 1, b: 0.75, c: 0.5])
+        XCTAssertEqual(weights, [a: 0.6, b: 0.3])
+        XCTAssertEqual(MissionGeometry.wallpaperWeights(visibility: [a: 0.8, b: 0.4]), [a: 0.48])
+        XCTAssertTrue(MissionGeometry.wallpaperWeights(visibility: [a: 1, b: 1]).isEmpty)
+        XCTAssertTrue(MissionGeometry.wallpaperWeights(visibility: [a: 0.3]).isEmpty)
+    }
+
+    func testWallpaperContrastAdaptsToClustersWithoutRankingWindows() {
+        func adjusted(_ opacity: [CGFloat]) -> [CGFloat] {
+            let ids = opacity.indices.map { WindowTarget(pid: 42, number: CGWindowID($0 + 1)) }
+            let visibility = Dictionary(uniqueKeysWithValues: zip(ids, opacity.map { (100 - $0) / 60 }))
+            let weights = MissionGeometry.wallpaperWeights(visibility: visibility)
+            return ids.map { 100 * (1 - (weights[$0] ?? 0)) }
+        }
+        let clustered = adjusted([40, 43, 46, 70])
+        XCTAssertEqual(clustered.first, 40)
+        XCTAssertEqual(clustered.last, 100)
+        XCTAssertEqual(clustered[1], 48.97, accuracy: 0.01)
+        XCTAssertEqual(clustered[2], 57.93, accuracy: 0.01)
+        XCTAssertEqual(adjusted([46, 43, 43, 70, 40]), [clustered[2], clustered[1], clustered[1], 100, 40])
+        let spread = adjusted([40, 55, 75, 90])
+        XCTAssertEqual(spread[1], 58.08, accuracy: 0.01)
+        XCTAssertEqual(spread[2], 81.92, accuracy: 0.01)
+        let close = adjusted([40, 40.01, 46, 70])
+        XCTAssertTrue(zip(close, close.dropFirst()).allSatisfy { $0 < $1 })
+        XCTAssertLessThan(close[1], 40.05)
+    }
+
+    func testWallpaperBlendCountsOverlapsOnceAndClipsEachDisplay() {
+        let screen = CGRect(x: -100, y: 200, width: 100, height: 100)
+        let ids = (1...4).map { WindowTarget(pid: 20, number: CGWindowID($0)) }
+        let stack = [
+            (ids[0], CGRect(x: -120, y: 200, width: 60, height: 100)),
+            (ids[1], CGRect(x: -80, y: 200, width: 40, height: 100)),
+            (ids[2], screen), (ids[3], screen),
+        ]
+        let weights = MissionGeometry.wallpaperWeights(stack: stack, screen: screen)
+        XCTAssertEqual(weights[ids[0]], 0.6)
+        XCTAssertEqual(weights, MissionGeometry.wallpaperWeights(
+            visibility: [ids[0]: 1, ids[1]: 0.5, ids[2]: 0.4, ids[3]: 0]))
+        XCTAssertNil(weights[ids[3]])
+    }
+
+    func testFocusMarksAvoidCoveredWindowsAndStayOnScreen() throws {
+        let screen = CGRect(x: 0, y: 0, width: 800, height: 600)
+        let tile = CGRect(x: 20, y: 400, width: 300, height: 200)
+        let inset = tile.offsetBy(dx: 0, dy: -30)
+        let corners = MissionMarks.origin(on: inset, in: screen, avoiding: [])
+        XCTAssertEqual(corners.count, 4)
+        let topLeft = try XCTUnwrap(corners[.topLeft])
+        XCTAssertEqual(topLeft.origin, CGPoint(x: inset.minX - 6.5, y: inset.minY - 6.5))
+        for (corner, box) in corners {
+            let ink = corner.path(in: box).copy(strokingWithWidth: MissionMarks.Corner.stroke,
+                                               lineCap: .butt, lineJoin: .round, miterLimit: 1)
+            XCTAssertEqual(ink.boundingBoxOfPath, box)
+            let x = corner.left ? box.minX : box.maxX
+            let y = corner.top ? box.minY : box.maxY
+            let dx: CGFloat = corner.left ? 1 : -1
+            let dy: CGFloat = corner.top ? 1 : -1
+            // Both arms extend beyond the close button, even at the top left.
+            XCTAssertTrue(ink.contains(CGPoint(x: x + dx * 25, y: y + dy * 5.5)))
+            XCTAssertTrue(ink.contains(CGPoint(x: x + dx * 5.5, y: y + dy * 25)))
+            XCTAssertFalse(ink.contains(CGPoint(x: x + dx * 5, y: y + dy * 5)))
+            XCTAssertTrue(ink.contains(CGPoint(x: x + dx * 6, y: y + dy * 6)))
+            XCTAssertFalse(ink.contains(CGPoint(x: inset.midX, y: inset.midY)))
+        }
+        let visible = MissionMarks.origin(on: inset, in: screen, avoiding: [topLeft])
+        XCTAssertEqual(visible.count, 3)
+        XCTAssertNil(visible[.topLeft])
+        XCTAssertEqual(MissionMarks.origin(on: tile, in: screen, avoiding: []).count, 2)
+        let label = try XCTUnwrap(MissionMarks.label(on: tile, width: 320, in: screen, avoiding: []))
+        XCTAssertTrue(tile.contains(label))
+        XCTAssertTrue(MissionMarks.origin(on: inset, in: screen, avoiding: [inset]).isEmpty)
+        XCTAssertNil(MissionMarks.label(on: tile, width: 120, in: screen, avoiding: [tile]))
+    }
+
+    func testCloseHoverTracksThumbnailExceptForVisibleButton() {
+        let root = AXUIElementCreateApplication(getpid())
+        func item(_ id: CGWindowID, x: CGFloat) -> OverviewItem {
+            let frame = CGRect(x: x, y: 0, width: 100, height: 100)
+            return OverviewItem(element: root, target: WindowTarget(pid: getpid(), number: id),
+                                frame: frame, live: frame, display: 1)
+        }
+        let left = item(1, x: -105)
+        let right = item(2, x: 0)
+        let snapshot = OverviewSnapshot(process: getpid(), root: root, items: [left, right])
+        func hover(_ x: CGFloat, _ y: CGFloat, after previous: OverviewItem?) -> OverviewItem? {
+            snapshot.cross(at: CGPoint(x: x, y: y), previous: previous) { point in
+                snapshot.items.first { $0.frame.contains(point) }
+            }
+        }
+
+        XCTAssertNil(hover(103, 50, after: nil))
+        let active = hover(99, 50, after: nil)
+        XCTAssertTrue(right.matches(active))
+        XCTAssertNil(hover(100, 50, after: active))
+        XCTAssertNil(hover(-3, 0, after: nil))
+        XCTAssertTrue(right.matches(hover(-3, 0, after: active)))
+        XCTAssertTrue(left.matches(hover(-6, 0, after: active)))
+    }
+
     private func tile(
         _ id: CGWindowID, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat = 100, _ height: CGFloat = 100
     ) -> MissionTile {
@@ -11,6 +179,18 @@ final class MissionGeometryTests: XCTestCase {
 
     private func order(_ tiles: [MissionTile]) -> [CGWindowID] {
         MissionGeometry.ordered(tiles).map(\.id)
+    }
+
+    func testOverviewAllowsOnlyTheCurrentSettingsWindowAndNeverQuitsPull() {
+        let options = Preferences()
+        let settings = WindowTarget(pid: getpid(), number: 7)
+        let overlay = WindowTarget(pid: getpid(), number: 8)
+        XCTAssertTrue(options.excludes(settings.pid))
+        XCTAssertTrue(settings.allowsOverview(options, settings: settings))
+        XCTAssertFalse(settings.allowsOverview(options, settings: settings, quit: true))
+        XCTAssertFalse(overlay.allowsOverview(options, settings: settings))
+        XCTAssertFalse(settings.allowsOverview(options, settings: nil))
+        XCTAssertFalse(settings.allowsOverview(options, settings: WindowTarget(pid: getpid() + 1, number: 7)))
     }
 
     func testGridIsReadDownEachColumnFromTheLeft() {
@@ -186,5 +366,58 @@ final class MissionGeometryTests: XCTestCase {
         let large = CGRect(x: 0, y: 0, width: 600, height: 500)
         XCTAssertTrue(MissionGeometry.landed(large, live: large.offsetBy(dx: -24, dy: 24)))
         XCTAssertFalse(MissionGeometry.landed(large, live: large.offsetBy(dx: 0, dy: 24.1)))
+    }
+}
+
+extension MissionGeometryTests {
+    func testScreenHistoryAlternatingFocus() {
+        let a = WindowTarget(pid: 1, number: 1), b = WindowTarget(pid: 1, number: 2)
+        let c = WindowTarget(pid: 1, number: 3), d = WindowTarget(pid: 2, number: 4)
+        let e = WindowTarget(pid: 2, number: 5)
+        let left = CGRect(x: -800, y: 0, width: 800, height: 600)
+        let right = left.offsetBy(dx: 800, dy: 0)
+        var history = ScreenHistory()
+        history.remember(e, on: 2)
+        history.remember(b, on: 1)
+        history.remember(d, on: 2)
+        history.remember(a, on: 1)
+        history.remember(c, on: 2)
+        func entries(_ smart: Bool) -> [CGDirectDisplayID: ScreenHistory.Entry] {
+            history.entries(
+                candidates: [1: [a, b], 2: [c, e, d]],
+                stack: [(a, left), (b, left), (c, right.insetBy(dx: 300, dy: 0)),
+                        (e, right.insetBy(dx: 200, dy: 0)), (d, CGRect(x: 10, y: 0, width: 100, height: 100))],
+                displays: [1: left, 2: right], smartQuickSwitch: smart)
+        }
+        let both = entries(true)
+        XCTAssertEqual(both[1]?.current, a)
+        XCTAssertEqual(both[1]?.recent, [b])
+        XCTAssertEqual(both[2]?.current, c)
+        XCTAssertEqual(both[2]?.recent, [e, d])
+        XCTAssertEqual(entries(false)[2]?.recent, [d, e])
+        history.remember(b, on: 1)
+        XCTAssertEqual(entries(true)[1]?.recent, [a])
+        XCTAssertEqual(entries(true)[2]?.recent, [e, d])
+    }
+
+    func testScreenHistoryMovedClosedAndDisconnected() {
+        let a = WindowTarget(pid: 1, number: 1), b = WindowTarget(pid: 1, number: 2)
+        let c = WindowTarget(pid: 2, number: 3)
+        let frame = CGRect(x: 0, y: 0, width: 800, height: 600)
+        var history = ScreenHistory()
+        history.remember(b, on: 1)
+        history.remember(c, on: 2)
+        history.remember(a, on: 1)
+        let moved = history.entries(candidates: [1: [b], 2: [a, c]], stack: [],
+                                    displays: [1: frame, 2: frame.offsetBy(dx: 800, dy: 0)], smartQuickSwitch: true)
+        XCTAssertEqual(moved[1]?.current, b)
+        XCTAssertEqual(moved[1]?.recent, [])
+        XCTAssertEqual(moved[2]?.current, c)
+        XCTAssertEqual(moved[2]?.recent, [a])
+        let remaining = history.entries(candidates: [1: [a, b]], stack: [], displays: [1: frame],
+                                        smartQuickSwitch: true)
+        XCTAssertNil(remaining[2])
+        XCTAssertEqual(remaining[1]?.current, b)
+        XCTAssertEqual(remaining[1]?.recent, [a])
     }
 }

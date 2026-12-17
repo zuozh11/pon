@@ -110,7 +110,7 @@ struct SetupGuide: View {
             VStack(spacing: 0) {
                 Text(title).font(.system(size: 25, weight: .bold, design: .rounded))
                     .accessibilityAddTraits(.isHeader).padding(.top, 19)
-                Text(detail).font(.system(size: 13.5)).foregroundStyle(.secondary)
+                Text(detail).font(.system(size: 13.5)).foregroundStyle(.primary.opacity(0.78))
                     .multilineTextAlignment(.center).lineSpacing(3)
                     .frame(width: 438, height: 44).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 3)
@@ -181,7 +181,8 @@ struct SetupGuide: View {
         return HStack(spacing: 13) {
             Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 42, height: 42)
                 .overlay(SetupDragSource(activity: { _ in }))
-                .accessibilityHidden(true)
+                .accessibilityLabel(L10n.text("settings.setup.dragTitle", L10n.brand))
+                .accessibilityHidden(granted || reconnect)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.text("settings.setup.privacy")).font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
@@ -193,7 +194,7 @@ struct SetupGuide: View {
                 Label(L10n.text("settings.permissions.granted"), systemImage: "checkmark.circle.fill")
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(.green)
             } else if reconnect {
-                Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.secondary)
+                Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.secondary).accessibilityHidden(true)
             } else {
                 Button { send(.openPane) } label: {
                     Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .semibold))

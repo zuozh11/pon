@@ -28,6 +28,11 @@ final class PickerView: NSView {
         private var animationTime: CFTimeInterval { CACurrentMediaTime() }
     #endif
     private var clock: Timer?
+    private let stagger = 0.009
+    private let revealDuration = 0.12
+    private let rippleDuration = 0.31
+    private let fadeDuration = 0.072
+    private var revealEnd: Double { began + Double(groups.count - 1) * stagger + revealDuration }
     private var began: CFTimeInterval = -1
     private var previous: Int?
     private var departed: CFTimeInterval = -1
@@ -38,6 +43,7 @@ final class PickerView: NSView {
     var model: Island? {
         didSet {
             if model == nil {
+                selection = nil
                 stopFlight()
                 favorites = []
                 chosen = nil
@@ -48,7 +54,7 @@ final class PickerView: NSView {
     }
     var selection: Int? {
         didSet {
-            guard oldValue != selection else { return }
+            guard model != nil, oldValue != selection else { return }
             transition(from: oldValue)
         }
     }
@@ -56,7 +62,7 @@ final class PickerView: NSView {
         stopFlight()
         if playing {
             began = animationTime
-            refresh(until: began + 0.39)
+            refresh(until: revealEnd)
         }
         needsDisplay = true
     }
@@ -74,7 +80,8 @@ final class PickerView: NSView {
         #if DEBUG || ISLE_LAB
             if sampleTime != nil { return }
         #endif
-        trailEnds = max(trailEnds, deadline)
+        // Retargeting replaces the previous flight, but the grid may still be opening.
+        trailEnds = max(revealEnd, deadline)
         guard clock == nil else { return }
         let frequency = min(120, max(60, window?.screen?.maximumFramesPerSecond ?? 60))
         clock = MainLoop.timer(1.0 / Double(frequency), repeats: true) { [weak self] timer in
@@ -105,7 +112,7 @@ final class PickerView: NSView {
             departed = now
         }
         guard let selection, cells.indices.contains(selection) else {
-            refresh(until: now + 0.14)
+            refresh(until: now + fadeDuration)
             return
         }
         let end = cells[selection].rect.center
@@ -119,7 +126,7 @@ final class PickerView: NSView {
             arc = nil
             arrival = now + 0.03
         }
-        refresh(until: arrival + 0.34)
+        refresh(until: arrival + rippleDuration)
     }
 
     // Animate a retained layer tree, with the same point grid as hit testing.
@@ -139,9 +146,6 @@ final class PickerView: NSView {
     private let ripple = CALayer()
     private let dust = (0..<28).map { _ in CALayer() }
     private var plateSize = CGSize.zero
-    private var attached = false
-    private var expanded = false
-    private var previousNotch: Bool?
     private var lastTint: NSColor?
     private var lastSelection: Int?
     private var lastDeparture: Int?
@@ -173,7 +177,6 @@ final class PickerView: NSView {
                 tile.startPoint = .init(x: 0.42, y: 0)
                 tile.endPoint = .init(x: 0.58, y: 1)
                 tile.cornerRadius = 6
-                tile.borderWidth = 0.9
                 group.addSublayer(tile)
             }
         }
@@ -205,8 +208,8 @@ final class PickerView: NSView {
         guard bounds.width > 0, bounds.height > 0 else { return }
         let time = animationTime
         let size = visualSize ?? bounds.size
-        let big = model != nil && (sampleMode || size.width > 210)
-        let nativeSize = big ? CGSize(width: 660, height: model?.height ?? 158) : size
+        guard let model else { return }
+        let nativeSize = CGSize(width: 660, height: model.height)
         let sx = size.width / (sampleMode ? 594 : nativeSize.width)
         let sy = size.height / (sampleMode ? 128 : nativeSize.height)
         CATransaction.begin()
@@ -219,20 +222,12 @@ final class PickerView: NSView {
             x: sampleMode ? -33 * sx : (bounds.width - size.width) / 2,
             y: sampleMode ? -16 * sy : 0)
         stage.setAffineTransform(.init(scaleX: sx, y: sy))
-        let top = model?.nearby == nil
-        if nativeSize != plateSize || attached != top || expanded != big {
+        if nativeSize != plateSize {
             plateSize = nativeSize
-            attached = top
-            expanded = big
             updatePlate()
         }
-        layouts.isHidden = !big
-        guard big, let model else {
-            if model == nil { shelf.contents = nil }
-            return
-        }
         layouts.frame = stage.bounds
-        let changed = lastTint != tint || previousNotch != model.notch
+        let changed = lastTint != tint
         if changed { shelfDirty = true }
         updateGroups(model, time: time, force: changed)
         updateLight(model, time: time)
@@ -240,42 +235,16 @@ final class PickerView: NSView {
             shelfDirty = false
             updateShelf(model)
         }
-        previousNotch = model.notch
         lastTint = tint
     }
 
     private func updatePlate() {
-        let left: CGFloat = expanded ? 33 : 6
-        let right = plateSize.width - left
-        let bottom = max(1, plateSize.height - (expanded ? 14 : 2))
-        let radius: CGFloat = expanded ? 18 : min(9, bottom / 2)
-        let path = CGMutablePath()
-        if expanded && !attached {
-            path.addRoundedRect(
-                in: CGRect(x: left, y: 16, width: right - left, height: bottom - 16),
-                cornerWidth: 24, cornerHeight: 24)
-        } else {
-            let lip = min(bottom / 2, 14)
-            path.move(to: .init(x: left - lip, y: 0))
-            path.addCurve(
-                to: .init(x: left, y: lip), control1: .init(x: left - 3, y: 0), control2: .init(x: left, y: 3))
-            path.addLine(to: .init(x: left, y: bottom - radius))
-            path.addCurve(
-                to: .init(x: left + radius, y: bottom), control1: .init(x: left, y: bottom - 3),
-                control2: .init(x: left + 3, y: bottom))
-            path.addLine(to: .init(x: right - radius, y: bottom))
-            path.addCurve(
-                to: .init(x: right, y: bottom - radius), control1: .init(x: right - 3, y: bottom),
-                control2: .init(x: right, y: bottom - 3))
-            path.addLine(to: .init(x: right, y: lip))
-            path.addCurve(
-                to: .init(x: right + lip, y: 0), control1: .init(x: right, y: 3),
-                control2: .init(x: right + 3, y: 0))
-            path.closeSubpath()
-        }
+        let path = CGPath(
+            roundedRect: CGRect(x: 33, y: 16, width: plateSize.width - 66, height: plateSize.height - 30),
+            cornerWidth: 24, cornerHeight: 24, transform: nil)
         backdrop.frame = stage.bounds
         backdrop.path = path
-        backdrop.fillColor = NSColor(white: attached ? 0 : 0.075, alpha: 1).cgColor
+        backdrop.fillColor = NSColor(white: 0.075, alpha: 1).cgColor
         backdrop.shadowPath = path
         backdrop.shadowOpacity = sampleMode ? 0 : 0.32
     }
@@ -284,12 +253,13 @@ final class PickerView: NSView {
         let cells = model.cells
         let warm = tint.blended(withFraction: 0.30, of: .white) ?? tint
         var index = 0
-        let fading = previous.flatMap { time - departed < 0.072 ? $0 : nil }
+        let fading = previous.flatMap { time - departed < fadeDuration ? $0 : nil }
+        let fade = max(0, 1 - (time - departed) / fadeDuration)
         let relight = force || selection != lastSelection || lastDeparture != fading
         for (g, group) in groups.enumerated() {
             let rect = CGRect(x: 47 + 144 * CGFloat(g), y: model.gridHeight - 126, width: 134, height: 98)
-            let elapsed = time - began - (sampleMode ? 0 : 0.066) - Double(g) * 0.022
-            let t = began < 0 ? 1 : min(1, max(0, elapsed / 0.2))
+            let elapsed = time - began - Double(g) * stagger
+            let t = began < 0 ? 1 : min(1, max(0, elapsed / revealDuration))
             group.frame = rect.offsetBy(dx: 0, dy: 8 * pow(1 - t, 2))
             group.opacity = Float(1 - pow(1 - t, 3))
             let range = index..<(index + Island.layouts[g].count)
@@ -304,7 +274,7 @@ final class PickerView: NSView {
                 let tile = slots[i]
                 let arrive = arrival > 0 ? min(1, max(0, (time - arrival + 0.055) / 0.12)) : 1
                 let intensity =
-                    active ? 0.54 + 0.46 * arrive : (fading == i ? 0.52 * max(0, 1 - (time - departed) / 0.072) : 0)
+                    active ? 0.72 + 0.28 * arrive : (fading == i ? 0.20 * fade : 0)
                 let pad = active ? 1.05 - 0.62 * sin(.pi * arrive) : 1.05
                 let relative = cells[i].rect.offsetBy(dx: -rect.minX, dy: -rect.minY)
                 tile.frame = relative.insetBy(dx: pad, dy: pad).intersection(group.bounds.insetBy(dx: 2, dy: 2))
@@ -313,7 +283,8 @@ final class PickerView: NSView {
                 let start = intensity > 0 ? base.blended(withFraction: intensity, of: warm) ?? warm : base
                 let end = intensity > 0 ? bottom.blended(withFraction: intensity, of: tint) ?? tint : bottom
                 tile.colors = [start.cgColor, end.cgColor]
-                tile.borderColor = NSColor.white.withAlphaComponent(active ? 0.44 : 0.08).cgColor
+                tile.borderWidth = active ? 1.65 : 0.9
+                tile.borderColor = NSColor.white.withAlphaComponent(active ? 0.78 : 0.08).cgColor
             }
             index = range.upperBound
         }
@@ -325,7 +296,7 @@ final class PickerView: NSView {
         let selected = arrival > 0 && selection.map(model.cells.indices.contains) == true
         flight.isHidden = !selected || arc == nil || elapsed >= 0.025
         head.isHidden = flight.isHidden
-        ripple.isHidden = !selected || elapsed < -0.01 || elapsed >= 0.31
+        ripple.isHidden = !selected || elapsed < -0.01 || elapsed >= rippleDuration
         if !flight.isHidden, let arc {
             let t = min(1, max(0, (time - arc.began) / arc.duration))
             let light = Float(min(1, min(t * 6, (1 - t) * 5 + 0.22)))
@@ -344,7 +315,7 @@ final class PickerView: NSView {
         }
         if !ripple.isHidden, let selection {
             let center = model.cells[selection].rect.center
-            let t = max(0, elapsed / 0.31)
+            let t = max(0, elapsed / rippleDuration)
             let radius = 3 + 43 * (1 - pow(1 - t, 2))
             let mist = tint.blended(withFraction: 0.74, of: .white) ?? .white
             ripple.frame = layouts.bounds

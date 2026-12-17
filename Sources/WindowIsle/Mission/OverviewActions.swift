@@ -35,7 +35,7 @@ final class OverviewActions {
         let target =
             settings.options.closeControls && !SystemWindow.secureInput
             ? snapshot.cross(at: MainLoop.pointer, previous: cross) : nil
-        if let target, !settings.options.excludes(target.target.pid),
+        if let target, target.target.allowsOverview(settings.options, settings: SettingsWindow.visibleTarget),
             min(target.frame.width, target.frame.height) >= 18
         {
             cross = target
@@ -78,21 +78,37 @@ final class OverviewActions {
         return true
     }
 
+    private func stillPointedAt(_ item: OverviewItem, click: Bool) -> Bool {
+        let point = MainLoop.pointer
+        guard !click || item.containsCross(point), let fresh = OverviewSnapshot.read() else { return false }
+        let checked = click ? fresh.cross(at: point, previous: item) : fresh.hovered(point, exact: true)
+        return item.matches(checked) && !SystemWindow.secureInput
+    }
+
     private func request(_ item: OverviewItem, quit: Bool, click: Bool) {
-        guard pending == nil, !settings.options.excludes(item.target.pid) else { return }
+        guard pending == nil,
+            item.target.allowsOverview(settings.options, settings: SettingsWindow.visibleTarget, quit: quit)
+        else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.pending = nil
             guard self.settings.running, AXIsProcessTrusted(), !SystemWindow.secureInput,
-                let window = item.target.axElement(), WindowTarget(window) == item.target,
+                item.target.allowsOverview(self.settings.options, settings: SettingsWindow.visibleTarget, quit: quit)
+            else { return }
+            if item.target.pid == getpid() {
+                guard !quit, self.settings.options.closeControls, self.stillPointedAt(item, click: click),
+                    let window = SettingsWindow.window(for: item.target), window.attachedSheet == nil,
+                    window.standardWindowButton(.closeButton)?.isEnabled == true
+                else { return }
+                window.performClose(nil)
+                return
+            }
+            guard let window = item.target.axElement(), WindowTarget(window) == item.target,
                 let application = item.target.owner, application.activationPolicy == .regular,
-                !application.isTerminated, !self.settings.options.excludes(item.target.pid)
+                !application.isTerminated
             else { return }
             let button = quit ? nil : window.element(kAXCloseButtonAttribute)
-            let point = MainLoop.pointer
-            guard !click || item.containsCross(point), let fresh = OverviewSnapshot.read() else { return }
-            let checked = click ? fresh.cross(at: point, previous: item) : fresh.hovered(point, exact: true)
-            guard item.matches(checked), !SystemWindow.secureInput else { return }
+            guard self.stillPointedAt(item, click: click) else { return }
             if quit {
                 if self.settings.options.quitShortcut { application.terminate() }
             } else if self.settings.options.closeControls, let button,

@@ -37,3 +37,19 @@ extension NSScreen {
         return best.0
     }
 }
+
+// A nonactivating NSPanel cannot normally update the background app's cursor.
+// Limit this optional WindowServer property to our own connection during a
+// divider hover or native resize. If unavailable, keep AppKit cursor rects and never take focus.
+@MainActor
+func setBackgroundCursor(_ enabled: Bool) {
+    typealias Connection = @convention(c) () -> Int32
+    typealias Property = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
+    let process = UnsafeMutableRawPointer(bitPattern: -2)
+    guard let main = dlsym(process, "CGSMainConnectionID"),
+        let set = dlsym(process, "CGSSetConnectionProperty")
+    else { return }
+    let id = unsafeBitCast(main, to: Connection.self)()
+    _ = unsafeBitCast(set, to: Property.self)(
+        id, id, "SetsCursorInBackground" as CFString, enabled ? kCFBooleanTrue : kCFBooleanFalse)
+}

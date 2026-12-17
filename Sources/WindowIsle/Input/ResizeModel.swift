@@ -54,28 +54,31 @@ struct ResizeTarget: Equatable, Sendable {
     }
 }
 
+struct DragDisplay: Sendable {
+    let frame: CGRect
+    let workArea: CGRect
+}
+
 /// All coordinates are in global Quartz points, including displays above the primary.
 struct DragGeometry {
     let target: ResizeTarget
     let start: CGRect
     let press: CGPoint
-    private let displays: [CGRect]
-    private let top: CGFloat
+    private let displays: [DragDisplay]
     private let resizeLimits: CGRect
 
     // Keep fractional travel and size increments until the user reverses.
     private var previous = CGPoint.zero
     private(set) var requested: CGRect
 
-    init(target: ResizeTarget, frame: CGRect, press: CGPoint, displays: [CGRect]) {
+    init(target: ResizeTarget, frame: CGRect, press: CGPoint, displays: [DragDisplay]) {
         self.target = target
         start = frame
         requested = frame
         self.press = press
         self.displays = displays
-        top = displays.map(\.minY).min() ?? -.infinity
         // Keep the initial gap if a window already sits within 8 pt of an edge.
-        let occupied = displays.filter { $0.intersects(frame) }
+        let occupied = displays.map(\.workArea).filter { $0.intersects(frame) }
         resizeLimits =
             occupied.isEmpty
             ? .infinite
@@ -86,17 +89,15 @@ struct DragGeometry {
 
     mutating func destination(at point: CGPoint, actual: CGRect) -> CGRect {
         let travel = CGPoint(x: (point.x - press.x).rounded(), y: (point.y - press.y).rounded())
+        if target == .move {
+            // Constrain only the displayed frame so the original grab point survives edge contact.
+            requested = start.offsetBy(dx: travel.x, dy: travel.y)
+            return reachable(requested, pointer: point)
+        }
+
         let dx = travel.x - previous.x
         let dy = travel.y - previous.y
         previous = travel
-        if target == .move {
-            requested = requested.offsetBy(dx: dx, dy: dy)
-            // Retain travel through internal menu bars and gaps. Discard overshoot
-            // at the outer top edge so reversing moves the window immediately.
-            requested.origin.y = max(top, requested.minY)
-            return reachable(requested)
-        }
-
         // At a size limit, reverse from the accepted edge, without first
         // making the pointer travel back through the rejected distance.
         func dimension(_ wanted: CGFloat, _ accepted: CGFloat, _ delta: CGFloat) -> CGFloat {
@@ -111,14 +112,19 @@ struct DragGeometry {
         return requested
     }
 
-    private func reachable(_ proposed: CGRect) -> CGRect {
-        // Leave a grabbable part of the title bar on the nearest work area.
+    private func reachable(_ proposed: CGRect, pointer: CGPoint) -> CGRect {
         var result = proposed
         var distance = CGFloat.infinity
-        for screen in displays {
+        for candidate in displays {
+            let screen = candidate.workArea
             let strip = min(64, proposed.width, screen.width)
             let x = min(max(proposed.minX, screen.minX + strip - proposed.width), screen.maxX - strip)
             let y = min(max(proposed.minY, screen.minY), screen.maxY - min(24, proposed.height))
+            // Include the menu bar when identifying the pointer’s display.
+            if candidate.frame.contains(pointer) {
+                return CGRect(x: x, y: y, width: proposed.width, height: proposed.height)
+            }
+            // Fall back to the nearest reachable title bar for off-screen samples.
             let delta = hypot(x - proposed.minX, y - proposed.minY)
             if delta < distance {
                 result.origin = CGPoint(x: x, y: y)

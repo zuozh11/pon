@@ -283,7 +283,7 @@ final class SetupFlowTests: XCTestCase {
     func testOnlyOfferPreviewsWhenAtLeastOneEntryIsAvailable() {
         var options = Preferences()
         XCTAssertTrue(options.usesThumbnails)
-        options.island = false
+        options.quickIsland = false
         XCTAssertTrue(options.usesThumbnails)
         options.controlSnap = false
         XCTAssertFalse(options.usesThumbnails)
@@ -293,7 +293,7 @@ final class SetupFlowTests: XCTestCase {
         options.controlDrag = true
         options.edge = false
         XCTAssertFalse(options.usesThumbnails)
-        options.island = true
+        options.quickIsland = true
         XCTAssertTrue(options.usesThumbnails)
         options.companions = false
         options.partnerTab = false

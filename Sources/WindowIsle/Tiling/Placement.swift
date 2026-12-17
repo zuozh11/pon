@@ -20,6 +20,7 @@ final class Placement {
         let dest: CGRect
         let title: String
         let mark: Bool
+        let tileDrag: Bool
         var last: CGRect?
     }
     private var flights: [WindowTarget: Flight] = [:]
@@ -41,7 +42,7 @@ final class Placement {
                 if settle {
                     flight.window.apply(flight.dest)
                     if flight.window.frame?.matchesPlacement(flight.dest) != true {
-                        flight.window.apply(flight.before)
+                        if !flight.tileDrag { flight.window.apply(flight.before) }
                         continue
                     }
                 }
@@ -69,7 +70,7 @@ final class Placement {
     @discardableResult
     func place(
         _ window: Window, at dest: CGRect, original: CGRect, title: String, mark: Bool = true,
-        deferFailure: Bool = false,
+        deferFailure: Bool = false, tileDrag: Bool = false,
         then done: @escaping (Bool) -> Void = { _ in }
     ) -> Bool {
         guard dest.isUsable, !options.excludes(window.pid) else {
@@ -80,7 +81,9 @@ final class Placement {
         // WindowServer identity is unavailable, skip history and interpolation.
         let target = window.target
         if let target {
-            flights[target] = Flight(window: window, before: original, dest: dest, title: title, mark: mark)
+            flights[target] = Flight(
+                window: window, before: original, dest: dest, title: title, mark: mark,
+                tileDrag: tileDrag)
         }
         let ticket = token
         let begin = DispatchTime.now()
@@ -107,6 +110,21 @@ final class Placement {
                 guard t == 1 else { return }
                 guard let actual = window.frame, actual.matchesPlacement(dest) else {
                     if deferFailure { return done(false) }
+                    if tileDrag {
+                        guard let target else { return done(false) }
+                        self.verifyDrop(target, at: dest, read: {
+                            guard self.settings.running, AXIsProcessTrusted(), !self.options.excludes(target.pid),
+                                NSEvent.pressedMouseButtons == 0, WindowTarget(window.element) == target
+                            else { return nil }
+                            return target.currentFrame
+                        }) { frame in
+                            if let frame {
+                                self.record(window, before: original, after: frame, title: title, mark: mark)
+                            }
+                            done(frame != nil)
+                        }
+                        return
+                    }
                     // An app may accept a partial size. Do not strand it near an edge.
                     if window.frame != original { window.apply(original) }
                     self.notify(L10n.text("app.tiling.limited"))
@@ -118,6 +136,25 @@ final class Placement {
             }
         }
         return true
+    }
+
+    // AX can still report an animation frame on release. Check the compositor once.
+    // Never write from this callback or undo a drag because of a transient mismatch.
+    func verifyDrop(
+        _ target: WindowTarget, at dest: CGRect, read: @escaping () -> CGRect?,
+        completion: @escaping (CGRect?) -> Void
+    ) {
+        let ticket = token
+        corrections.insert(target)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3 * SnapMotion.interval) { [weak self] in
+            guard let self, self.token == ticket, self.corrections.remove(target) != nil else { return }
+            guard let frame = read() else { return completion(nil) }
+            guard frame.matchesPlacement(dest) else {
+                self.notify(L10n.text("app.tiling.noFit"))
+                return completion(nil)
+            }
+            completion(frame)
+        }
     }
 
     func placeSelection(

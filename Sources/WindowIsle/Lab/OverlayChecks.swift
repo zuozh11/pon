@@ -110,7 +110,7 @@
             await pause(180)
             send(.leftMouseDown, center)
             send(.leftMouseDragged, point)
-            _ = hub.tiling.toggleNearby()
+            shake(at: point)
             let model = Island.near(point, in: area)
             let cell = model.cells[0].rect
             let site = CGPoint(x: model.frame.minX + cell.midX, y: model.frame.minY + cell.midY)
@@ -150,13 +150,13 @@
             hub.tiling.divider.moved()
             await pause(235)
             try await save("grip") {
-                $0.frame.width == 28 && $0.frame.height == 84 && !$0.ignoresMouseEvents
+                $0.frame.width == 28 && $0.frame.height == min(left.height, right.height) && !$0.ignoresMouseEvents
             }
             hub.tiling.divider.hide()
             CGWarpMouseCursorPosition(left.center)
             send(.leftMouseDown, left.center)
             send(.leftMouseDragged, right.center)
-            await pause(275)
+            await pause(575)
             try await save("swap") {
                 $0 === self.hub.tiling.hud.preview && $0.ignoresMouseEvents
                     && $0.contentView?.subviews.contains(where: { $0 is ExchangeBadge && !$0.isHidden }) == true

@@ -9,6 +9,7 @@ final class EventHub {
     let tiling: TilingEngine
     let drag: ControlDrag
     let mission: MissionController
+    private let smartFocus = SmartFocus()
     private var keyboard: CFMachPort?
     private var mouse: CFMachPort?
     private var passive: Any?
@@ -28,11 +29,13 @@ final class EventHub {
         mission.actions.changed = { [weak self] in self?.refreshMouse() }
         tiling.divider.trackingChanged = { [weak self] in self?.refreshMovement() }
         mission.began = { [weak self] in
+            self?.smartFocus.input.cancel(at: MainLoop.pointer)
             self?.tiling.interrupt(immediate: true)
             self?.refreshMovement(entering: true)
         }
         mission.visibilityChanged = { [weak self] in
             guard let self else { return }
+            self.smartFocus.input.cancel(at: MainLoop.pointer)
             if self.mission.showing { self.tiling.interrupt(immediate: true) }
             self.refreshMouse()
             self.refreshMovement()
@@ -67,20 +70,23 @@ final class EventHub {
             if lastOptions?.controlDrag != options.controlDrag || lastOptions?.ignored != options.ignored {
                 drag.end()
             }
-            if lastOptions?.tileDrag != options.tileDrag || lastOptions?.island != options.island
+            if lastOptions?.tileDrag != options.tileDrag || lastOptions?.quickIsland != options.quickIsland
                 || lastOptions?.companions != options.companions || lastOptions?.ignored != options.ignored
                 || lastOptions?.controlSnap != options.controlSnap || lastOptions?.gap != options.gap
             {
                 tiling.interrupt(immediate: true)
             }
             if lastOptions?.divider != options.divider { tiling.divider.hide() }
-            if lastOptions?.commandTab != options.commandTab || lastOptions?.hasOverview != options.hasOverview
+            if lastOptions?.commandTab != options.commandTab
+                || lastOptions?.overviewNavigation != options.overviewNavigation
+                || lastOptions?.hasOverview != options.hasOverview
                 || lastOptions?.ignored != options.ignored
             {
                 mission.stop()
             }
         }
         isStarted = true
+        smartFocus.input.cancel(at: MainLoop.pointer)
         lastOptions = options
         tiling.sync()
         // The status menu's Pair action and saved layouts need window recency
@@ -141,6 +147,7 @@ final class EventHub {
         drag.end()
         if let passive { NSEvent.removeMonitor(passive) }
         passive = nil
+        smartFocus.input.cancel(at: MainLoop.pointer)
         stopMovement()
         invalidate(&keyboard)
         invalidate(&mouse)
@@ -168,6 +175,7 @@ final class EventHub {
         let secure = SystemWindow.secureInput
         let securityChanged = secure != settings.secure
         if securityChanged {
+            smartFocus.input.cancel(at: MainLoop.pointer)
             settings.secure = secure
             if secure {
                 drag.end()
@@ -210,15 +218,16 @@ final class EventHub {
         tiling.ordinary(event)
     }
 
-    // An AppKit global mouseMoved monitor decodes every pointer packet, even
-    // when the divider is already waiting to sample its next position. Use a
-    // read-only wake-up on the first movement instead. The existing 75 ms
-    // probe samples the *latest* position and re-arms this source on exit.
+    // Smart Focus watches crossings continuously. With only the divider
+    // enabled, re-arm the passive tap after its existing 75 ms probe.
     private func configureMovement() {
-        guard settings.options.divider || settings.options.commandTab else { return stopMovement() }
+        guard settings.options.smartFocus || settings.options.divider || settings.options.overviewNavigation
+        else { return stopMovement() }
         if movement == nil, fallbackMovement == nil {
-            if CGPreflightListenEventAccess() {
-                movement = install([.mouseMoved], passive: true, callback: movementCallback)
+            if CGPreflightListenEventAccess() || (settings.options.smartFocus && settings.keysReady) {
+                movement = install(
+                    [.mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown,
+                     .leftMouseUp, .rightMouseUp, .otherMouseUp], passive: true, callback: movementCallback)
             }
             if movement == nil {
                 // Preserve the existing passive path without asking for any access.
@@ -238,16 +247,35 @@ final class EventHub {
 
     private func refreshMovement(entering: Bool = false) {
         guard let movement else { return }
+        let watching = settings.options.smartFocus || (settings.options.divider && !tiling.divider.tracking)
         let listen =
             isStarted && settings.running && !settings.secure
             && (entering || mission.switching
-                || (!mission.showing && settings.options.divider && !tiling.divider.tracking))
+                || (!mission.showing && watching))
         if CGEvent.tapIsEnabled(tap: movement) != listen { CGEvent.tapEnable(tap: movement, enable: listen) }
     }
 
+    var canSmartFocus: Bool {
+        isStarted && settings.running && settings.options.smartFocus && settings.keysReady
+            && !settings.secure && !SystemWindow.secureInput && settings.recording == nil
+            && !mission.showing && !mission.switching && !drag.active && !tiling.moving
+            && !tiling.companion.active && !tiling.divider.controlled && NSEvent.pressedMouseButtons == 0
+            && NSApp.modalWindow == nil && RunLoop.current.currentMode != .eventTracking
+            && CGEventSource.flagsState(.combinedSessionState).intersection([.maskCommand, .maskControl]).isEmpty
+    }
+
     fileprivate func observeMovement(_ type: CGEventType, event: CGEvent) {
-        guard type == .mouseMoved else { return refreshMovement() }
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { return refreshMovement() }
+        guard type == .mouseMoved else {
+            smartFocus.input.cancel(at: event.location)
+            return
+        }
         guard isStarted && settings.running && !settings.secure else { return }
+        if settings.options.smartFocus {
+            let blocked = mission.switching || mission.showing || drag.active || NSEvent.pressedMouseButtons != 0
+                || !event.flags.intersection([.maskCommand, .maskControl]).isEmpty
+            smartFocus.move(event, in: self, blocked: blocked)
+        }
         if mission.switching {
             mission.moved(event)
         } else if !mission.showing && !drag.active {
@@ -263,14 +291,14 @@ final class EventHub {
             return true
         }
         guard settings.running && !settings.secure else { return true }
-        // While dragging, route the three gesture keys on this same Mach port.
-        // Separate run-loop sources can deliver mouse-up before a preceding Esc,
-        // Tab or Space when both events arrive within one display frame. Only
+        // While dragging, route the gesture keys on this same Mach port.
+        // Separate run-loop sources can deliver mouse-up before a preceding Esc or
+        // Tab when both events arrive within one display frame. Only
         // consumed chords stop here. Other keys continue to the keyboard tap.
         if type == .keyDown || type == .keyUp {
             guard drag.active else { return true }
             switch event.getIntegerValueField(.keyboardEventKeycode) {
-            case 48, 49, 53: return routeKey(type, event: event)
+            case 48, 53: return routeKey(type, event: event)
             default: return true
             }
         }
@@ -304,6 +332,9 @@ final class EventHub {
         }
         guard isStarted && settings.running else { return true }
         if type == .flagsChanged {
+            if !flags.intersection([.maskCommand, .maskControl]).isEmpty {
+                smartFocus.input.cancel(at: event.location)
+            }
             lastControl = DragGesture.controlOnly(flags)
             mission.released(flags, now: now)
             tiling.flags(flags)
@@ -317,6 +348,10 @@ final class EventHub {
         #endif
         if repeating && swallowed.contains(code) { return false }
         let taken = consume(code, flags: flags, repeated: repeating, now: now)
+        if settings.options.smartFocus {
+            smartFocus.input.key(at: now, typingKey: !taken && code < 54 && code != 48
+                && code != 53 && flags.intersection([.maskCommand, .maskControl]).isEmpty)
+        }
         if taken { swallowed.insert(code) }
         return !taken
     }
@@ -326,12 +361,6 @@ final class EventHub {
             if code == 53 { return drag.escape() }
             if code == 48, !repeated, flags.intersection([.maskCommand, .maskAlternate]).isEmpty {
                 return tiling.choosePartner(reverse: flags.contains(.maskShift))
-            }
-            if code == 49, !repeated, flags.intersection([.maskCommand, .maskAlternate]).isEmpty,
-                tiling.toggleNearby()
-            {
-                drag.updateFeedback()
-                return true
             }
             return false
         }

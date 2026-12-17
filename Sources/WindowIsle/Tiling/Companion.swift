@@ -35,7 +35,8 @@ private final class ChoiceHint: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 14
-        layer?.backgroundColor = NSColor(white: dark ? 0.08 : 0.98, alpha: 0.84).cgColor
+        let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        layer?.backgroundColor = NSColor(white: dark ? 0.08 : 0.98, alpha: solid ? 1 : 0.84).cgColor
         layer?.borderColor = NSColor(white: dark ? 1 : 0, alpha: 0.1).cgColor
         layer?.borderWidth = 0.5
         var parts = [("Tab", L10n.text("app.choice.window"))]
@@ -89,15 +90,24 @@ private final class Card: NSButton {
         super.hitTest(point) == nil ? nil : self
     }
     override func draw(_ dirtyRect: NSRect) {
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 15, yRadius: 15)
-        if focused {
+        let focusRing = isEnabled && focused
+        let hover = isEnabled && hovered
+        let inset: CGFloat = focusRing ? 1.5 : 1
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: 15, yRadius: 15)
+        if focusRing {
             accent.withAlphaComponent(0.19).setFill()
         } else {
-            NSColor.labelColor.withAlphaComponent(isHighlighted ? 0.15 : (hovered ? 0.10 : 0.045)).setFill()
+            let opacity: CGFloat = isEnabled && isHighlighted ? 0.15 : (hover ? 0.10 : 0.045)
+            NSColor.labelColor.withAlphaComponent(opacity).setFill()
         }
         path.fill()
-        ((focused || hovered) ? accent : NSColor.separatorColor).setStroke()
-        path.lineWidth = (focused || hovered) ? 2 : 0.5
+        if focusRing {
+            accent.setStroke()
+            path.lineWidth = 3
+        } else {
+            (hover ? NSColor.tertiaryLabelColor : NSColor.separatorColor).setStroke()
+            path.lineWidth = hover ? 1 : 0.5
+        }
         path.stroke()
     }
     func configure(name: String, icon: NSImage?) {
@@ -209,6 +219,7 @@ final class Companion {
         case 125, 126:
             current.panel = wrap(current.panel + (code == 125 ? 1 : -1), panels.count)
         case 36, 76:
+            panels[current.panel].selectionRetry?.cancel()
             choose(choices[current.card], in: panels[current.panel], attemptsLeft: 3)
             return true
         default: return false

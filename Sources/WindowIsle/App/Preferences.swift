@@ -77,7 +77,6 @@ struct Preferences: Equatable, Codable {
     var partnerTab = true
     var linkedControlResize = false
     var edge = true
-    var island = true
     var divider = true
     var swap = true
     var restoreOnDrag = true
@@ -87,13 +86,16 @@ struct Preferences: Equatable, Codable {
     var autoFill = true
     var thumbnails = true
     var commandTab = true
+    var smartFocus = true
+    var smartQuickSwitch = true
     var holdDelay = 0.18
     var hoverDelay = 0.25
     var openTimeout = 1.5
     var closeTimeout = 1.5
     var reverseKeyCode: UInt16 = 50
     var appIcons = true
-    var originGlow = true
+    var depthStrength = 1.0
+    var originGlow = false
     var blueSelection = true
     var closeControls = true
     var quitShortcut = true
@@ -101,13 +103,19 @@ struct Preferences: Equatable, Codable {
     var ignored: [String] = []
     var hotkeys: [String: Shortcut] = [:]
 
-    var hasOverview: Bool { commandTab || appIcons || closeControls || quitShortcut }
+    var overviewKeyNavigation: Bool { commandTab || originGlow || blueSelection || arrowPair }
+    // Depth needs the same native overview session and hover tracking, but no keyboard navigation.
+    var overviewNavigation: Bool { overviewKeyNavigation || depthStrength > 0 }
+    var hasOverview: Bool { overviewNavigation || appIcons || closeControls || quitShortcut }
     var requiresMouse: Bool { controlDrag || closeControls }
-    var requiresKeyboard: Bool { controlDrag || tileDrag || divider || hasOverview || !hotkeys.isEmpty }
-    var tileDrag: Bool { edge || island || swap }
+    var requiresKeyboard: Bool {
+        controlDrag || tileDrag || divider || smartFocus || overviewKeyNavigation || appIcons
+            || closeControls || quitShortcut || !hotkeys.isEmpty
+    }
+    var tileDrag: Bool { edge || quickIsland || swap }
     var canSnapFromCenter: Bool { controlDrag && controlSnap && edge }
     var usesThumbnails: Bool {
-        thumbnails && ((island && companions) || (canSnapFromCenter && partnerTab))
+        thumbnails && ((quickIsland && companions) || (canSnapFromCenter && partnerTab))
     }
     var spacing: CGFloat { CGFloat(gap) }
     var motion: Bool { animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -127,6 +135,7 @@ struct Preferences: Equatable, Codable {
     }
 
     mutating func normalize() {
+        depthStrength = min(1, max(0, depthStrength))
         gap = min(24, max(4, (gap / 2).rounded() * 2))
         centerFraction = min(0.50, max(0.15, centerFraction))
         holdDelay = min(0.6, max(0, holdDelay))
@@ -144,9 +153,13 @@ struct Preferences: Equatable, Codable {
             var fields = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return base }
         for (key, value) in saved where fields[key] != nil { fields[key] = value }
+        // Older versions required both switches to open Quick Island.
+        if saved["island"] as? Bool == false { fields["quickIsland"] = false }
         guard let merged = try? JSONSerialization.data(withJSONObject: fields),
             var result = try? JSONDecoder().decode(Preferences.self, from: merged)
         else { return base }
+        // Before the slider, only navigation sessions ever created a backdrop.
+        if saved["depthStrength"] == nil && !result.overviewKeyNavigation { result.depthStrength = 0 }
         result.normalize()
         return result
     }
@@ -156,6 +169,15 @@ struct Preferences: Equatable, Codable {
 final class Settings: ObservableObject {
     nonisolated static let key = "Pull.preferences.v1"
     private let defaults: UserDefaults?
+    private static let partnerHintKey = "Pull.partnerHintDone"
+    private(set) var partnerHintDone = true
+
+    func finishPartnerHint() {
+        guard !partnerHintDone else { return }
+        partnerHintDone = true
+        defaults?.set(true, forKey: Self.partnerHintKey)
+    }
+
     let library: LayoutLibrary
     @Published var options: Preferences {
         didSet {
@@ -194,6 +216,14 @@ final class Settings: ObservableObject {
 
     init(defaults: UserDefaults? = .standard) {
         self.defaults = defaults
+        if let defaults {
+            // Record eligibility before a new user saves any settings or completes setup.
+            if defaults.object(forKey: Self.partnerHintKey) == nil {
+                let existing = defaults.object(forKey: Self.key) != nil || defaults.bool(forKey: SetupController.welcomed)
+                defaults.set(existing, forKey: Self.partnerHintKey)
+            }
+            partnerHintDone = defaults.bool(forKey: Self.partnerHintKey)
+        }
         library = LayoutLibrary(defaults: defaults)
         options = defaults.map(Preferences.load) ?? Preferences()
         manageLegacy = defaults?.bool(forKey: LegacySession.setting) ?? false

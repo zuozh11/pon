@@ -13,11 +13,11 @@ struct Window {
     var target: WindowTarget? { initialTarget ?? WindowTarget(element) }
     var frame: CGRect? { element.frame }
     // AX can lag the compositor while AppKit is in a title-bar tracking loop.
+    @MainActor
     func followsPointer(from initial: CGRect, down: CGPoint, to p: CGPoint) -> Bool {
-        guard let target, let live = target.currentFrame, live.size == initial.size else { return false }
-        let expected = initial.offsetBy(dx: p.x - down.x, dy: p.y - down.y)
-        return hypot(live.minX - initial.minX, live.minY - initial.minY) > 2
-            && abs(live.minX - expected.minX) < 3 && abs(live.minY - expected.minY) < 3
+        guard let target, let live = target.currentFrame else { return false }
+        let top = NSScreen.at(p).map { flip($0.visibleFrame).minY }
+        return live.followsDrag(from: initial, down: down, to: p, visibleTop: top)
     }
     func setSize(_ size: CGSize) {
         var s = size
@@ -40,17 +40,13 @@ struct Window {
             setSize(rect.size)
         }
     }
-    init?(_ p: CGPoint) {
+    init?(_ p: CGPoint, in pid: pid_t) {
+        // A system-wide hit can synchronously enter Pull's SwiftUI views
+        // on the lookup queue, even when the captured window belongs elsewhere.
+        guard pid > 0, pid != getpid() else { return nil }
         var hit: AXUIElement?
-        let system = AXUIElementCreateSystemWide()
-        let result = AXUIElementCopyElementAtPosition(system, Float(p.x), Float(p.y), &hit)
-        if result == .notImplemented {
-            guard let surface = WindowTarget.visible().first(where: { $0.frame.contains(p) }),
-                let window = surface.target.resolve(at: surface.frame)
-            else { return nil }
-            self = window
-            return
-        }
+        let app = SystemWindow.application(pid)
+        let result = AXUIElementCopyElementAtPosition(app, Float(p.x), Float(p.y), &hit)
         guard result == .success, let hit else { return nil }
         if let w = hit.element("AXWindow") ?? hit.element("AXTopLevelUIElement") {
             self.init(element: w)
