@@ -7,6 +7,11 @@ extension WindowTarget {
     }
 
     @MainActor
+    var switchFrame: CGRect? {
+        Self.visible(including: SettingsWindow.visibleTarget).first { $0.target == self }?.frame
+    }
+
+    @MainActor
     func focusFromOverview() {
         guard pid == getpid() else {
             focus()

@@ -303,18 +303,18 @@ final class MissionController {
         guard let display = NSScreen.at(run.originalPoint) else { return finish(L10n.text("app.mission.pointer")) }
         run.display = display.displayID
         run.area = flip(display.visibleFrame)
-        let quick = !run.gesture.isLong(now) && run.gesture.pair == nil
-        let local = quick ? nil : SettingsWindow.visibleTarget
+        let local = SettingsWindow.visibleTarget
         let surfaces = WindowTarget.visible(including: local)
         let candidates = surfaces.filter {
-            ($0.target == local || (!options.excludes($0.target.pid) && $0.target.owner?.activationPolicy == .regular))
+            $0.target.allowsOverview(options, settings: local)
+                && ($0.target == local || $0.target.owner?.activationPolicy == .regular)
                 && NSScreen.owning($0.frame)?.displayID == run.display && min($0.frame.width, $0.frame.height) >= 20
         }.map(\.target)
         let info = focus.freeze(surfaces.map(\.target))
         run.source = info.source
         run.certain = info.certain
         run.recent = info.recent.filter { candidates.contains($0) }
-        if quick {
+        if !run.gesture.isLong(now) && run.gesture.pair == nil {
             if run.gesture.offset != 0, let source = run.source, candidates.contains(source) {
                 run.recent.append(source)
             }
@@ -336,18 +336,22 @@ final class MissionController {
                 return finish(L10n.text("app.mission.unavailable"))
             }
             let target = run.recent[index]
-            guard let frame = target.currentFrame, NSScreen.owning(frame)?.displayID == run.display else {
+            guard let frame = target.switchFrame, NSScreen.owning(frame)?.displayID == run.display else {
                 return finish(L10n.text("app.mission.moved"))
             }
-            guard let element = target.axElement(), let role = attribute(element, kAXSubroleAttribute) as? String,
-                !role.isEmpty
-            else { return }
-            if role != kAXStandardWindowSubrole {
-                run.recent.remove(at: index)
-                continue
+            if target.pid == getpid() {
+                target.focusFromOverview()
+            } else {
+                guard let element = target.axElement(), let role = attribute(element, kAXSubroleAttribute) as? String,
+                    !role.isEmpty
+                else { return }
+                if role != kAXStandardWindowSubrole {
+                    run.recent.remove(at: index)
+                    continue
+                }
+                target.focus(element)
             }
             run.target = target
-            target.focus(element)
             startConfirming(run, target: target, now: now)
             return
         }
@@ -621,9 +625,7 @@ final class MissionController {
         if current == target { return finish(run.endMessage ?? L10n.text("app.mission.switched")) }
         if now >= run.focusDeadline { return finish(L10n.text("app.mission.focusFailed")) }
         if !run.focusRetry, let current, current.pid == target.pid || current == run.source,
-            let frame = WindowTarget.visible(including: SettingsWindow.visibleTarget)
-                .first(where: { $0.target == target })?.frame,
-            NSScreen.owning(frame)?.displayID == run.display
+            let frame = target.switchFrame, NSScreen.owning(frame)?.displayID == run.display
         {
             run.focusRetry = true
             target.focusFromOverview()
