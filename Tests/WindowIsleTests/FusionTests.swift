@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import WindowIsle
+@testable import Pull
 
 final class FusionTests: XCTestCase {
     let main = CGRect(x: 0, y: 30, width: 3337, height: 1367)

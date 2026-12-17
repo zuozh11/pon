@@ -68,7 +68,7 @@
         func run() async -> Bool {
             let activity = ProcessInfo.processInfo.beginActivity(
                 options: [.userInitiatedAllowingIdleSystemSleep],
-                reason: "WindowIsle integration checks")
+                reason: "Pull integration checks")
             defer { ProcessInfo.processInfo.endActivity(activity) }
             Diagnostics.preflight()
             let argv = CommandLine.arguments
@@ -87,14 +87,14 @@
                 }
             }
             let peers = NSRunningApplication.runningApplications(
-                withBundleIdentifier: Bundle.main.bundleIdentifier ?? "local.zuozhi.EdgeIsland")
+                withBundleIdentifier: Bundle.main.bundleIdentifier ?? "local.zuozhi.Pull")
             guard
                 !peers.contains(where: {
-                    $0.processIdentifier != getpid() && $0.executableURL?.lastPathComponent == "WindowIsle"
+                    $0.processIdentifier != getpid() && $0.executableURL?.lastPathComponent == "Pull"
                         && !$0.isTerminated
                 })
             else {
-                print("Please quit the installed WindowIsle before testing global input.")
+                print("Please quit the installed Pull before testing global input.")
                 return false
             }
             let isolated = argv.contains("--isolate") ? LegacySession() : nil

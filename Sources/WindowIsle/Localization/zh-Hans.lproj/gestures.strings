@@ -11,7 +11,7 @@
 "gestures.lesson.partner.release" = "两窗一起落位，拖动中间的白条调整比例。";
 "gestures.lesson.quick.drag" = "从窗口中央起拖，指针保持在屏幕中间。";
 "gestures.key.space" = "空格";
-"gestures.lesson.quick.space" = "轻按空格，分屏岛就在指针旁展开。";
+"gestures.lesson.quick.space" = "轻按空格，随手岛就在指针旁展开。";
 "gestures.key.layout" = "拖入布局";
 "gestures.lesson.quick.layout" = "选中宽窄分屏的左侧，松手后在右侧选搭档。";
 "gestures.key.done" = "完成";
@@ -38,7 +38,6 @@
 "gestures.move.grid.detail" = "起拖时锁定区域，途中越过格线不会改变操作。";
 "gestures.move.center" = "中央移动区";
 "gestures.move.center.detail" = "按窗口宽度和高度的相同比例计算";
-"gestures.value.percent" = "%ld%%";
 "gestures.move.tiling" = "和分屏配合";
 "gestures.move.snap" = "中央拖动时允许分屏";
 "gestures.move.snap.detail" = "途中按住 ⌥ 可临时跳过吸附，按 Esc 还原。";
@@ -75,7 +74,6 @@
 "gestures.tile.island.detail" = "拖入顶部短条，选中布局里的任一格。";
 "gestures.tile.gap" = "分屏间距";
 "gestures.tile.gap.detail" = "同时调整新布局的外边距和窗口间隔。";
-"gestures.value.points" = "%ld 点";
 "gestures.tile.fill" = "补位与调整";
 "gestures.tile.candidates" = "从岛选好布局后显示候选窗口";
 "gestures.tile.candidates.detail" = "边缘吸附默认只移动当前窗口。";
@@ -109,7 +107,6 @@
 "gestures.mission.hold" = "长按时间";
 "gestures.mission.immediate" = "按下后立刻进入调度中心";
 "gestures.mission.hold.detail" = "可以先松开 Tab，继续按住 ⌘。";
-"gestures.value.milliseconds" = "%ld ms";
 "gestures.mission.arrowPair" = "用方向键并排";
 "gestures.mission.arrowPair.detail" = "按住 ⌘ 时，把选中窗口和出发窗口放在同一块屏幕。";
 "gestures.mission.appearance" = "显示与操作";
@@ -128,7 +125,6 @@
 "gestures.mission.comma" = "逗号  ,";
 "gestures.mission.period" = "句号  .";
 "gestures.mission.hoverDelay" = "悬停刷新延迟";
-"gestures.value.seconds" = "%@ 秒";
 "gestures.mission.openTimeout" = "打开超时";
 "gestures.mission.closeTimeout" = "关闭超时";
 "gestures.mission.note" = "按 Tab 逐列前进，按 ⇧Tab 后退。移动鼠标可以随时接管，按 Esc 回到出发窗口。";

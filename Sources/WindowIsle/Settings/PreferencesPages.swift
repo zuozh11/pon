@@ -78,7 +78,7 @@ struct GeneralPage: View {
                                     .overlay {
                                         if picked {
                                             Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                                                .foregroundStyle(.white)
+                                                .foregroundStyle(tint.onFill)
                                         }
                                     }.frame(width: 21, height: 21).padding(2.5)
                                     .overlay {
@@ -326,9 +326,9 @@ struct ShortcutsPage: View {
                         ).font(.system(size: 12.5, weight: .medium))
                             .frame(minWidth: 92, minHeight: 25)
                             .foregroundStyle(
-                                active ? Color.white : (saved == nil ? Color.secondary : Color.primary)
+                                active ? settings.options.tint.onFill : (saved == nil ? Color.secondary : Color.primary)
                             )
-                            .background(active ? Color.accentColor : Color.primary.opacity(0.055), in: Capsule())
+                            .background(active ? settings.options.tint.fill : Color.primary.opacity(0.055), in: Capsule())
                     }.buttonStyle(.plain).accessibilityLabel(
                         L10n.text("settings.shortcuts.record.label", action.title))
                 }.padding(.horizontal, 16).padding(.vertical, 8)

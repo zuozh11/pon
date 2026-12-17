@@ -19,8 +19,7 @@ struct MotionPage: View {
                     ValueSlider(
                         amount: $settings.options.centerFraction, range: 0.15...0.50, step: 0.05,
                         label: L10n.text("gestures.move.center"),
-                        display: L10n.text(
-                            "gestures.value.percent", Int((settings.options.centerFraction * 100).rounded())))
+                        unit: .percent)
                 }.disabled(!settings.options.controlDrag)
             }
             GroupLabel(L10n.text("gestures.move.tiling")) {
@@ -48,6 +47,7 @@ struct MotionPage: View {
 }
 
 private struct ZoneDemo: View {
+    @Environment(\.windowTint) private var tint
     let fraction: CGFloat
     @State private var hover = ResizeTarget.move
     @Environment(\.colorScheme) var scheme
@@ -103,10 +103,10 @@ private struct ZoneDemo: View {
                             } label: {
                                 Image(systemName: arrow(t))
                                     .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(current ? Color.white : Color.primary.opacity(0.6))
+                                    .foregroundStyle(current ? tint.onFill : Color.primary.opacity(0.6))
                                     .frame(width: max(1, region.width - 2), height: max(1, region.height - 2))
                                     .background(
-                                        current ? Color.accentColor : UI.canvas.opacity(0.94),
+                                        current ? tint.fill : UI.canvas.opacity(0.94),
                                         in: RoundedRectangle(cornerRadius: 5))
                             }
                             .buttonStyle(.plain)
@@ -167,7 +167,7 @@ struct SnapPage: View {
                     ValueSlider(
                         amount: $settings.options.gap, range: 4...24, step: 2,
                         label: L10n.text("gestures.tile.gap"),
-                        display: L10n.text("gestures.value.points", Int(settings.options.gap)))
+                        unit: .points)
                 }
             }
             GroupLabel(L10n.text("gestures.tile.fill")) {
@@ -229,14 +229,14 @@ private struct IslandDemo: View {
                                     gap: max(7, spacing))
                                 let on = tile == model.cells[current].tile
                                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                    .fill(on ? Color.accentColor.opacity(0.92) : Color.white.opacity(0.63))
+                                    .fill(on ? tint.fill : Color.white.opacity(0.63))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 5).strokeBorder(
                                             .white.opacity(0.6), lineWidth: 0.7)
                                     )
                                     .overlay {
                                         if on {
-                                            Image(systemName: "checkmark").foregroundStyle(.white).font(.headline)
+                                            Image(systemName: "checkmark").foregroundStyle(tint.onFill).font(.headline)
                                         }
                                     }
                                     .frame(width: layout.width / 4, height: layout.height / 4)
@@ -326,10 +326,10 @@ struct MissionPage: View {
                                     }
                                 } label: {
                                     Text(d.arrow).font(.system(size: 16, weight: .semibold))
-                                        .foregroundStyle(direction == d ? Color.white : Color.primary)
+                                        .foregroundStyle(direction == d ? settings.options.tint.onFill : Color.primary)
                                         .frame(width: 33, height: 25)
                                         .background(
-                                            direction == d ? Color.accentColor : Color.primary.opacity(0.065),
+                                            direction == d ? settings.options.tint.fill : Color.primary.opacity(0.065),
                                             in: RoundedRectangle(cornerRadius: 6))
                                 }.buttonStyle(.plain)
                                     .help(L10n.text("gestures.mission.direction", d.arrow))
@@ -353,8 +353,7 @@ struct MissionPage: View {
                     ValueSlider(
                         amount: $settings.options.holdDelay, range: 0...0.6, step: 0.01,
                         label: L10n.text("gestures.mission.hold"),
-                        display: L10n.text(
-                            "gestures.value.milliseconds", Int((settings.options.holdDelay * 1000).rounded())))
+                        unit: .milliseconds)
                 }.disabled(!settings.options.commandTab)
                 Rule()
                 OptionRow(
@@ -396,24 +395,21 @@ struct MissionPage: View {
                             ValueSlider(
                                 amount: $settings.options.hoverDelay, range: 0...0.6, step: 0.05,
                                 label: L10n.text("gestures.mission.hoverDelay"),
-                                display: L10n.text(
-                                    "gestures.value.seconds", String(format: "%.2f", settings.options.hoverDelay)))
+                                unit: .seconds)
                         }
                         Rule()
                         LineItem(L10n.text("gestures.mission.openTimeout")) {
                             ValueSlider(
                                 amount: $settings.options.openTimeout, range: 0.5...5, step: 0.25,
                                 label: L10n.text("gestures.mission.openTimeout"),
-                                display: L10n.text(
-                                    "gestures.value.seconds", String(format: "%.2f", settings.options.openTimeout)))
+                                unit: .seconds)
                         }
                         Rule()
                         LineItem(L10n.text("gestures.mission.closeTimeout")) {
                             ValueSlider(
                                 amount: $settings.options.closeTimeout, range: 0.5...5, step: 0.25,
                                 label: L10n.text("gestures.mission.closeTimeout"),
-                                display: L10n.text(
-                                    "gestures.value.seconds", String(format: "%.2f", settings.options.closeTimeout)))
+                                unit: .seconds)
                         }
                     }
                 }.padding(.top, 10)
@@ -424,7 +420,7 @@ struct MissionPage: View {
 
     private func block(_ label: String, rect: CGRect, selected: Bool) -> some View {
         RoundedRectangle(cornerRadius: 7)
-            .fill(selected ? Color.accentColor : Color(white: 0.98).opacity(0.95))
+            .fill(selected ? (settings.options.tint == .pull ? Tint.sea.fill : settings.options.tint.fill) : Color(white: 0.98).opacity(0.95))
             .overlay {
                 Text(label).font(.system(size: 12, weight: .semibold)).foregroundStyle(
                     selected ? .white : Color(white: 0.15))

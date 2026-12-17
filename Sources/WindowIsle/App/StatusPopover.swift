@@ -37,27 +37,24 @@ final class StatusController: NSObject, NSPopoverDelegate {
     }
 
     private static let glyph: NSImage = {
-        let image = NSImage(size: NSSize(width: 19, height: 18), flipped: true) { _ in
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            NSColor.black.setFill()
             NSColor.black.setStroke()
-            for (x, y) in [(1.0, 2.0), (11.0, 4.0)] {
-                let p = NSBezierPath(
-                    roundedRect: CGRect(x: x, y: y, width: 7, height: 12),
-                    xRadius: 1.8, yRadius: 1.8)
-                p.lineWidth = 1.55
-                p.stroke()
-            }
-            let path = NSBezierPath()
-            path.lineWidth = 1.25
-            path.lineCapStyle = .round
-            path.move(to: CGPoint(x: 1.7, y: 9.7))
-            path.curve(
-                to: CGPoint(x: 7.7, y: 10.8), controlPoint1: .init(x: 4.0, y: 9.3),
-                controlPoint2: .init(x: 5.5, y: 11.3))
-            path.move(to: CGPoint(x: 11.1, y: 10.5))
-            path.curve(
-                to: CGPoint(x: 17.6, y: 8.8), controlPoint1: .init(x: 13, y: 10.4),
-                controlPoint2: .init(x: 15.9, y: 8.6))
-            path.stroke()
+            let pane = NSBezierPath(
+                roundedRect: CGRect(x: 1.5, y: 6.5, width: 10, height: 10),
+                xRadius: 2.4, yRadius: 2.4)
+            pane.fill()
+            let corner = NSBezierPath()
+            corner.lineCapStyle = .round
+            corner.lineWidth = 2.5
+            corner.move(to: NSPoint(x: 4.25, y: 2.25))
+            corner.line(to: NSPoint(x: 11.75, y: 2.25))
+            corner.curve(
+                to: NSPoint(x: 15.75, y: 6.25),
+                controlPoint1: NSPoint(x: 14.25, y: 2.25),
+                controlPoint2: NSPoint(x: 15.75, y: 3.75))
+            corner.line(to: NSPoint(x: 15.75, y: 13.75))
+            corner.stroke()
             return true
         }
         image.isTemplate = true
@@ -176,6 +173,7 @@ final class StatusController: NSObject, NSPopoverDelegate {
 }
 
 struct StatusPopover: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var settings: Settings
     @ObservedObject var library: LayoutLibrary
     let focused: String?
@@ -188,7 +186,7 @@ struct StatusPopover: View {
             HStack(spacing: 8) {
                 Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 39, height: 39)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.brand).font(.system(size: 15, weight: .bold))
+                    Text(L10n.brand).font(.system(size: 16, weight: .bold, design: .rounded))
                     HStack(spacing: 4) {
                         StatusDot(on: settings.running && !settings.waitingForTap && !settings.secure)
                         Text(settings.status).font(.caption).foregroundStyle(.secondary)
@@ -276,9 +274,9 @@ struct StatusPopover: View {
                 }.buttonStyle(.plain)
                     .keyboardShortcut("q")
             }.font(.system(size: 12.5)).foregroundStyle(.secondary).padding(.horizontal, 4)
-        }.padding(16).frame(width: 306).fixedSize(horizontal: false, vertical: true)
-            .tint(Color(nsColor: settings.options.tint.color)).accentColor(
-                Color(nsColor: settings.options.tint.color))
+        }.padding(16).frame(width: settings.willHandBack ? 345 : 314).fixedSize(horizontal: false, vertical: true)
+            .environment(\.windowTint, settings.options.tint)
+            .tint(settings.options.tint.control(scheme)).accentColor(settings.options.tint.control(scheme))
     }
 
     private func tileRow(_ actions: [Action]) -> some View {
@@ -290,8 +288,10 @@ struct StatusPopover: View {
                     GeometryReader { g in
                         let area = CGRect(origin: .zero, size: g.size)
                         let slot = action.tile?.frame(area, gap: 0) ?? area
-                        RoundedRectangle(cornerRadius: 4).strokeBorder(Color.secondary.opacity(0.45), lineWidth: 1)
-                        RoundedRectangle(cornerRadius: 2.5).fill(Color.accentColor.opacity(0.85))
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(settings.options.tint == .pull ? Tint.graphite : Color.clear)
+                            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.secondary.opacity(0.45), lineWidth: 1))
+                        RoundedRectangle(cornerRadius: 2.5).fill(settings.options.tint.fill)
                             .frame(width: max(2, slot.width - 4), height: max(2, slot.height - 4))
                             .position(slot.center)
                     }.frame(width: 29, height: 19).frame(maxWidth: .infinity)
@@ -325,12 +325,13 @@ private struct PopoverRow: ButtonStyle {
         let pressed: Bool
         let tile: Bool
         @State private var hover = false
+        @Environment(\.windowTint) private var tint
         @Environment(\.isEnabled) var enabled
         var body: some View {
             label.padding(.horizontal, 7).frame(height: tile ? 33 : 29)
                 .background(
                     hover && enabled
-                        ? Color.accentColor.opacity(pressed ? 0.25 : 0.14)
+                        ? tint.fill.opacity(pressed ? 0.32 : 0.19)
                         : Color.primary.opacity(tile ? 0.055 : 0), in: RoundedRectangle(cornerRadius: 7)
                 )
                 .opacity(enabled ? 1 : 0.45).contentShape(Rectangle()).onHover { hover = $0 }

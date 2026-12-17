@@ -1,4 +1,4 @@
-"gestures.lesson.partner" = "Partner";
+"gestures.lesson.partner" = "Pair Windows";
 "gestures.lesson.quick" = "Quick Island";
 "gestures.lesson.mission" = "Mission Control";
 "gestures.key.drag" = "⌃  Drag";
@@ -11,7 +11,7 @@
 "gestures.lesson.partner.release" = "Both windows snap in. Drag the white divider to resize them.";
 "gestures.lesson.quick.drag" = "Drag from the window’s center. Stay near the screen center.";
 "gestures.key.space" = "Space";
-"gestures.lesson.quick.space" = "Press Space to open Split Island next to the pointer.";
+"gestures.lesson.quick.space" = "Press Space to open Quick Island next to the pointer.";
 "gestures.key.layout" = "Drag to Tile";
 "gestures.lesson.quick.layout" = "Drop on the wide left tile, then choose a Partner on the right.";
 "gestures.key.done" = "Done";
@@ -38,7 +38,6 @@
 "gestures.move.grid.detail" = "Crossing a grid line won’t change the action you started.";
 "gestures.move.center" = "Center move zone";
 "gestures.move.center.detail" = "Uses the same percentage of the window’s width and height.";
-"gestures.value.percent" = "%ld%%";
 "gestures.move.tiling" = "Tiling";
 "gestures.move.snap" = "Snap when dragging from the center";
 "gestures.move.snap.detail" = "Hold ⌥ to bypass snapping. Press Esc to undo the drag.";
@@ -75,7 +74,6 @@
 "gestures.tile.island.detail" = "Drag onto the bar at the top, then choose a tile.";
 "gestures.tile.gap" = "Tile spacing";
 "gestures.tile.gap.detail" = "Sets both the outer margins and the gaps between windows in new layouts.";
-"gestures.value.points" = "%ld pt";
 "gestures.tile.fill" = "Filling and Resizing Tiles";
 "gestures.tile.candidates" = "Show window choices after picking a layout in Split Island";
 "gestures.tile.candidates.detail" = "Snapping to an edge moves only the current window by default.";
@@ -109,7 +107,6 @@
 "gestures.mission.hold" = "Hold duration";
 "gestures.mission.immediate" = "Open Mission Control immediately.";
 "gestures.mission.hold.detail" = "You can release Tab while holding ⌘.";
-"gestures.value.milliseconds" = "%ld ms";
 "gestures.mission.arrowPair" = "Tile windows with the arrow keys";
 "gestures.mission.arrowPair.detail" = "While holding ⌘, use an arrow key to tile both windows on one display.";
 "gestures.mission.appearance" = "Appearance and Controls";
@@ -128,7 +125,6 @@
 "gestures.mission.comma" = "Comma  ,";
 "gestures.mission.period" = "Period  .";
 "gestures.mission.hoverDelay" = "Hover refresh delay";
-"gestures.value.seconds" = "%@ s";
 "gestures.mission.openTimeout" = "Open timeout";
 "gestures.mission.closeTimeout" = "Close timeout";
 "gestures.mission.note" = "Press Tab to move forward by column or ⇧Tab to go back. Move the pointer to take over at any time. Press Esc to return to the original window.";

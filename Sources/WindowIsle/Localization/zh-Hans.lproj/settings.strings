@@ -62,7 +62,7 @@
 "settings.guide.drag.keys" = "⌃ + 拖动";
 "settings.guide.drag" = "中央移动，四边单向缩放，四角同时调整宽高。";
 "settings.guide.space.keys" = "⌃ 拖动中 · 空格";
-"settings.guide.space" = "在手边打开分屏岛。拖到下方的收藏可恢复整组位置，再按空格收起。";
+"settings.guide.space" = "在手边打开随手岛。拖到下方的收藏可恢复整组位置，再按空格收起。";
 "settings.guide.partner.keys" = "⌃ 拖到边缘 · Tab";
 "settings.guide.partner" = "预览同屏搭档，⇧Tab 反向选择，松开鼠标并排。";
 "settings.guide.cancel" = "⌃ 拖动中按住 ⌥ 略过吸附，按 Esc 取消。";
@@ -80,7 +80,7 @@
 "settings.guide.undo" = "从菜单栏可以撤销整组布局。用「%@」铺满一扇窗口，再执行一次恢复之前的比例。";
 
 "settings.general.waiting" = "等待接管";
-"settings.general.takeover" = "临时接管";
+"settings.general.takeover" = "接管并记住";
 "settings.general.check" = "检查权限…";
 "settings.general.startup" = "启动与外观";
 "settings.general.login" = "登录时启动";
@@ -92,7 +92,7 @@
 "settings.general.legacy.detail" = "下次启动时暂停正在运行的三个旧工具，退出时恢复。保留原有登录配置。";
 "settings.general.appearance" = "外观";
 "settings.general.accent" = "强调色";
-"settings.general.accent.detail" = "用于分屏预览、九宫格和调度中心高亮。";
+"settings.general.accent.detail" = "用于分屏岛、分屏预览和九宫格。使用 Pull 黄时，调度中心保留蓝色选中提示。";
 "settings.general.animations" = "界面动效";
 "settings.general.animations.reduced" = "系统已开启「减少动态效果」，当前只显示静态反馈。";
 "settings.general.animations.detail" = "关闭后，分屏与高亮直接显示在目标位置。";

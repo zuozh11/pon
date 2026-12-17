@@ -10,8 +10,39 @@ enum UI {
         }
         return NSApp.applicationIconImage
     }()
-    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.0"
     static let canvas = Color(nsColor: .windowBackgroundColor)
+}
+
+// The icon uses bright yellow as a surface, never as small type on white.
+extension Tint {
+    static let graphite = Color(red: 0.10, green: 0.105, blue: 0.13)
+    var fill: Color { Color(nsColor: color) }
+    var onFill: Color {
+        guard let rgb = color.usingColorSpace(.sRGB) else { return .primary }
+        func linear(_ value: CGFloat) -> CGFloat {
+            value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        let luminance = 0.2126 * linear(rgb.redComponent) + 0.7152 * linear(rgb.greenComponent)
+            + 0.0722 * linear(rgb.blueComponent)
+        return luminance > 0.19 ? Color(white: 0.06) : .white
+    }
+
+    func control(_ appearance: ColorScheme) -> Color {
+        if self == .pull {
+            return appearance == .dark ? Color(white: 0.84) : Self.graphite
+        }
+        return fill
+    }
+}
+private struct WindowTintKey: EnvironmentKey {
+    static let defaultValue = Tint.pull
+}
+extension EnvironmentValues {
+    var windowTint: Tint {
+        get { self[WindowTintKey.self] }
+        set { self[WindowTintKey.self] = newValue }
+    }
 }
 
 struct SidebarMaterial: NSViewRepresentable {
@@ -112,6 +143,7 @@ struct LineItem<Accessory: View>: View {
 }
 
 struct OptionRow: View {
+    @Environment(\.windowTint) private var tint
     var title: String
     var detail: String
     var symbol: String?
@@ -126,8 +158,21 @@ struct OptionRow: View {
     var body: some View {
         LineItem(title, detail, symbol: symbol) {
             Toggle(title, isOn: $isOn)
-                .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(tint.fill)
                 .accessibilityLabel(title).accessibilityHint(detail)
+        }
+    }
+}
+
+enum SliderUnit {
+    case percent, milliseconds, seconds, points
+
+    func label(_ value: Double) -> String {
+        switch self {
+        case .percent: L10n.text("settings.slider.percent", Int((value * 100).rounded()))
+        case .milliseconds: L10n.text("settings.slider.milliseconds", Int((value * 1000).rounded()))
+        case .seconds: L10n.text("settings.slider.seconds", String(format: "%.2f", locale: Locale.current, value))
+        case .points: L10n.text("settings.slider.points", Int(value.rounded()))
         }
     }
 }
@@ -137,7 +182,7 @@ struct ValueSlider: View {
     let range: ClosedRange<Double>
     let step: Double
     let label: String
-    let display: String
+    let unit: SliderUnit
     @State private var draft: Double?
     @State private var editing = false
 
@@ -148,17 +193,8 @@ struct ValueSlider: View {
                 if editing { draft = value } else { amount = value }
             })
     }
-    private var current: String {
-        guard let draft else { return display }
-        if display.hasSuffix("%") { return L10n.text("settings.slider.percent", Int((draft * 100).rounded())) }
-        if display.hasSuffix(" ms") {
-            return L10n.text("settings.slider.milliseconds", Int((draft * 1000).rounded()))
-        }
-        if display.hasSuffix(L10n.text("settings.slider.seconds", "")) {
-            return L10n.text("settings.slider.seconds", String(format: "%.2f", draft))
-        }
-        return L10n.text("settings.slider.points", Int(draft))
-    }
+    private var current: String { unit.label(draft ?? amount) }
+
     var body: some View {
         HStack(spacing: 10) {
             Slider(value: value, in: range, step: step) { changed in
@@ -222,13 +258,15 @@ struct Footnote: View {
 }
 
 struct PlainIcon: ButtonStyle {
+    @Environment(\.windowTint) private var tint
     @Environment(\.isEnabled) private var enabled
     var active = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 14, weight: .medium))
-            .foregroundStyle(active ? Color.accentColor : Color.secondary)
+            .foregroundStyle(active ? tint.onFill : Color.secondary)
             .frame(width: 27, height: 27)
-            .background(.primary.opacity(configuration.isPressed ? 0.13 : 0.055), in: Circle())
+            .background(active ? tint.fill : Color.primary.opacity(0.055), in: Circle())
+            .opacity(configuration.isPressed ? 0.68 : 1)
             .opacity(enabled ? 1 : 0.4)
             .contentShape(Circle())
     }
@@ -244,6 +282,7 @@ struct StatusDot: View {
 }
 
 struct MiniLayout: View {
+    @Environment(\.windowTint) private var tint
     var frames: [CGRect]
     var active: Int? = nil
     var dark = false
@@ -255,7 +294,7 @@ struct MiniLayout: View {
                 let item = frames[i]
                 let color =
                     active == i
-                    ? Color.accentColor : (dark ? Color.white.opacity(0.32) : Color.primary.opacity(0.18))
+                    ? tint.fill : (dark ? Color.white.opacity(0.32) : Color.primary.opacity(0.18))
                 RoundedRectangle(cornerRadius: min(4, size.width / 11), style: .continuous)
                     .fill(color)
                     .frame(

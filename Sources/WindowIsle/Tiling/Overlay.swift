@@ -218,7 +218,10 @@ final class LandingSurface: NSView {
         fill.frame = bounds
         fill.borderWidth = contrast ? 2.5 : 1.65
         fill.borderColor = tint.withAlphaComponent(contrast ? 1 : 0.82).cgColor
-        fill.colors = [0.24, 0.125, 0.205].map { tint.withAlphaComponent($0).cgColor }
+        let yellow = tint == Tint.pull.color
+        let levels: [CGFloat] = yellow ? [0.16, 0.065, 0.14] : [0.24, 0.125, 0.205]
+        fill.colors = levels.map { tint.withAlphaComponent($0).cgColor }
+        rim.borderColor = (yellow ? NSColor.black.withAlphaComponent(0.22) : NSColor.white.withAlphaComponent(0.37)).cgColor
         rim.isHidden = min(bounds.width, bounds.height) < 40
         if !rim.isHidden { rim.frame = bounds.insetBy(dx: 1.8, dy: 1.8) }
     }

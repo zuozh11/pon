@@ -214,9 +214,12 @@ struct Usage {
 }
 
 func observe(folder: URL) throws {
-    let apps = NSRunningApplication.runningApplications(withBundleIdentifier: "local.zuozhi.EdgeIsland")
+    guard let bundleID = Bundle(path: "/Applications/Pull.app")?.bundleIdentifier,
+        ["local.zuozhi.Pull", "local.zuozhi.EdgeIsland"].contains(bundleID)
+    else { throw Failure("requires installed Pull") }
+    let apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
         .filter {
-            !$0.isTerminated && $0.executableURL?.path == "/Applications/WindowIsle.app/Contents/MacOS/WindowIsle"
+            !$0.isTerminated && $0.executableURL?.path == "/Applications/Pull.app/Contents/MacOS/Pull"
         }
     guard apps.count == 1, let app = apps.first,
         AXIsProcessTrusted(), CGPreflightPostEventAccess(), !IsSecureEventInputEnabled(),
@@ -228,8 +231,8 @@ func observe(folder: URL) throws {
         main.frame.height > 850,
         let pointer = CGEvent(source: nil)?.location
     else { throw Failure("requires production instance and idle single local display") }
-    if let prefs = UserDefaults(suiteName: "local.zuozhi.EdgeIsland")?.dictionary(
-        forKey: "WindowIsle.preferences.v1")
+    if let prefs = UserDefaults(suiteName: bundleID)?.dictionary(
+        forKey: "Pull.preferences.v1")
     {
         try require(
             ["controlDrag", "controlSnap", "island", "quickIsland", "edge", "divider", "commandTab", "partnerTab"]

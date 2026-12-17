@@ -3,7 +3,7 @@
 set -euo pipefail
 samples="${1:-60}"
 [[ "$samples" =~ ^[1-9][0-9]*$ ]] || { echo "Usage: $0 [seconds]" >&2; exit 2; }
-pid="$(ps -axo pid=,comm= | awk '$2 == "/Applications/WindowIsle.app/Contents/MacOS/WindowIsle" { print $1 }')"
+pid="$(ps -axo pid=,comm= | awk '$2 == "/Applications/Pull.app/Contents/MacOS/Pull" { print $1 }')"
 [[ "$pid" =~ ^[0-9]+$ ]] || { echo "需要一个正在运行的正式安装版本。" >&2; exit 1; }
 # top's default IDLEW is an absolute counter. Count deltas instead of averaging it.
 swift - "$pid" "$samples" <<'SWIFT'

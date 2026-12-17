@@ -91,14 +91,14 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         timer?.tolerance = 0.08
         if args.contains("--settings")
             || (settings.takeoverError != nil && !args.contains("--background") && !args.contains("--status-once"))
-            || (!args.contains("--background") && !UserDefaults.standard.bool(forKey: "WindowIsle.welcome"))
+            || (!args.contains("--background") && !UserDefaults.standard.bool(forKey: "Pull.welcome"))
         {
             settingsWindow.show(.home)
-            UserDefaults.standard.set(true, forKey: "WindowIsle.welcome")
+            UserDefaults.standard.set(true, forKey: "Pull.welcome")
         }
         if args.contains("--status-once") {
             print(
-                "WindowIsle \(UI.version) status=\(settings.status) trusted=\(settings.trusted) thumbnails=\(settings.capture) keyboard=\(settings.keysReady) mouse=\(settings.mouseReady) screens=\(screenLayout.count) temporary=\(legacy?.count ?? 0)"
+                "Pull \(UI.version) status=\(settings.status) trusted=\(settings.trusted) thumbnails=\(settings.capture) keyboard=\(settings.keysReady) mouse=\(settings.mouseReady) screens=\(screenLayout.count) temporary=\(legacy?.count ?? 0)"
             )
             fflush(stdout)
             NSApp.terminate(nil)
@@ -121,7 +121,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.removeObserver(self)
         DistributedNotificationCenter.default().removeObserver(self)
         if let legacy, !legacy.restore(logout: logout) {
-            NSLog("WindowIsle could not restart %@", legacy.summary)
+            NSLog("Pull could not restart %@", legacy.summary)
         }
     }
 
@@ -234,7 +234,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }
         let distributed = DistributedNotificationCenter.default()
         distributed.addObserver(
-            self, selector: #selector(reopen), name: .init("local.zuozhi.WindowIsle.showSettings"), object: nil)
+            self, selector: #selector(reopen), name: .init("local.zuozhi.Pull.showSettings"), object: nil)
         for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
             distributed.addObserver(self, selector: #selector(workspaceEvent(_:)), name: .init(name), object: nil)
         }

@@ -7,22 +7,30 @@ case "$mode" in
     lab) flags=(-c release --scratch-path "$PWD/.build/lab" -Xswiftc -DISLE_LAB) ;;
     *) echo "Usage: $0 [debug|release|lab]" >&2; exit 2;;
 esac
-identity="${WINDOWISLE_SIGN_IDENTITY:-EdgeIsland Local Signing}"
-bundle="${WINDOWISLE_BUNDLE_ID:-local.zuozhi.EdgeIsland}"
+identity="${PULL_SIGN_IDENTITY:-Zuozhi Local Signing}"
+bundle="${PULL_BUNDLE_ID:-local.zuozhi.Pull}"
+# Routine updates preserve the identity of the installed local upgrade.
+installed="/Applications/Pull.app/Contents/Info.plist"
+if [[ -z "${PULL_SIGN_IDENTITY:-}" && -z "${PULL_BUNDLE_ID:-}" && -f "$installed" ]] &&
+    [[ "$(plutil -extract CFBundleIdentifier raw "$installed")" == local.zuozhi.EdgeIsland ]]; then
+    identity="EdgeIsland Local Signing"
+    bundle="local.zuozhi.EdgeIsland"
+fi
 if [[ "$identity" != "-" ]] && ! security find-identity -p codesigning | grep -Fq "\"$identity\""; then
-    echo "未找到签名身份 $identity。可以用 WINDOWISLE_SIGN_IDENTITY 指定本机已有证书。" >&2
+    echo "未找到签名身份 $identity。可以用 PULL_SIGN_IDENTITY 指定本机已有证书。" >&2
     exit 1
 fi
 swift build "${flags[@]}"
 dir="$(swift build "${flags[@]}" --show-bin-path)"
-app="$PWD/out/$mode/WindowIsle.app"
-mkdir -p "$PWD/out/$mode"
-stage="$(mktemp -d "$PWD/out/$mode/stage.XXXXXXXX")"
+output="${PULL_OUTPUT_ROOT:-$PWD/out}/$mode"
+app="$output/Pull.app"
+mkdir -p "$output"
+stage="$(mktemp -d "$output/stage.XXXXXXXX")"
 trap 'rm -rf "$stage"' EXIT
-candidate="$stage/WindowIsle.app"
+candidate="$stage/Pull.app"
 mkdir -p "$candidate/Contents/"{MacOS,Resources}
-cp "$dir/WindowIsle" "$candidate/Contents/MacOS/"
-if [[ "$mode" == release ]] && LC_ALL=C grep -aEq -- '--(simulate-no-taps|showcase|verify-windows|gallery|inspect-overview)|local.windowisle.fixture' "$candidate/Contents/MacOS/WindowIsle"; then
+cp "$dir/Pull" "$candidate/Contents/MacOS/"
+if [[ "$mode" == release ]] && LC_ALL=C grep -aEq -- '--(simulate-no-taps|showcase|verify-windows|gallery|inspect-overview)|local.windowisle.fixture' "$candidate/Contents/MacOS/Pull"; then
     echo "正式版意外包含验收工具，已停止打包。" >&2
     exit 1
 fi

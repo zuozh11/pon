@@ -91,7 +91,12 @@
         }
 
         static func sampleScenes(in area: CGRect) -> [SavedLayout.Match] {
-            let fixtures: [(String, [Tile], [String])] = [
+            let english = !(L10n.resources.preferredLocalizations.first?.lowercased().hasPrefix("zh") ?? false)
+            let fixtures: [(String, [Tile], [String])] = english ? [
+                ("Read Together", [.left, .right], ["Preview", "Notes"]),
+                ("Code", [.left, .tr, .br], ["IDEA", "Codex", "Chrome"]),
+                ("Sort Photos", [.leading, .last], ["Photos", "Finder"]),
+            ] : [
                 ("并肩阅读", [.left, .right], ["预览", "备忘录"]),
                 ("写代码", [.left, .tr, .br], ["IDEA", "Codex", "Chrome"]),
                 ("整理照片", [.leading, .last], ["照片", "访达"]),
@@ -111,7 +116,89 @@
             }
         }
 
+        private static func saveLandscape(_ mode: Appearance, to directory: URL) throws {
+            let coast = ImageRenderer(
+                content: IsleLandscape(night: mode == .dark).frame(width: 896, height: 378))
+            coast.scale = 2
+            if let cg = coast.cgImage {
+                try NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?.write(
+                    to: directory.appendingPathComponent(mode == .dark ? "night.png" : "day.png"))
+            }
+        }
+
+        /// An offscreen contact sheet for development Macs. Do not activate the app,
+        /// touch real windows, or request any system permissions.
+        static func renderOffscreen(directory: URL) async throws {
+            let settings = Settings(defaults: nil)
+            settings.trusted = true
+            settings.keysReady = true
+            settings.mouseReady = true
+            settings.capture = true
+            let nav = SettingsNavigation()
+            let args = CommandLine.arguments
+            let size = args.contains("--compact") ? CGSize(width: 834, height: 640) : CGSize(width: 936, height: 720)
+            let homeOnly = args.contains("--home-only")
+            let window = NSWindow(
+                contentRect: CGRect(origin: .zero, size: size),
+                styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.isRestorable = false
+            window.backgroundColor = .windowBackgroundColor
+            defer { window.close() }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            func render<V: View>(_ view: V, _ file: String, _ dimensions: CGSize) async throws {
+                let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
+                host.sizingOptions = []
+                window.setContentSize(dimensions)
+                window.contentView = host
+                host.frame = CGRect(origin: .zero, size: dimensions)
+                host.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(file.hasSuffix("-snap") ? 600 : 120))
+                host.layoutSubtreeIfNeeded()
+                if file.hasSuffix("-snap") {
+                    func finish(_ v: NSView) {
+                        if let sample = v as? PickerView {
+                            sample.stopFlight()
+                            sample.updateLayer()
+                        }
+                        for child in v.subviews { finish(child) }
+                    }
+                    finish(host)
+                }
+                host.displayIfNeeded()
+                try await save(window, as: directory.appendingPathComponent(file + ".png"), viewOnly: true)
+            }
+            print("Locale", L10n.resources.preferredLocalizations.first ?? "?", L10n.brand, Pane.home.title)
+            for mode in [Appearance.light, Appearance.dark] {
+                try saveLandscape(mode, to: directory)
+                settings.options.appearance = mode
+                let scheme: ColorScheme = mode == .light ? .light : .dark
+                let name = mode == .light ? "light-" : "dark-"
+                window.appearance = mode.value
+                for pane in Pane.allCases where !homeOnly || pane == .home {
+                    nav.pane = pane
+                    try await render(
+                        SettingsView(settings: settings, navigation: nav).environment(\.colorScheme, scheme),
+                        name + pane.file, size)
+                }
+                if !homeOnly {
+                    let menu = StatusPopover(
+                        settings: settings, library: settings.library, focused: "Finder",
+                        run: { _ in }, show: { _ in }, recall: { _ in })
+                    try await render(
+                        menu.environment(\.colorScheme, scheme).frame(maxHeight: .infinity, alignment: .top),
+                        name + "menu", .init(width: 314, height: 413))
+                    try await render(
+                        HelpSheet().environment(\.colorScheme, scheme), name + "help", .init(width: 595, height: 592))
+                }
+            }
+        }
+
         static func run(directory: URL) async throws {
+            if CommandLine.arguments.contains("--offscreen") {
+                try await renderOffscreen(directory: directory)
+                return
+            }
             let activity = ProcessInfo.processInfo.beginActivity(
                 options: .userInitiatedAllowingIdleSystemSleep,
                 reason: "Settings visual tests")
@@ -140,13 +227,7 @@
             }
             print("App active=\(NSApp.isActive) settings key=\(window.isKeyWindow)")
             for mode in [Appearance.light, Appearance.dark] {
-                let coast = ImageRenderer(
-                    content: IsleLandscape(night: mode == .dark).frame(width: 896, height: 378))
-                coast.scale = 2
-                if let cg = coast.cgImage {
-                    try NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?.write(
-                        to: directory.appendingPathComponent(mode == .dark ? "night.png" : "day.png"))
-                }
+                try saveLandscape(mode, to: directory)
                 settings.options.appearance = mode
                 window.appearance = mode.value
                 for pane in Pane.allCases {

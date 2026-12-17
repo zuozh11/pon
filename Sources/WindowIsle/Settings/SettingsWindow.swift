@@ -55,7 +55,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window.contentMinSize = NSSize(width: 834, height: 640)
         window.contentMaxSize = NSSize(width: 1120, height: 1400)
         window.setFrame(rect, display: false)
-        if !gallery { window.setFrameAutosaveName("WindowIsle.settings") }
+        if !gallery { window.setFrameAutosaveName("Pull.settings") }
         window.delegate = self
         self.window = window
         if !gallery {

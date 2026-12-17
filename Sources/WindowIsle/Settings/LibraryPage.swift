@@ -51,6 +51,7 @@ struct LibraryPage: View {
                             .padding(.top, 5)
                         Text(L10n.text("settings.library.empty.detail"))
                             .lineSpacing(4).multilineTextAlignment(.center).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Button(L10n.text("settings.library.choose")) { creating = true }.disabled(!settings.running)
                             .padding(.top, 4)
                     }.frame(maxWidth: .infinity).padding(.vertical, 36)

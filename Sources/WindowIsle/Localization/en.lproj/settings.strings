@@ -80,7 +80,7 @@
 "settings.guide.undo" = "Undo a whole layout from the menu bar. Choose “%@” to fill the display with one window, then choose it again to restore the previous proportions.";
 
 "settings.general.waiting" = "Waiting to Take Over";
-"settings.general.takeover" = "Take Over Temporarily";
+"settings.general.takeover" = "Take Over and Remember";
 "settings.general.check" = "Check Permissions…";
 "settings.general.startup" = "Startup and Appearance";
 "settings.general.login" = "Open at Login";
@@ -92,7 +92,7 @@
 "settings.general.legacy.detail" = "At the next launch, pause any of the three previous tools that are running. They’ll resume when you quit. Login items won’t change.";
 "settings.general.appearance" = "Appearance";
 "settings.general.accent" = "Accent color";
-"settings.general.accent.detail" = "Used for tiling previews, the 3×3 grid, and highlights in Mission Control.";
+"settings.general.accent.detail" = "Applies to Split Island, tiling previews, and the grid. With Pull Yellow, Mission Control keeps its blue selection.";
 "settings.general.animations" = "Animations";
 "settings.general.animations.reduced" = "Reduce motion is on in macOS, so animations are disabled.";
 "settings.general.animations.detail" = "Turn off to show tiles and highlights in place without animation.";
@@ -154,7 +154,7 @@
 "settings.library.display" = "Target display";
 "settings.library.create" = "Save Current Layout";
 "settings.library.empty" = "Save Your Favorite Window Layouts";
-"settings.library.empty.detail" = "Arrange your windows, then choose which ones to save.\nRestore their positions and sizes from the menu bar.";
+"settings.library.empty.detail" = "Choose which windows to save.\nRestore the layout from the menu bar.";
 "settings.library.choose" = "Choose Windows…";
 "settings.library.apply" = "Apply";
 "settings.library.rename" = "Rename…";

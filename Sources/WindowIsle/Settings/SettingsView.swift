@@ -67,7 +67,7 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let tint = Color(nsColor: settings.options.tint.color)
+        let tint = settings.options.tint.control(scheme)
         HStack(alignment: .top, spacing: 0) {
             sidebar.frame(width: 207)
             Rectangle().fill(Color.primary.opacity(0.1)).frame(width: 0.65)
@@ -111,9 +111,10 @@ struct SettingsView: View {
                 .id(navigation.pane)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(scheme == .dark ? Color(white: 0.115) : Color(red: 0.967, green: 0.97, blue: 0.98))
+            .background(scheme == .dark ? Color(white: 0.112) : Color(red: 0.972, green: 0.972, blue: 0.968))
         }
         .background(SidebarMaterial())
+        .environment(\.windowTint, settings.options.tint)
         .tint(tint).accentColor(tint)
         .ignoresSafeArea()
         .sheet(isPresented: $navigation.guide) { HelpSheet() }
@@ -124,7 +125,7 @@ struct SettingsView: View {
             HStack(spacing: 9) {
                 Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 49, height: 49)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(L10n.brand).font(.system(size: 19, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(L10n.brand).font(.system(size: 21, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.8)
                     Text(L10n.text("settings.sidebar.subtitle")).font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
@@ -172,6 +173,7 @@ struct SettingsView: View {
 }
 
 private struct PaneButton: View {
+    @Environment(\.windowTint) private var tint
     let pane: Pane
     @Binding var current: Pane
     @State private var hovering = false
@@ -182,17 +184,17 @@ private struct PaneButton: View {
         } label: {
             HStack(spacing: 11) {
                 Image(systemName: pane.icon).font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(selected ? Color.white : Color.primary.opacity(0.72))
+                    .foregroundStyle(selected ? tint.onFill : Color.primary.opacity(0.72))
                     .frame(width: 20)
                 Text(pane.title).font(.system(size: 13.5, weight: selected ? .semibold : .regular))
                     .lineLimit(1).minimumScaleFactor(0.9)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 12).frame(height: 35)
-            .foregroundStyle(selected ? Color.white : Color.primary)
+            .foregroundStyle(selected ? tint.onFill : Color.primary)
             .background {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(selected ? Color.accentColor : Color.primary.opacity(hovering ? 0.065 : 0))
+                    .fill(selected ? tint.fill : Color.primary.opacity(hovering ? 0.065 : 0))
             }
             .contentShape(Rectangle())
         }
@@ -237,14 +239,14 @@ private struct HomePage: View {
             }
             GestureStudio(animate: settings.options.animate, active: navigation.visible)
             GroupLabel(L10n.text("settings.home.features")) {
-                jump(.motion, L10n.text("settings.home.move"), .blue, $settings.options.controlDrag)
+                jump(.motion, L10n.text("settings.home.move"), settings.options.tint == .pull ? Tint.graphite : .blue, $settings.options.controlDrag)
                 Rule()
                 jump(
-                    .snap, L10n.text("settings.home.tile"), .teal, $settings.options.island,
+                    .snap, L10n.text("settings.home.tile"), settings.options.tint == .pull ? Tint.pull.fill : .teal, $settings.options.island,
                     title: L10n.text("settings.home.island"))
                 Rule()
                 jump(
-                    .mission, L10n.text("settings.home.switch"), .indigo, $settings.options.commandTab,
+                    .mission, L10n.text("settings.home.switch"), settings.options.tint == .pull ? Tint.graphite : .indigo, $settings.options.commandTab,
                     title: L10n.text("settings.home.switcher"))
             }
         }
@@ -261,7 +263,8 @@ private struct HomePage: View {
                 HStack(spacing: 13) {
                     Image(systemName: pane.icon)
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(.white).frame(width: 32, height: 32)
+                        .foregroundStyle(settings.options.tint == .pull && pane == .snap ? Tint.graphite : Color.white)
+                        .frame(width: 32, height: 32)
                         .background(color.gradient, in: RoundedRectangle(cornerRadius: 8.3, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(title ?? pane.title).font(.system(size: 13.5, weight: .medium))
@@ -272,7 +275,7 @@ private struct HomePage: View {
                         .foregroundStyle(.tertiary)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel(L10n.text("settings.home.open", pane.title))
-            Toggle(pane.title, isOn: value).labelsHidden().toggleStyle(.switch).controlSize(.small)
+            Toggle(pane.title, isOn: value).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(settings.options.tint.fill)
                 .accessibilityLabel(title ?? pane.title)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
@@ -285,7 +288,7 @@ private struct AboutPage: View {
         VStack(spacing: 21) {
             VStack(spacing: 8) {
                 Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 120, height: 120)
-                Text(L10n.brand).font(.system(size: 23, weight: .bold))
+                Text(L10n.brand).font(.system(size: 24, weight: .bold, design: .rounded))
                 Text(L10n.text("settings.about.version", UI.version)).foregroundStyle(.secondary).font(
                     .system(size: 12))
             }.padding(.vertical, 13).frame(maxWidth: .infinity)
@@ -351,7 +354,7 @@ private struct DiagnosticsButton: View {
     }
 }
 
-private struct HelpSheet: View {
+struct HelpSheet: View {
     @Environment(\.dismiss) var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {

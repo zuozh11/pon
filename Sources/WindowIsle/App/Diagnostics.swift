@@ -3,6 +3,8 @@ import AppKit
 @MainActor
 enum Diagnostics {
     static func preflight() {
+        let language = L10n.resources.preferredLocalizations.first ?? "unknown"
+        print("App=\(L10n.brand) language=\(language) home=\(Pane.home.title)")
         let trusted = AXIsProcessTrusted()
         let filter =
             trusted

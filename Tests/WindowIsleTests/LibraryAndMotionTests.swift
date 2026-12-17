@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import WindowIsle
+@testable import Pull
 
 final class LibraryAndMotionTests: XCTestCase {
     private let area = CGRect(x: -1520, y: -960, width: 1500, height: 928)
@@ -105,7 +105,7 @@ final class LibraryAndMotionTests: XCTestCase {
             id: .init(pid: 300, number: 4567), name: "Notes", bundle: "test.notes",
             rect: area, title: "private document title")
         original.library.save(name: "Writing", choices: [choice], area: area, spacing: 10)
-        let bytes = try XCTUnwrap(defaults.data(forKey: "WindowIsle.layouts.v1"))
+        let bytes = try XCTUnwrap(defaults.data(forKey: "Pull.layouts.v1"))
         let text = try XCTUnwrap(String(data: bytes, encoding: .utf8))
         XCTAssertFalse(text.contains(choice.title))
         XCTAssertFalse(text.contains("4567"))

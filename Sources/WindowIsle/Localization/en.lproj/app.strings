@@ -2,6 +2,7 @@
 "app.appearance.light" = "Light";
 "app.appearance.dark" = "Dark";
 
+"app.tint.pull" = "Pull Yellow";
 "app.tint.sea" = "Ocean";
 "app.tint.iris" = "Iris";
 "app.tint.lagoon" = "Lagoon";

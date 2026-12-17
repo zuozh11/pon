@@ -47,28 +47,28 @@ private struct IslandScene {
             Self.background,
             with: wash(
                 [
-                    tint(0x2876da, 0x070e34), tint(0x7cd7fd, 0x192a76),
-                    tint(0xffc7be, 0x5a66bd), tint(0xff8361, 0xe48bc2),
+                    tint(0xffd65a, 0x101323), tint(0xffe9a5, 0x242b46),
+                    tint(0xffd085, 0x736073), tint(0xffa256, 0xf5a14a),
                 ], 330, -5, 340, 147))
         g.fill(
             Self.background,
             with: .radialGradient(
                 Gradient(colors: [
-                    tint(0xffce85, 0x4dbafa), tint(0xff9c67, 0x4597ed, 0.68),
-                    tint(0xfba2a1, 0x3966d6, 0.3), .clear,
+                    tint(0xfff4ae, 0xf9c34a), tint(0xffb94b, 0xb9883a, 0.68),
+                    tint(0xff9064, 0x9a814d, 0.3), .clear,
                 ]), center: CGPoint(x: 95, y: 115), startRadius: 19, endRadius: 266))
 
         if night {
             g.fill(Self.stars, with: .color(.white.opacity(0.78)))
         } else {
-            g.fill(Self.birds, with: .color(tint(0x4b3360, 0xffffff, 0.76)))
+            g.fill(Self.birds, with: .color(tint(0x60412a, 0xffffff, 0.76)))
         }
         g.fill(
             Self.clouds,
             with: wash(
                 [
-                    tint(0xfffadd, 0x9df1ff, 0.7), .clear,
-                    tint(0xffdacd, 0xafbdff, 0.5),
+                    tint(0xfffadd, 0xead4b5, 0.7), .clear,
+                    tint(0xffdacd, 0xb7b1c9, 0.5),
                 ], 0, 0, 640, 0))
         var light = g
         let r = min(22, 19 * pow(aspect, 0.65), 42 * aspect)
@@ -77,13 +77,13 @@ private struct IslandScene {
         light.fill(
             Path(CGRect(x: -5, y: -5, width: 10, height: 10)),
             with: .radialGradient(
-                Gradient(colors: [tint(0xffdf89, 0xb9ffff, 0.78), tint(0xffb776, 0x72dcff, 0.26), .clear]),
+                Gradient(colors: [tint(0xfff2a3, 0xfff3be, 0.78), tint(0xffd074, 0xf3c675, 0.26), .clear]),
                 center: .zero, startRadius: 0, endRadius: 5))
         light.fill(
             night ? Self.moon : Self.sun,
             with: wash(
                 [
-                    tint(0xffffed, 0xfffdf3), tint(0xffed9f, 0xacf9ff),
+                    tint(0xfffffa, 0xfffef3), tint(0xfffbd0, 0xffd666),
                 ], 0, -0.4, 0, 1))
     }
 
@@ -148,60 +148,60 @@ private struct IslandScene {
             Self.seaBounds,
             with: wash(
                 [
-                    tint(0xffb99f, 0x889de6), tint(0x689deb, 0x365ebd),
-                    tint(0x26bee8, 0x154293), tint(0x0966d0, 0x071e5e),
+                    tint(0xffe49f, 0xc68c52), tint(0xa9afb1, 0x675865),
+                    tint(0x61a3b4, 0x304260), tint(0x286889, 0x11192e),
                 ], 0, 144, 0, 240))
         g.fill(
             Self.seaBounds,
             with: .radialGradient(
                 Gradient(colors: [
-                    tint(0xfff7b2, 0x94faff), tint(0xffbb8d, 0x58caff, 0.82),
-                    tint(0xff7593, 0x427af9, 0.33), .clear,
+                    tint(0xfffebf, 0xffe486), tint(0xffca68, 0xf5b84e, 0.82),
+                    tint(0xffa660, 0xeba562, 0.33), .clear,
                 ]), center: CGPoint(x: 96, y: 144), startRadius: 2, endRadius: 135))
         g.fill(
             Self.shadows,
             with: wash(
                 [
-                    tint(0x363c99, 0x08184c, 0.8),
-                    tint(0x1570ce, 0x12317a, 0.1),
+                    tint(0x6b5161, 0x201b34, 0.8),
+                    tint(0x425572, 0x343044, 0.1),
                 ], 0, 148, 0, 218))
         g.fill(
             Self.ripples,
             with: wash(
                 [
-                    tint(0xfff9ba, 0xa4e6ff, 0.54),
-                    tint(0xafffff, 0x33cafa, 0.2),
+                    tint(0xfff9ce, 0xffe897, 0.54),
+                    tint(0xe9fffb, 0x89b4c9, 0.2),
                 ], 0, 146, 0, 228))
         g.fill(
             Self.glitter,
             with: wash(
                 [
-                    tint(0xffffdb, 0xd9ffff),
-                    tint(0xffeca4, 0x64faff, 0.4),
+                    tint(0xffffdd, 0xfff6cf),
+                    tint(0xfff39b, 0xffc735, 0.4),
                 ], 0, 144, 0, 219))
         g.fill(
             Self.swell,
             with: wash(
-                [tint(0x1666db, 0x0d1f68), tint(0x19d5f6, 0x0b89c3)],
+                [tint(0x345e80, 0x192738), tint(0x6cc5c4, 0x35516d)],
                 116, 221, 545, 178))
         g.stroke(
             Self.swell,
             with: wash(
-                [.clear, tint(0x90fff7, 0x5deeff, 0.85), .clear],
+                [.clear, tint(0xecffda, 0x8fabc2, 0.85), .clear],
                 136, 0, 597, 0), lineWidth: 1.35)
         g.fill(
             Self.breaker,
             with: wash(
                 [
-                    tint(0x3cf7fd, 0x38d6ef), tint(0x1681eb, 0x10499f),
-                    tint(0x2525ac, 0x0b1652),
+                    tint(0xa2ded1, 0x3e647a), tint(0x387592, 0x1c344b),
+                    tint(0x25394b, 0x0d1224),
                 ], 320, 190, 324, 266))
         g.stroke(
             Self.breaker,
             with: wash(
                 [
-                    tint(0xdeffff, 0x71ebf9, 0.9), .clear,
-                    tint(0xbbffff, 0x7cffff, 0.78),
+                    tint(0xfffecb, 0x8fbbcc, 0.9), .clear,
+                    tint(0xfff1c7, 0xb4c9d3, 0.78),
                 ], 0, 0, 640, 0), lineWidth: 1.25)
     }
 
@@ -276,35 +276,35 @@ private struct IslandScene {
             Self.peaks,
             with: wash(
                 [
-                    tint(0xff9c81, 0x587ac4), tint(0x936fb4, 0x344493),
-                    tint(0x5b63bd, 0x292e70),
+                    tint(0xffb663, 0xb27e49), tint(0xbf7770, 0x5d5368),
+                    tint(0x695969, 0x3f3954),
                 ], 53, 0, 586, 0))
         g.fill(
             Self.ridge,
             with: wash(
                 [
-                    tint(0x4351b4, 0x101e64), tint(0x6571d2, 0x213781),
-                    tint(0xe3a6bf, 0x646fc1),
+                    tint(0x5e4b5a, 0x171a2d), tint(0xad7262, 0x38374a),
+                    tint(0xf0a564, 0x97744e),
                 ], 342, 84, 328, 146))
         g.fill(
             Self.headland,
             with: wash(
                 [
-                    tint(0x432077, 0x10103a), tint(0x2138a3, 0x10215d),
-                    tint(0x328bf2, 0x13438b),
+                    tint(0x513c3e, 0x0f1323), tint(0x313449, 0x162336),
+                    tint(0x37546b, 0x2f3746),
                 ], 548, 52, 561, 159))
         g.fill(
             Self.faces,
             with: wash(
                 [
-                    tint(0xffb388, 0x78b3fe), tint(0xba759d, 0x435bb8),
-                    tint(0x5566c4, 0x253d89),
+                    tint(0xffd075, 0xfbb445), tint(0xb26b49, 0x815138),
+                    tint(0x635361, 0x413743),
                 ], 557, 47, 583, 133))
-        g.fill(Self.rockShadows, with: wash([tint(0x191154, 0x03082b, 0.66), .clear], 578, 67, 589, 144))
+        g.fill(Self.rockShadows, with: wash([tint(0x1e1928, 0x080b13, 0.66), .clear], 578, 67, 589, 144))
         g.fill(
             Self.foreground,
             with: wash(
-                [tint(0x1b1456, 0x040824), tint(0x143789, 0x0a1851)],
+                [tint(0x1c1b24, 0x080a12), tint(0x292b39, 0x111526)],
                 0, 87, 0, 165))
     }
 

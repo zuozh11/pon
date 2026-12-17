@@ -23,6 +23,7 @@ enum Appearance: String, Codable, CaseIterable {
 }
 
 enum Tint: String, Codable, CaseIterable {
+    case pull
     case sea = "海蓝"
     case iris = "鸢紫"
     case lagoon = "湖绿"
@@ -30,6 +31,7 @@ enum Tint: String, Codable, CaseIterable {
     case system = "系统"
     var title: String {
         switch self {
+        case .pull: L10n.text("app.tint.pull")
         case .sea: L10n.text("app.tint.sea")
         case .iris: L10n.text("app.tint.iris")
         case .lagoon: L10n.text("app.tint.lagoon")
@@ -39,6 +41,7 @@ enum Tint: String, Codable, CaseIterable {
     }
     var color: NSColor {
         switch self {
+        case .pull: return NSColor(srgbRed: 1, green: 0.82, blue: 0.17, alpha: 1)
         case .sea: return NSColor(srgbRed: 0.10, green: 0.48, blue: 0.96, alpha: 1)
         case .iris: return NSColor(srgbRed: 0.48, green: 0.36, blue: 0.94, alpha: 1)
         case .lagoon: return NSColor(srgbRed: 0.02, green: 0.58, blue: 0.54, alpha: 1)
@@ -63,7 +66,7 @@ enum EdgeWidth: Int, Codable, CaseIterable {
 
 struct Preferences: Equatable, Codable {
     var appearance = Appearance.system
-    var tint = Tint.sea
+    var tint = Tint.pull
     var animate = true
     var controlDrag = true
     var grid = true
@@ -147,7 +150,7 @@ struct Preferences: Equatable, Codable {
 
 @MainActor
 final class Settings: ObservableObject {
-    nonisolated static let key = "WindowIsle.preferences.v1"
+    nonisolated static let key = "Pull.preferences.v1"
     private let defaults: UserDefaults?
     let library: LayoutLibrary
     @Published var options: Preferences {

@@ -67,7 +67,7 @@ final class OverviewHUD {
                 }
             }
             if options.blueSelection, let selected {
-                marks[.selection] = Mark(frame: selected, art: .selection(options.tint))
+                marks[.selection] = Mark(frame: selected, art: .selection(options.tint == .pull ? .sea : options.tint))
             }
             if badges {
                 for item in items {
@@ -86,7 +86,7 @@ final class OverviewHUD {
             if options.arrowPair, let pair, selected != nil, let selection {
                 let frame = CGRect(x: area.width / 2 - 110, y: area.height - 110, width: 220, height: 78)
                 let source = origin.map(icon) ?? fallbackIcon
-                marks[.pair] = Mark(frame: frame, art: .pair(pair, source, icon(selection), options.tint))
+                marks[.pair] = Mark(frame: frame, art: .pair(pair, source, icon(selection), options.tint == .pull ? .sea : options.tint))
             }
             guard !marks.isEmpty || panels[id] != nil else { continue }
             let panel = panels[id] ?? OverviewPanel(screen: screen)

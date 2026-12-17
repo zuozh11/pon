@@ -7,7 +7,7 @@ if [[ "${1:-}" != "--live" ]]; then
     echo '需提前启动正式版本，使用单屏与默认操作设置。将打开专用测试窗口、移动鼠标、发送按键。'
     exit 2
 fi
-codesign --verify --strict /Applications/WindowIsle.app
+codesign --verify --strict /Applications/Pull.app
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 Scripts/Fixtures/build.sh "$work"

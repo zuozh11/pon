@@ -9,13 +9,13 @@ esac
 swift test
 for script in Scripts/*.sh Scripts/*.command Scripts/Fixtures/*.sh; do bash -n "$script"; done
 Scripts/build.sh release
-app="$PWD/out/release/WindowIsle.app"
+app="${PULL_OUTPUT_ROOT:-$PWD/out}/release/Pull.app"
 plutil -lint "$app/Contents/Info.plist"
 codesign --verify --strict --verbose=2 "$app"
 [[ "${1:-}" == --live ]] || exit 0
 
 # Never direct the gestures at a real user's window. Run in an unlocked session
-# with no other interaction and quit the installed WindowIsle copy first.
+# with no other interaction and quit the installed Pull copy first.
 echo '开始桌面回放，会临时暂停三款旧工具并打开专用测试窗口。'
 Scripts/check-live.sh --isolate
 Scripts/check-live.sh --isolate --interface
@@ -25,5 +25,5 @@ Scripts/check-live.sh --isolate --overview-actions
 Scripts/check-live.sh --isolate --system-input
 Scripts/check-live.sh --isolate --system-input --stress-chords
 Scripts/check-live.sh --isolate --system-input --stress-space
-WINDOWISLE_TEST_MODE=lab Scripts/check-live.sh --isolate --system-input --benchmark --queued-release
+PULL_TEST_MODE=lab Scripts/check-live.sh --isolate --system-input --benchmark --queued-release
 echo '全部验收通过。'

@@ -12,12 +12,14 @@
         private let area = CGRect(x: 0, y: 0, width: 896, height: 378)
         private let a = CGRect(x: 144, y: 48, width: 399, height: 239)
         private let b = CGRect(x: 439, y: 107, width: 352, height: 224)
-        private let tint = Tint.sea.color
+        private let tint = Tint.pull.color
+        private let darkInk = NSColor(srgbRed: 0.07, green: 0.094, blue: 0.16, alpha: 1)
+        private let useChinese = L10n.resources.preferredLocalizations.first?.lowercased().hasPrefix("zh") == true
         private let grid = ResizeRegionPreviewView()
         private let picker = PickerView()
         private let landing = LandingSurface(frame: .zero)
-        private lazy var favorites = Gallery.sampleScenes(in: area)
-        private lazy var island = Island.near(.init(x: 447, y: 108), in: area, favorites: 3)
+        private lazy var favorites = sampleLayouts()
+        private lazy var island = Island.near(.init(x: 447, y: 108), in: area, favorites: favorites.count)
         private let frameRate = 60
         private let canvas = CGContext(
             data: nil, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 1920 * 4,
@@ -25,6 +27,27 @@
             bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)!
         private var windows: [String: NSImage] = [:]
         private lazy var coast: [NSImage] = [backdrop(night: false), backdrop(night: true)]
+
+        private func copy(_ zh: String, _ en: String) -> String {
+            useChinese ? zh : en
+        }
+
+        private func sampleLayouts() -> [SavedLayout.Match] {
+            let scenes: [(name: String, apps: [String])] = [
+                (copy("并肩阅读", "Reading"), [copy("预览", "Preview"), copy("备忘录", "Notes")]),
+                (copy("写代码", "Coding"), ["IDEA", "Codex", "Chrome"]),
+                (copy("整理照片", "Photo Library"), [copy("照片", "Photos"), copy("访达", "Finder")]),
+            ]
+            return zip(Gallery.sampleScenes(in: area), scenes).map { match, scene in
+                var layout = match.layout
+                layout.name = scene.name
+                let windows = zip(match.windows, scene.apps).map { window, name in
+                    SavedLayout.Candidate(id: window.id, name: name, bundle: window.bundle, rect: window.rect)
+                }
+                return SavedLayout.Match(layout: layout, windows: windows, source: match.source)
+            }
+        }
+
         private func backdrop(night: Bool) -> NSImage {
             let render = ImageRenderer(
                 content: IsleLandscape(night: night).frame(width: area.width, height: area.height))
@@ -93,12 +116,20 @@
                 shape.stroke()
             }
         }
+        private func textWidth(_ value: String, size: CGFloat, weight: NSFont.Weight) -> CGFloat {
+            (value as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight)]).width
+        }
         private func label(
             _ value: String, at p: CGPoint, size: CGFloat, weight: NSFont.Weight, color: NSColor,
-            center: Bool = false
+            center: Bool = false, maxWidth: CGFloat? = nil
         ) {
+            var fontSize = size
+            if let maxWidth {
+                let width = textWidth(value, size: size, weight: weight)
+                if width > maxWidth { fontSize = (size * maxWidth / width).rounded(.down) }
+            }
             let style: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: color,
+                .font: NSFont.systemFont(ofSize: fontSize, weight: weight), .foregroundColor: color,
             ]
             let dimensions = (value as NSString).size(withAttributes: style)
             (value as NSString).draw(
@@ -158,27 +189,26 @@
                 night
                 ? NSColor(srgbRed: 0.046, green: 0.064, blue: 0.11, alpha: 1)
                 : NSColor(srgbRed: 0.967, green: 0.975, blue: 0.993, alpha: 1)
-            let ink = night ? NSColor.white : NSColor(srgbRed: 0.07, green: 0.094, blue: 0.16, alpha: 1)
+            let ink = night ? NSColor.white : darkInk
             paper.setFill()
             CGRect(origin: .zero, size: size).fill()
             image(UI.icon, CGRect(x: 27, y: 13, width: 54, height: 54))
-            label("窗屿", at: .init(x: 87, y: 40), size: 23, weight: .bold, color: ink)
+            label(L10n.brand, at: .init(x: 87, y: 40), size: 23, weight: .bold, color: ink)
+            let subtitleX = 87 + textWidth(L10n.brand, size: 23, weight: .bold) + 14
             label(
-                "WindowIsle", at: .init(x: 147, y: 41), size: 16, weight: .medium,
-                color: ink.withAlphaComponent(0.55))
-            label(
-                "·  操作演示", at: .init(x: 246, y: 41), size: 14, weight: .medium, color: ink.withAlphaComponent(0.54))
-            for (i, lesson) in Lesson.allCases.enumerated() {
-                let x = 646.0 + 102 * CGFloat(i)
+                copy("操作演示", "Gesture Demo"), at: .init(x: subtitleX, y: 41), size: 15, weight: .medium,
+                color: ink.withAlphaComponent(0.65))
+            var trailing = stage.maxX
+            for (i, lesson) in Lesson.allCases.enumerated().reversed() {
+                let title = lesson.rawValue
+                let width = max(92, ceil(textWidth(title, size: 16, weight: .semibold)) + 28)
+                let tab = CGRect(x: trailing - width, y: 22, width: width, height: 36)
                 let active = i == chapter
-                if active {
-                    chip(
-                        .init(x: x - 46, y: 22, width: 92, height: 36), 18,
-                        color: tint.withAlphaComponent(night ? 0.26 : 0.12))
-                }
+                if active { chip(tab, 18, color: tint) }
                 label(
-                    lesson.rawValue, at: .init(x: x, y: 40), size: 16, weight: active ? .semibold : .medium,
-                    color: active ? (night ? .white : tint) : ink.withAlphaComponent(0.50), center: true)
+                    title, at: tab.center, size: 16, weight: active ? .semibold : .medium,
+                    color: active ? darkInk : ink.withAlphaComponent(0.65), center: true)
+                trailing = tab.minX - 10
             }
             var line = ("", "")
             group {
@@ -194,10 +224,7 @@
                     line = mission(t)
                 }
             }
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 16.5, weight: .semibold)
-            ]
-            let width = 28 + (line.0 as NSString).size(withAttributes: attributes).width
+            let width = 28 + textWidth(line.0, size: 16.5, weight: .semibold)
             chip(
                 .init(x: 32, y: 479, width: width, height: 38), 11,
                 color: night ? NSColor(white: 1, alpha: 0.12) : .white,
@@ -205,9 +232,13 @@
             label(
                 line.0, at: .init(x: 32 + width / 2, y: 498), size: 16.5, weight: .semibold, color: ink,
                 center: true)
-            label(line.1, at: .init(x: 48 + width, y: 498), size: 19, weight: .medium, color: ink)
+            let captionX = 48 + width
+            let progressX = stage.maxX - 117
+            label(
+                line.1, at: .init(x: captionX, y: 498), size: 19, weight: .medium, color: ink,
+                maxWidth: progressX - captionX - 20)
             for i in 0..<3 {
-                let x = 811.0 + Double(i) * 41
+                let x = progressX + CGFloat(i) * 41
                 chip(.init(x: x, y: 496, width: 35, height: 4), 2, color: ink.withAlphaComponent(0.12))
                 let w = i < chapter ? 35 : i == chapter ? max(0, t / 8 * 35) : 0
                 if w > 0 { chip(.init(x: x, y: 496, width: w, height: 4), 2, color: tint) }
@@ -267,11 +298,12 @@
                         CGRect(x: right.midX - 140 + 20 * (1 - f), y: right.midY - 112, width: 280, height: 170),
                         gallery: true)
                     label(
-                        "相册     1 / 2", at: .init(x: right.midX, y: right.midY + 81), size: 18, weight: .semibold,
-                        color: .white, center: true)
+                        copy("相册     1 / 2", "Photos     1 / 2"), at: .init(x: right.midX, y: right.midY + 81),
+                        size: 18, weight: .semibold, color: .white, center: true)
                     label(
-                        "Tab 换一个    松手一起放入", at: .init(x: right.midX, y: right.midY + 111), size: 14,
-                        weight: .medium, color: .white.withAlphaComponent(0.82), center: true)
+                        copy("Tab 换一个    松手一起放入", "Tab to cycle    Release to tile both"),
+                        at: .init(x: right.midX, y: right.midY + 111), size: 14, weight: .medium,
+                        color: .white.withAlphaComponent(0.82), center: true, maxWidth: 280)
                 }
             }
             if t > 5.4 {
@@ -284,11 +316,25 @@
                 }
             }
             pointer(cursor, held: (0.47...4.86).contains(t) || (6.6...7.2).contains(t))
-            if t < 2.0 { return ("⌃  拖动", "按住 Control，从窗口中央拖向左边缘。") }
-            if t < 3.34 { return ("贴边", "现在松手，只吸附这一扇。") }
-            if t < 4.86 { return ("Tab", "保持拖动，轻按 Tab 预览搭档。用 ⇧Tab 往回挑。") }
-            if t < 6.05 { return ("松开鼠标", "两扇窗一起落位。") }
-            return ("拖动白条", "沿着中缝调整两扇窗的比例。")
+            if t < 2.0 {
+                return (
+                    L10n.text("gestures.key.drag"),
+                    copy("按住 Control，从窗口中央拖向左边缘。", "Hold Control and drag from the window’s center to the left edge."))
+            }
+            if t < 3.34 {
+                return (copy("贴边", "At the Edge"), copy("现在松手，只吸附这一扇。", "Release now to snap just this window."))
+            }
+            if t < 4.86 {
+                return (
+                    "Tab",
+                    copy("保持拖动，轻按 Tab 预览搭档。用 ⇧Tab 往回挑。", "While dragging, press Tab for a Partner or ⇧Tab to go back."))
+            }
+            if t < 6.05 {
+                return (L10n.text("gestures.key.release"), copy("两扇窗一起落位。", "Both windows snap into place."))
+            }
+            return (
+                copy("拖动白条", "Drag Divider"),
+                copy("沿着中缝调整两扇窗的比例。", "Drag the white divider to resize both windows."))
         }
 
         private func islandPointer(_ t: Double) -> CGPoint {
@@ -304,7 +350,7 @@
                 (5.15, 0.37, center(2)),
                 (
                     5.74, 0.34,
-                    .init(x: island.frame.minX + island.shelf[0].midX, y: island.frame.minY + island.shelf[0].midY)
+                    .init(x: island.frame.minX + island.shelf[0].minX + 27, y: island.frame.minY + island.shelf[0].midY)
                 ),
             ]
             for (start, duration, next) in path { p = mix(p, next, progress(t, start, duration)) }
@@ -359,11 +405,29 @@
                 }
             }
             pointer(p, held: (0.32...6.57).contains(t))
-            if t < 1.3 { return ("⌃  拖动", "从窗口中央起拖，指针留在屏幕中间。") }
-            if t < 2.94 { return ("空格", "轻按空格，随手岛就在指针旁展开。") }
-            if t < 5.62 { return ("滑过布局", "选中一格，预览会跟着指针切换。") }
-            if t < 6.57 { return ("我的收藏", "拖到收藏名称上，预览整组布局。") }
-            return ("松开鼠标", "恢复这组窗口的位置和比例。")
+            if t < 1.3 {
+                return (
+                    L10n.text("gestures.key.drag"),
+                    copy("从窗口中央起拖，指针留在屏幕中间。", "Drag from the window’s center toward mid-screen."))
+            }
+            if t < 2.94 {
+                return (
+                    L10n.text("gestures.key.space"),
+                    copy("轻按空格，随手岛就在指针旁展开。", "Press Space to open Quick Island next to the pointer."))
+            }
+            if t < 5.62 {
+                return (
+                    copy("滑过布局", "Preview Tiles"),
+                    copy("选中一格，预览会跟着指针切换。", "Move across the tiles to preview each position."))
+            }
+            if t < 6.57 {
+                return (
+                    copy("我的收藏", "Saved Layouts"),
+                    copy("拖到收藏名称上，预览整组布局。", "Drag over a layout to preview it."))
+            }
+            return (
+                L10n.text("gestures.key.release"),
+                copy("恢复这组窗口的位置和比例。", "Restore the size and position of each window."))
         }
 
         private func mission(_ t: Double) -> (String, String) {
@@ -383,33 +447,57 @@
                     OverviewHUD.sample(in: origin, origin: true)
                     OverviewHUD.sample(in: picked, origin: false)
                     let rim = NSBezierPath(roundedRect: picked.insetBy(dx: -2, dy: -2), xRadius: 12, yRadius: 12)
-                    tint.setStroke()
+                    let blue = Tint.sea.color
+                    blue.setStroke()
                     rim.lineWidth = 3
                     rim.stroke()
-                    for (frame, text, color) in [(origin, "出发窗口", NSColor.orange), (picked, "选中窗口", tint)] {
-                        chip(.init(x: frame.midX - 48, y: frame.maxY - 14, width: 96, height: 33), 10, color: color)
+                    let badges = [
+                        (origin, copy("出发窗口", "Original"), NSColor.orange, darkInk),
+                        (picked, copy("选中窗口", "Selected"), blue, NSColor.white),
+                    ]
+                    for (frame, text, color, foreground) in badges {
+                        let width = max(96, textWidth(text, size: 15, weight: .semibold) + 24)
+                        chip(
+                            .init(x: frame.midX - width / 2, y: frame.maxY - 14, width: width, height: 33),
+                            10, color: color)
                         label(
                             text, at: .init(x: frame.midX, y: frame.maxY + 2), size: 15, weight: .semibold,
-                            color: .white, center: true)
+                            color: foreground, center: true)
                     }
                     if t > 3.50 {
-                        let plate = CGRect(x: area.midX - 97, y: area.maxY - 82, width: 194, height: 65)
+                        let hint = copy("松开 ⌘ 并排", "Release ⌘ to tile")
+                        let width = max(194, 94 + textWidth(hint, size: 16, weight: .semibold))
+                        let plate = CGRect(x: area.midX - width / 2, y: area.maxY - 82, width: width, height: 65)
                         chip(plate, 15, color: NSColor(white: 0.08, alpha: 0.95))
-                        chip(.init(x: plate.minX + 12, y: plate.minY + 10, width: 22, height: 45), 5, color: tint)
+                        chip(.init(x: plate.minX + 12, y: plate.minY + 10, width: 22, height: 45), 5, color: blue)
                         chip(
                             .init(x: plate.minX + 37, y: plate.minY + 10, width: 22, height: 45), 5,
                             color: NSColor(white: 0.34, alpha: 1))
                         label(
-                            "松开 ⌘ 并排", at: .init(x: plate.minX + 76, y: plate.midY), size: 16, weight: .semibold,
+                            hint, at: .init(x: plate.minX + 76, y: plate.midY), size: 16, weight: .semibold,
                             color: .white)
                     }
                 }
             }
             pointer(t < 1.25 ? a.center : CGPoint(x: 647, y: 171))
-            if t < 1.45 { return ("⌘ Tab", "轻按切到上一扇窗，按住 ⌘ 进入原生调度中心。") }
-            if t < 3.5 { return ("Tab", "暖光标记出发窗口，蓝色标记要去的窗口。") }
-            if t < 5.85 { return ("⌘  ←", "按住 ⌘ 再按左方向键，把选中的窗口放在左边。") }
-            return ("松开 ⌘", "两窗并排。需要还原时，从菜单栏点「撤销」。")
+            if t < 1.45 {
+                return (
+                    "⌘ Tab",
+                    copy("轻按切到上一扇窗，按住 ⌘ 进入原生调度中心。", "Tap to switch back. Keep holding ⌘ to open Mission Control."))
+            }
+            if t < 3.5 {
+                return (
+                    "Tab",
+                    copy("暖光标记出发窗口，蓝色标记要去的窗口。", "A warm glow marks the original window. Blue marks the next one."))
+            }
+            if t < 5.85 {
+                return (
+                    "⌘  ←",
+                    copy("按住 ⌘ 再按左方向键，把选中的窗口放在左边。", "Hold ⌘ and press ← to tile the selected window on the left."))
+            }
+            return (
+                L10n.text("gestures.key.releaseCommand"),
+                copy("两窗并排。需要还原时，从菜单栏点「撤销」。", "Windows tiled. Choose Undo in the menu bar to restore them."))
         }
     }
 #endif

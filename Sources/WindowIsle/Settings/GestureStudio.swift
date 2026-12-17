@@ -42,6 +42,7 @@ enum Lesson: CaseIterable {
 }
 
 struct GestureStudio: View {
+    @Environment(\.windowTint) private var tint
     @Environment(\.colorScheme) var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var animate: Bool
@@ -83,7 +84,7 @@ struct GestureStudio: View {
                                     playing = false
                                     stage = i
                                 } label: {
-                                    Capsule().fill(i <= stage ? Color.accentColor : Color.secondary.opacity(0.25))
+                                    Capsule().fill(i <= stage ? tint.fill : Color.secondary.opacity(0.25))
                                         .frame(width: 19, height: 4).padding(.vertical, 9)
                                         .contentShape(Rectangle())
                                 }
@@ -213,7 +214,7 @@ struct DemoDesktop: View {
                             .foregroundStyle(.white)
                             .frame(width: 33, height: 33)
                             .background(
-                                (index == 0 ? Color.orange : Color.blue).gradient,
+                                (index == 0 ? Tint.pull.fill : Color.blue).gradient,
                                 in: RoundedRectangle(cornerRadius: 8)
                             )
                             .shadow(radius: 4)

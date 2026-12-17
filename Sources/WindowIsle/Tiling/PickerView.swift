@@ -83,7 +83,11 @@ final class PickerView: NSView {
                 return
             }
             self.needsDisplay = true
-            if CACurrentMediaTime() >= self.trailEnds || self.window?.isVisible != true {
+            // A hidden settings window can stop receiving updates mid-reveal.
+            // Always leave a complete grid for the next time it is displayed.
+            if self.sampleMode && self.window?.isVisible != true {
+                self.stopFlight()
+            } else if CACurrentMediaTime() >= self.trailEnds || self.window?.isVisible != true {
                 timer.invalidate()
                 self.clock = nil
             }

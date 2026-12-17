@@ -2,7 +2,7 @@
     import AppKit
 
     extension LiveChecks {
-        /// This mode saves only WindowIsle NSViews. Both candidate sets are limited
+        /// This mode saves only Pull NSViews. Both candidate sets are limited
         /// to our purpose-built fixture bundles. Never capture an entire display.
         func verifyOverlays(_ first: Window, _ second: Window, root: URL) async throws {
             guard let a = first.target, let b = second.target else { return check(false, "missing fixture IDs") }

@@ -6,8 +6,8 @@ import Darwin
 /// configuration, permission, or installed application is rewritten.
 @MainActor
 final class LegacySession {
-    static let setting = "WindowIsle.manageLegacy"
-    private static let receipt = "WindowIsle.legacySession.v1"
+    static let setting = "Pull.manageLegacy"
+    private static let receipt = "Pull.legacySession.v1"
     private static let service = "sh.brew.cursor-resize-window"
     private static let edge = "/Applications/EdgeIsland.app"
     nonisolated private static let spoon = "/Applications/Hammerspoon.app"

@@ -2,6 +2,7 @@
 "app.appearance.light" = "浅色";
 "app.appearance.dark" = "深色";
 
+"app.tint.pull" = "Pull 黄";
 "app.tint.sea" = "海蓝";
 "app.tint.iris" = "鸢紫";
 "app.tint.lagoon" = "湖绿";

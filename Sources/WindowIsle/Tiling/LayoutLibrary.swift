@@ -95,7 +95,7 @@ struct SavedLayout: Identifiable, Equatable, Codable {
 @MainActor
 final class LayoutLibrary: ObservableObject {
     private let defaults: UserDefaults?
-    private let key = "WindowIsle.layouts.v1"
+    nonisolated static let key = "Pull.layouts.v1"
     private var liveIDs: [UUID: [WindowTarget]] = [:]
     @Published private(set) var layouts: [SavedLayout] = []
     @Published var message: String?
@@ -103,7 +103,7 @@ final class LayoutLibrary: ObservableObject {
 
     init(defaults: UserDefaults?) {
         self.defaults = defaults
-        if let data = defaults?.data(forKey: key),
+        if let data = defaults?.data(forKey: Self.key),
             let saved = try? JSONDecoder().decode([SavedLayout].self, from: data)
         {
             layouts = saved.filter {
@@ -144,7 +144,7 @@ final class LayoutLibrary: ObservableObject {
 
     private func persist() {
         message = nil
-        if let data = try? JSONEncoder().encode(layouts) { defaults?.set(data, forKey: key) }
+        if let data = try? JSONEncoder().encode(layouts) { defaults?.set(data, forKey: Self.key) }
     }
 
     func suggestions(

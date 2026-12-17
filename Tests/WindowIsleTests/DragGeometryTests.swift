@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import WindowIsle
+@testable import Pull
 
 final class DragGeometryTests: XCTestCase {
     private let screen = CGRect(x: 0, y: 30, width: 1000, height: 800)

@@ -1,5 +1,4 @@
-// Regenerate both WindowIsle assets on macOS with swift Scripts/DrawIcon.swift
-
+// Pull · regenerate both application icon files with swift Scripts/DrawIcon.swift
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -36,188 +35,185 @@ func tile() -> CGPath {
     return p
 }
 
-final class Icon {
+// Unit canvas: top left origin, 1024 × 1024. Core Graphics, no linked assets.
+func b(_ x: CGFloat, _ y: CGFloat) -> P { pt(x, y) }
+func path(_ x: CGFloat, _ y: CGFloat, _ draw: (CGMutablePath) -> Void) -> CGPath {
+    let p = CGMutablePath()
+    p.move(to: b(x, y))
+    draw(p)
+    return p
+}
+extension CGMutablePath {
+    func l(_ x: CGFloat, _ y: CGFloat) { addLine(to: b(x, y)) }
+    func q(_ a: CGFloat, _ b1: CGFloat, _ c: CGFloat, _ d: CGFloat) {
+        addQuadCurve(to: b(c, d), control: b(a, b1))
+    }
+}
+func offset(_ p: CGPath, _ x: CGFloat, _ y: CGFloat) -> CGPath {
+    var t = CGAffineTransform(translationX: x, y: y)
+    return p.copy(using: &t)!
+}
+func outline(_ path: CGPath, _ w: CGFloat, _ cap: CGLineCap = .round, _ join: CGLineJoin = .round) -> CGPath {
+    path.copy(strokingWithWidth: w, lineCap: cap, lineJoin: join, miterLimit: 6)
+}
+func mix(_ colors: [Int]) -> [CGColor] { colors.map { color($0) } }
+let white = 0xffffff
+let black = 0x000000
+final class Art {
     let g: CGContext
-    let small: Bool
     let size: Int
-
-    init(_ size: Int) {
-        self.size = size
-        small = size <= 32
-        let n = max(256, size)
+    var small: Bool { size <= 32 }
+    var tiny: Bool { size <= 16 }
+    var s: CGFloat { CGFloat(g.width) / 1024 }
+    init(_ pixels: Int) {
+        size = pixels
+        let k = pixels <= 128 ? 4 : 2
+        let n = max(320, pixels * k)
         g = CGContext(
             data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: 0, space: rgb,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         g.translateBy(x: 0, y: CGFloat(n))
         g.scaleBy(x: CGFloat(n) / 1024, y: -CGFloat(n) / 1024)
+        g.setLineCap(.round)
+        g.setLineJoin(.round)
     }
-
-    func state(_ block: () -> Void) {
+    func state(_ body: () -> Void) {
         g.saveGState()
-        block()
+        body()
         g.restoreGState()
     }
-
-    func clip(_ path: CGPath, _ block: () -> Void) {
+    func clip(_ p: CGPath, _ even: Bool = false, _ body: () -> Void) {
         state {
-            g.addPath(path)
-            g.clip()
-            block()
+            g.addPath(p)
+            g.clip(using: even ? .evenOdd : .winding)
+            body()
         }
     }
-
-    func gradient(_ colors: [CGColor], _ a: P, _ b: P) {
-        g.drawLinearGradient(
-            CGGradient(colorsSpace: rgb, colors: colors as CFArray, locations: nil)!, start: a, end: b,
-            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    func zoom(_ factor: CGFloat, _ x: CGFloat = 512, _ y: CGFloat = 512, _ body: () -> Void) {
+        state {
+            g.translateBy(x: x, y: y)
+            g.scaleBy(x: factor, y: factor)
+            g.translateBy(x: -x, y: -y)
+            body()
+        }
     }
-
-    func glow(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ n: Int, _ a: CGFloat) {
-        let center = pt(x, y)
-        g.drawRadialGradient(
-            CGGradient(colorsSpace: rgb, colors: [color(n, a), color(n, 0)] as CFArray, locations: nil)!,
-            startCenter: center, startRadius: 0, endCenter: center, endRadius: r, options: [])
+    func fill(_ p: CGPath, _ n: Int, _ a: CGFloat = 1, _ even: Bool = false) {
+        g.setFillColor(color(n, a))
+        g.addPath(p)
+        g.fillPath(using: even ? .evenOdd : .winding)
     }
-
-    func fill(_ path: CGPath, _ color: CGColor) {
-        g.addPath(path)
-        g.setFillColor(color)
-        g.fillPath()
-    }
-
-    func stroke(_ path: CGPath, _ w: CGFloat, _ color: CGColor) {
-        g.setStrokeColor(color)
+    func pen(_ p: CGPath, _ w: CGFloat, _ n: Int, _ a: CGFloat = 1) {
         g.setLineWidth(w)
-        g.addPath(path)
+        g.setStrokeColor(color(n, a))
+        g.addPath(p)
         g.strokePath()
     }
-
-    func shadow(_ path: CGPath, _ y: CGFloat, _ blur: CGFloat, _ color: CGColor, _ base: CGColor) {
+    func grad(_ cs: [CGColor], _ a: P, _ z: P, _ stops: [CGFloat]? = nil) {
+        let gradient = CGGradient(colorsSpace: rgb, colors: cs as CFArray, locations: stops)!
+        g.drawLinearGradient(
+            gradient, start: a, end: z, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    }
+    func paint(_ p: CGPath, _ c: [Int], _ a: P? = nil, _ z: P? = nil, _ stops: [CGFloat]? = nil) {
+        let r = p.boundingBoxOfPath
+        clip(p) { grad(mix(c), a ?? b(r.midX, r.minY), z ?? b(r.midX, r.maxY), stops) }
+    }
+    func radial(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ colors: [CGColor], _ stops: [CGFloat]? = nil) {
+        let c = b(x, y)
+        let grad = CGGradient(colorsSpace: rgb, colors: colors as CFArray, locations: stops)!
+        g.drawRadialGradient(
+            grad, startCenter: c, startRadius: 0, endCenter: c, endRadius: r,
+            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    }
+    func glow(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ n: Int, _ a: CGFloat) {
+        radial(x, y, r, [color(n, a), color(n, a * 0.5), color(n, 0)], [0, 0.43, 1])
+    }
+    func cast(
+        _ p: CGPath, _ dy: CGFloat, _ blur: CGFloat, _ c: Int, _ alpha: CGFloat, _ face: Int = white,
+        _ dx: CGFloat = 0, _ even: Bool = false
+    ) {
         state {
-            let s = CGFloat(g.width) / 1024
-            g.setShadow(offset: CGSize(width: 0, height: -y * s), blur: blur * s, color: color)
-            fill(path, base)
+            g.setShadow(offset: CGSize(width: s * dx, height: -s * dy), blur: s * blur, color: color(c, alpha))
+            fill(p, face, 1, even)
         }
     }
-
-    func surface() {
+    func rim(_ p: CGPath, _ w: CGFloat = 6, _ a: CGFloat = 0.9, _ z: CGFloat = 0.25, _ even: Bool = false) {
+        if small { return }
+        let r = p.boundingBoxOfPath
+        clip(p, even) {
+            clip(outline(p, w * 2)) {
+                grad(
+                    [color(white, a), color(white, 0.19 * a), color(white, 0.04), color(black, z)],
+                    b(r.midX - 0.1 * r.width, r.minY), b(r.midX + 0.1 * r.width, r.maxY), [0, 0.34, 0.64, 1])
+            }
+        }
+    }
+    func enamel(
+        _ p: CGPath, _ colors: [Int], _ side: Int, _ ink: Int, _ depth: CGFloat = 11, _ castY: CGFloat = 22,
+        _ blur: CGFloat = 30, _ opacity: CGFloat = 0.45, _ edge: CGFloat = 5
+    ) {
+        let base = offset(p, 0, depth)
+        cast(base, castY, blur, ink, opacity, side)
+        if depth > 1 { for y in 1...Int(depth) { fill(offset(p, 0, CGFloat(y)), side) } }
+        paint(p, colors)
+        rim(p, edge)
+    }
+    func tileBase(
+        _ c: [Int], _ halo: [(CGFloat, CGFloat, CGFloat, Int, CGFloat)], _ spin: CGFloat = 0.13,
+        _ reflect: CGFloat = 0.16
+    ) {
         let p = tile()
-        shadow(p, 12, 24, color(0x07102a, 0.26), color(0x1138a4))
+        cast(p, 14, 23, 0x151627, 0.225, c.last!)
         clip(p) {
-            gradient(
-                [color(0x009aff), color(0x064ce8), color(0x2527b6), color(0x0d135f)], pt(390, 110),
-                pt(646, 940))
-            glow(200, 190, 540, 0x73faff, 0.68)
-            glow(900, 330, 520, 0x442afa, 0.35)
-            glow(190, 840, 470, 0x026cff, 0.74)
-            stroke(p, 16, color(0x92eeff, 0.10))
-            state {
-                g.addPath(p)
-                g.setLineWidth(10)
-                g.replacePathWithStrokedPath()
-                g.clip()
-                gradient(
-                    [color(0xffffff, 0.7), color(0x89abff, 0.14), color(0x061149, 0.47)], pt(512, 100),
-                    pt(512, 916))
-            }
-        }
-    }
-
-    func sun(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
-        let p = rect(x - r, y - r, 2 * r, 2 * r, r)
-        glow(x, y, 2 * r, 0xffd171, 0.32)
-        shadow(p, 10, 24, color(0xc45813, 0.37), color(0xffffff))
-        clip(p) {
-            gradient(
-                [color(small ? 0xffc34a : 0xffec8a), color(0xffab35), color(0xff5f25)],
-                pt(x - r * 0.22, y - r), pt(x + r * 0.2, y + r))
-            stroke(p, 7, color(0xfffdd2, 0.65))
-        }
-    }
-
-    func window(_ pane: CGPath) {
-        let b = pane.boundingBoxOfPath
-        shadow(pane, 26, 43, color(0x031069, 0.68), color(0x7fe2ff))
-        clip(pane) {
-            gradient(
-                [color(0xffffff), color(0x7fe2ff)], pt(b.minX, b.minY), pt(b.midX, b.minY + 0.86 * b.height))
-            glow(b.midX, b.minY + 200, 220, 0xffffff, 0.58)
-            glow(b.maxX, b.minY + 100, 160, 0x54ddff, 0.28)
-            if b.midX < 512 {
-                sun(b.midX, size == 16 ? 421 : 461, small ? 100 : 90)
-            }
-            ocean()
+            grad(mix(c), b(512 - 412 * spin, 100), b(512 + 412 * spin, 924))
+            for (x, y, r, col, a) in halo { glow(x, y, r, col, a) }
             if !small {
-                stroke(pane, 21, color(0xdcffff, 0.17))
-                stroke(pane, 7, color(0xffffff, 0.79))
-            }
-            if size > 16 {
-                let radius: CGFloat = size <= 64 ? 17 : 13
-                for i in 0...2 {
-                    let x = b.minX + (small ? 48 : 65) + CGFloat(i) * (small ? 64 : size == 64 ? 49 : 40)
-                    let y = b.minY + (small ? 48 : 66)
-                    fill(
-                        rect(x - radius, y - radius, 2 * radius, 2 * radius, radius),
-                        color(0x1984eb))
+                pen(p, 31, white, reflect * 0.37)
+                clip(outline(p, 16)) {
+                    grad(
+                        [color(white, 0.68), color(white, 0.15), color(black, 0.065), color(black, 0.24)],
+                        b(482, 100), b(548, 924), [0, 0.28, 0.66, 1])
                 }
+                pen(p, 2, 0x131d39, 0.18)
             }
         }
     }
-
-    // Both panes look out onto the same continuous series of curves.
-    func ocean() {
-        func wave(_ start: CGFloat, _ control1: P, _ control2: P, _ end: CGFloat) -> CGPath {
-            let path = CGMutablePath()
-            path.move(to: pt(192, start))
-            path.addCurve(to: pt(832, end), control1: control1, control2: control2)
-            path.addLine(to: pt(832, 820))
-            path.addLine(to: pt(192, 820))
-            path.closeSubpath()
-            return path
-        }
-        let island = wave(502, pt(482, 501), pt(506, 748), 649)
-        clip(island) {
-            gradient([color(0x1f9fff), color(0x2215a8)], pt(209, 489), pt(572, 788))
-        }
-        let crest = wave(642, pt(524, 649), pt(573, 423), 437)
-        shadow(crest, 8, 28, color(0x0728bb, 0.34), color(0x1450fd))
-        clip(crest) {
-            gradient([color(0x39fffa), color(0x00c9ff), color(0x164aff)], pt(682, 416), pt(754, 808))
-            stroke(crest, 7, color(0xb5ffff, 0.62))
-        }
-        if !small {
-            let swell = wave(752, pt(548, 768), pt(645, 507), 517)
-            clip(swell) {
-                gradient([color(0x099cfc, 0.28), color(0x2246ff, 0.5)], pt(700, 480), pt(758, 780))
-                stroke(swell, 4, color(0xd0faff, 0.36))
-            }
-        }
-    }
-
-    func draw() -> CGImage {
-        surface()
-        // At 16 and 32 px, widen the center gap so the panes stay separate.
-        if size == 16 {
-            window(rect(192, 192, 256, 512, 64))
-            window(rect(576, 320, 256, 512, 64))
-        } else if small {
-            window(rect(192, 224, 288, 480, 64))
-            window(rect(544, 320, 288, 480, 64))
-        } else {
-            window(rect(209, 236, 282, 480, 64))
-            window(rect(533, 308, 282, 480, 64))
-        }
-        let image = g.makeImage()!
-        guard g.width > size else { return image }
-        let output = CGContext(
+    func save(_ url: URL) {
+        let raw = g.makeImage()!
+        let out = CGContext(
             data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: rgb,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        output.interpolationQuality = .high
-        output.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
-        return output.makeImage()!
+        out.interpolationQuality = .high
+        out.draw(raw, in: CGRect(x: 0, y: 0, width: size, height: size))
+        let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(dest, out.makeImage()!, nil)
+        precondition(CGImageDestinationFinalize(dest))
     }
 }
 
+// A raised graphite corner catches the white window.
+extension Art {
+    func pull() {
+        tileBase(
+            [0xffef68, 0xffd80f, 0xffb400],
+            [(157, 122, 615, 0xfffee4, 0.82), (832, 592, 442, 0xffaf00, 0.66), (513, 854, 630, 0xffd714, 0.51)],
+            0.58)
+        zoom(small ? 1.1 : 1) {
+            let p = outline(
+                path(327, 293) { p in
+                    p.l(567, 293)
+                    p.addCurve(to: pt(735, 454), control1: pt(669, 293), control2: pt(735, 352))
+                    p.l(735, 698)
+                }, tiny ? 146 : 127)
+            enamel(p, [0x3b3e49, 0x181a22, 0x0c0d16], 0x191018, 0xa75300, 13, 22, 32, 0.60)
+            let magnet = rect(tiny ? 231 : 254, tiny ? 428 : 445, tiny ? 346 : 331, tiny ? 346 : 331, 104)
+            enamel(magnet, [0xffffff, 0xf8fbff, 0xe4e8ef], 0xbdb7ad, 0x8c4c00, 13, 28, 31, 0.56, 7)
+            clip(magnet) {
+                glow(296, 491, 300, 0xffffff, 0.63)
+                if !small { pen(magnet, 23, white, 0.36) }
+            }
+        }
+    }
+}
 func generate() throws {
     let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Resources")
@@ -231,10 +227,9 @@ func generate() throws {
         for scale in 1...2 {
             let suffix = scale == 1 ? "" : "@2x"
             let url = set.appendingPathComponent("icon_\(points)x\(points)\(suffix).png")
-            let dest = CGImageDestinationCreateWithURL(
-                url as CFURL, UTType.png.identifier as CFString, 1, nil)!
-            CGImageDestinationAddImage(dest, Icon(points * scale).draw(), nil)
-            precondition(CGImageDestinationFinalize(dest))
+            let artwork = Art(points * scale)
+            artwork.pull()
+            artwork.save(url)
         }
     }
     let icns = temp.appendingPathComponent("AppIcon.icns")

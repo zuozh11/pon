@@ -43,18 +43,21 @@ if CommandLine.arguments.contains("--check-access") {
     }
 #endif
 
-let bundleID = Bundle.main.bundleIdentifier ?? "local.zuozhi.EdgeIsland"
+let bundleID = Bundle.main.bundleIdentifier ?? "local.zuozhi.Pull"
 let peers = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).filter {
     $0.processIdentifier != getpid() && !$0.isTerminated
 }
 let args = CommandLine.arguments
 let background = args.contains("--background") || args.contains("--status-once")
-if peers.contains(where: { $0.executableURL?.lastPathComponent == "WindowIsle" }) {
+if peers.contains(where: { $0.executableURL?.lastPathComponent == "Pull" }) {
     if !background {
         DistributedNotificationCenter.default().postNotificationName(
-            .init("local.zuozhi.WindowIsle.showSettings"), object: nil, userInfo: nil, deliverImmediately: true)
+            .init("local.zuozhi.Pull.showSettings"), object: nil, userInfo: nil, deliverImmediately: true)
     }
     exit(0)
+}
+if !args.contains("--restore-originals") && !args.contains("--status-once") {
+    Upgrade.importIfNeeded()
 }
 let delegate = ApplicationDelegate()
 app.delegate = delegate

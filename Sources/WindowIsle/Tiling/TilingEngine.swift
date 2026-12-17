@@ -4,7 +4,7 @@ import AppKit
 final class TilingEngine {
     /// Ordinary clicks have already reached their app. Reading AX here on the
     /// main run loop would still hold up unrelated key taps in a slow app.
-    private static let lookup = DispatchQueue(label: "WindowIsle.passive-hit", qos: .userInitiated)
+    private static let lookup = DispatchQueue(label: "Pull.passive-hit", qos: .userInitiated)
     @MainActor private final class Press {
         var point: CGPoint?
         var release: CGPoint?
