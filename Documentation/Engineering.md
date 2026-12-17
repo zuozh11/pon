@@ -38,6 +38,8 @@ SwiftPM 产品与可执行文件名为 Pull。源码沿用 `Sources/WindowIsle` 
 
 日常改动遵循[贡献指南](../CONTRIBUTING.md)。PR 的 CI 使用 Xcode 27 运行 `swift test`。不要给外部 PR 提供签名凭据、桌面权限或自托管的个人 Mac。正式打包在确认过的提交上单独进行。
 
+合并自己提交的 PR 时，先确认仓库的 `git config --local user.email` 是本人 GitHub 隐私邮箱。GitHub 合并时可能使用账户邮箱，可用 `gh pr merge <编号> --squash --author-email "$(git config --local user.email)" --match-head-commit <已验证的提交哈希>` 指定邮箱和已检查的版本。合并外部 PR 时保留贡献者身份。
+
 根目录的 [LICENSE](../LICENSE) 随应用一起打包。发布时从验证过的 `main` 提交创建 `vX.Y.Z` 标签，再用该标签创建 GitHub Release。
 
 主分支保护模板在 [main.json](../.github/rulesets/main.json)。文件本身不会启用保护。仓库支持规则集后，确认 PR 中的 `Swift tests` 已通过，再到 Settings → Rules → Rulesets 导入 JSON。确认仅匹配 `main`、状态为 Active、审批人数为 0，并要求通过该检查。修改 CI 任务名称时同步更新线上规则和模板。

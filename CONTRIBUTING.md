@@ -7,8 +7,8 @@
 
 ## 第一次提交
 
-1. 将仓库 Fork 到自己的账号，从最新的 `main` 新建分支，例如 `fix/window-snap`、`feat/new-gesture` 或 `docs/setup`。有写入权限的维护者可以直接在本仓库开分支。
-2. 每个 PR 只解决一个问题。在 macOS 上使用Xcode 27（与 CI 一致），在仓库根目录运行 `swift test`。这会编译项目并执行单元测试，无需安装应用或配置签名证书。
+1. 将仓库 Fork 到自己的账号，从最新的 `main` 新建分支，例如 `fix/window-snap`、`feat/new-gesture`、`docs/setup` 或 `chore/build`。有写入权限的维护者可以直接在本仓库开分支。
+2. 每个 PR 只解决一个问题。代码改动可在 macOS 上使用 Xcode 27（与 CI 一致），在仓库根目录运行 `swift test`。这会编译项目并执行单元测试，无需安装应用或配置签名证书。
 3. 向本仓库的 `main` 提交 PR，说明改动原因和验证结果。收到反馈后，继续向同一个分支提交修改即可。
 
 ## 交互和隐私
@@ -19,6 +19,6 @@
 
 ## 合并与发布
 
-维护者检查改动，等 `Swift tests` 通过后使用 **Squash and merge**。合并后可删除对应分支。`main` 可能包含尚未发布的改动，正式版本以版本标签和 GitHub Releases 为准。
+维护者检查改动，等 `Swift tests` 通过后使用 **Squash and merge**。合并后本仓库自动删除对应分支，外部贡献者可自行清理 Fork 中的分支。`main` 可能包含尚未发布的改动，正式版本以版本标签和 GitHub Releases 为准。
 
 提交贡献即表示同意按项目的 [MIT 许可证](LICENSE) 提供这些改动。
