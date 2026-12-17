@@ -68,7 +68,7 @@ Scripts/install.sh
 open /Applications/Pull.app
 ```
 
-- 本机已切换到独立证书 `Zuozhi Local Signing` 和应用标识 `local.zuozhi.Pull`。常规升级保留这个身份。独立签名的准备和切换见[维护笔记](Documentation/Engineering.md)。
+- 首次从源码安装前，请先按[维护笔记](Documentation/Engineering.md#本机签名)准备本地签名证书。常规升级请保留原有证书和应用标识。
 - 构建目标为 macOS 13 及以上，单窗缩略图需要 macOS 14 及以上。本地签名未做 Apple Developer ID 公证。实测环境见[验收记录](Documentation/Verification.md)。
 
 ## 权限和兼容性
@@ -79,6 +79,10 @@ open /Applications/Pull.app
 - 系统原生平铺、Wins 等第三方工具可能同时显示吸附提示。可在各自设置中关闭重复入口，Pull 不代改系统或第三方偏好。
 - 模态窗口、原生全屏、最小尺寸限制、缺失的辅助功能属性及响应迟缓的客户端可能阻止部分操作。跨进程移动没有系统级事务，组合摆放失败时会尽力还原。
 - 精确身份和调度中心使用可选的私有窗口编号与 Dock 符号，并读取系统辅助功能树。分隔条光标有可选的窗口服务器属性。大版本更新后应重新验收。若窗口编号不可用，单窗基本拖放仍可执行，危险操作会被拒绝。
+
+## 参与开发
+
+修复问题、翻译和文档可以直接向 `main` 提交 PR。新功能和手势变化请先开 Issue 讨论。开发环境与提交步骤见[贡献指南](CONTRIBUTING.md)。
 
 ## 维护
 
@@ -92,4 +96,4 @@ Scripts/verify.sh
 
 单屏且正式版已运行时，`Scripts/verify-installed.sh --live` 使用一个独立进程检查真实安装包。它会在桌面移动指针、切窗和操作测试窗口。`Scripts/measure-idle.sh 60` 只读取进程资源计数。最新测量与边界见[验收记录](Documentation/Verification.md)。
 
-开源许可见「关于 Pull → 许可信息」。
+Pull 使用 [MIT 许可证](LICENSE)。[MissionTab](Resources/MissionTab-LICENSE.txt) 和 [Cursor Resize](Resources/CursorResize-LICENSE.txt) 保留各自的许可声明。也可在「关于 Pull → 许可信息」中查看。

@@ -1,0 +1,17 @@
+name: 功能建议
+description: 在动手实现前讨论新功能或交互变化
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 你想完成什么操作？
+      description: 请描述一个具体场景，以及现有操作哪里不方便。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 希望 Pull 怎样响应？
+      description: 可以描述触发方式、预期结果，或需要保留的原有行为。
+    validations:
+      required: true

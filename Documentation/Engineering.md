@@ -34,6 +34,14 @@ SwiftPM 产品与可执行文件名为 Pull。源码沿用 `Sources/WindowIsle` 
 - 切换签名时，应用读旧域中 Pull 自己的偏好和收藏键，再考虑 1.0 旧键。已有的 Pull 数据优先。不迁移旧工具的运行清单、接管、登录或欢迎页状态。只有首次启动导入一次，删除的收藏不会再次出现。
 - `swift Scripts/DrawIcon.swift` 重新生成图标文件。状态栏使用独立单色矢量图。Pull 黄用于选中底色与预览，正文和图符使用高对比色。用户选择其他强调色时保留其选择。
 
+## 仓库维护
+
+日常改动遵循[贡献指南](../CONTRIBUTING.md)。PR 的 CI 使用 Xcode 27 运行 `swift test`。不要给外部 PR 提供签名凭据、桌面权限或自托管的个人 Mac。正式打包在确认过的提交上单独进行。
+
+根目录的 [LICENSE](../LICENSE) 随应用一起打包。发布时从验证过的 `main` 提交创建 `vX.Y.Z` 标签，再用该标签创建 GitHub Release。
+
+主分支保护模板在 [main.json](../.github/rulesets/main.json)。文件本身不会启用保护。仓库支持规则集后，确认 PR 中的 `Swift tests` 已通过，再到 Settings → Rules → Rulesets 导入 JSON。确认仅匹配 `main`、状态为 Active、审批人数为 0，并要求通过该检查。修改 CI 任务名称时同步更新线上规则和模板。
+
 ## 本机签名
 
 普通构建会检查已安装的 Pull。若安装版沿用原本地证书，保留该标识和签名。新环境的默认标识为 `local.zuozhi.Pull`，证书名为 `Zuozhi Local Signing`。可用 `PULL_SIGN_IDENTITY`、`PULL_BUNDLE_ID` 和 `PULL_OUTPUT_ROOT` 分别指定身份、应用标识和输出根目录。指定身份时同时显式给出对应标识。

@@ -6,3 +6,11 @@ out/
 *.xcuserdatad/
 *.p12
 *.mobileprovision
+*.pfx
+*.p8
+*.pem
+*.key
+*.keychain-db
+.env
+.env.*
+!.env.example

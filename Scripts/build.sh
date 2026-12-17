@@ -36,6 +36,7 @@ if [[ "$mode" == release ]] && LC_ALL=C grep -aEq -- '--(simulate-no-taps|showca
 fi
 cp Resources/Info.plist "$candidate/Contents/"
 plutil -replace CFBundleIdentifier -string "$bundle" "$candidate/Contents/Info.plist"
+cp LICENSE "$candidate/Contents/Resources/Pull-LICENSE.txt"
 cp Resources/*LICENSE* "$candidate/Contents/Resources/"
 cp -R Sources/WindowIsle/Localization/*.lproj "$candidate/Contents/Resources/"
 for file in AppIcon.icns AppIcon.png; do

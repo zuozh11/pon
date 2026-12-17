@@ -1,0 +1,24 @@
+name: 问题反馈
+description: 报告可以复现的异常行为
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: Pull 和 macOS 版本
+      placeholder: Pull 1.2.2，macOS 15.7
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 如何复现？
+      description: 请按顺序描述操作。如果和窗口位置有关，请说明屏幕数量、排列和触发手势。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 你预期发生什么？实际发生了什么？
+      description: 如果附图或录屏，请用空白测试窗口，遮住私人信息。请勿上传证书、密钥或完整系统日志。
+    validations:
+      required: true

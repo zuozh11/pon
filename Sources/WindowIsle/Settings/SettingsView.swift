@@ -311,7 +311,7 @@ private struct AboutPage: View {
                 }
             }
             Button(L10n.text("settings.about.licenses")) {
-                let urls = ["MissionTab-LICENSE", "CursorResize-LICENSE"].compactMap {
+                let urls = ["Pull-LICENSE", "MissionTab-LICENSE", "CursorResize-LICENSE"].compactMap {
                     Bundle.main.url(forResource: $0, withExtension: "txt")
                 }
                 if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
