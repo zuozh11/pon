@@ -68,7 +68,17 @@ final class EventHub {
     func configure() {
         let options = settings.options
         guard settings.running else { return stop() }
-        if isStarted, lastOptions == options { return }
+        if isStarted, var previous = lastOptions {
+            guard previous != options else { return }
+            previous.appearance = options.appearance
+            previous.tint = options.tint
+            previous.showMenuBarIcon = options.showMenuBarIcon
+            if previous == options {
+                lastOptions = options
+                tiling.sync()
+                return
+            }
+        }
         if isStarted {
             if lastOptions?.controlDrag != options.controlDrag || lastOptions?.dragModifiers != options.dragModifiers
                 || lastOptions?.ignored != options.ignored
@@ -92,7 +102,7 @@ final class EventHub {
         smartFocus.input.cancel(at: MainLoop.pointer)
         lastOptions = options
         tiling.sync()
-        // The status menu's Pair action and saved layouts need window recency
+        // The status menu's Pair action needs window recency
         // even when both Mission Control and the companion picker are disabled.
         mission.start()
         if passive == nil {

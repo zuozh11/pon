@@ -10,6 +10,13 @@ final class TilingEngine {
         var trail = DragTrail()
         var release: CGPoint?
         var task: DispatchWorkItem?
+        private(set) var began: CFTimeInterval?
+
+        func startLookup() {
+            guard began == nil, let task else { return }
+            began = CACurrentMediaTime()
+            TilingEngine.lookup.async(execute: task)
+        }
     }
     private var pending: Press?
 
@@ -30,6 +37,7 @@ final class TilingEngine {
         var unavailable = Set<WindowTarget>()
         let controlled: Bool
         private var surfaces: [WindowSwap.Surface]?
+        private var pressStack: WindowSwap.Stack?
 
         // Reuse the press snapshot for smart fill and undo when available.
         @MainActor
@@ -63,7 +71,7 @@ final class TilingEngine {
 
         @MainActor
         init(
-            _ window: Window, _ frame: CGRect, _ press: CGPoint, controlled: Bool, options: Preferences,
+            _ window: Window, _ frame: CGRect, _ press: CGPoint, controlled: Bool,
             atPress: WindowSwap.Stack? = nil, nativeSnapshot: [WindowSwap.Surface]? = nil
         ) {
             self.window = window
@@ -72,9 +80,17 @@ final class TilingEngine {
             self.point = press
             self.controlled = controlled
             surfaces = nativeSnapshot ?? atPress?.windows
-            swap = options.swap ? atPress.flatMap {
-                WindowSwap(window, frame: frame, down: press, atPress: $0, options: options)
-            } : nil
+            pressStack = atPress
+        }
+
+        @MainActor func confirm(options: Preferences) {
+            confirmed = true
+            // Keep the original order for offers even if the new frontmost
+            // window now covers a destination. Undo uses the resolved surfaces.
+            if options.swap, let pressStack {
+                swap = WindowSwap(window, frame: start, down: press, atPress: pressStack, options: options)
+            }
+            pressStack = nil
         }
     }
 
@@ -192,7 +208,7 @@ final class TilingEngine {
             guard SettingsAccess.accepts(point, target: front.target), let window = Window(settings: front.target) else { return }
             divider.prepareNativeHint(at: point, in: stack)
             if options.tileDrag {
-                move = Move(window, front.frame, point, controlled: false, options: options,
+                move = Move(window, front.frame, point, controlled: false,
                             atPress: (stack, floating, clipped), nativeSnapshot: stack)
             }
             trackSettings(window, from: front.frame)
@@ -204,7 +220,6 @@ final class TilingEngine {
         else { return }
         let press = Press()
         pending = press
-        let began = CACurrentMediaTime()
         let work = DispatchWorkItem { @Sendable [weak self, weak press] in
             // The AX element is only read on this queue until delivery to main.
             guard press != nil else { return }
@@ -244,7 +259,7 @@ final class TilingEngine {
             let accepted = observed?.size == front.frame.size
                 || (hit?.target == source && source.presentedFrame?.size == front.frame.size)
             DispatchQueue.main.async { [weak self, weak press] in
-                guard let self, let press, self.pending === press else { return }
+                guard let self, let press, self.pending === press, let began = press.began else { return }
                 self.pending = nil
                 if self.options.divider, press.release == nil {
                     if let hit {
@@ -258,7 +273,7 @@ final class TilingEngine {
                     accepted, let window = hit, window.allowed(by: self.options)
                 else { return }
                 let drag = Move(
-                    window, front.frame, point, controlled: false, options: self.options,
+                    window, front.frame, point, controlled: false,
                     atPress: (stack, floating, clipped), nativeSnapshot: snapshot)
                 self.move = drag
                 drag.trail = press.trail
@@ -275,7 +290,11 @@ final class TilingEngine {
             }
         }
         press.task = work
-        Self.lookup.async(execute: work)
+        // Preserve down-time AX hits when a helper masks the real recipient
+        // or IDs are unavailable. A normal click needs no remote lookup.
+        if !SystemWindow.supportsNumbers || FixedHelpers.Pair.candidate(front.target, in: stack) != nil {
+            press.startLookup()
+        }
     }
 
     // AppKit tracks a title-bar move inside a nested event loop, which can
@@ -347,6 +366,7 @@ final class TilingEngine {
             if event.type == .leftMouseDragged {
                 pending.point = point
                 pending.trail.note(point, at: CACurrentMediaTime())
+                pending.startLookup()
             } else if pending.point == nil {
                 cancelMove()
             } else {
@@ -414,7 +434,7 @@ final class TilingEngine {
         retry = nil
         drag.measuring?.cancel()
         drag.measuring = nil
-        drag.confirmed = true
+        drag.confirm(options: options)
         prepareUndo(drag)
         if options.restoreOnDrag, let slot = placement.slot(drag.window, at: drag.start) {
             let rect = drag.start.restored(size: slot.original.size, press: drag.press, location: p, titleBar: true)
@@ -436,8 +456,8 @@ final class TilingEngine {
     func beginControl(_ driver: AXFrameApplier, atPress: WindowSwap.Stack?) {
         interrupt()
         guard driver.target == .move, let window = driver.placementWindow else { return }
-        let drag = Move(window, driver.initial, driver.press, controlled: true, options: options, atPress: atPress)
-        drag.confirmed = true
+        let drag = Move(window, driver.initial, driver.press, controlled: true, atPress: atPress)
+        drag.confirm(options: options)
         if atPress != nil { prepareUndo(drag) }
         move = drag
         if options.restoreOnDrag, let slot = placement.slot(window, at: drag.start) {
@@ -633,7 +653,7 @@ final class TilingEngine {
                 in: drag.tilingArea, gap: options.spacing, neighbors: drag.neighbors ?? [])
         }
         let offer = options.swap && drag.hover.allowsSwap && drag.shelf?.visible != true
-        if offer, drag.checks == nil, let swap = drag.swap {
+        if !released, offer, drag.checks == nil, let swap = drag.swap {
             if let helper = swap.helpers[swap.source.target], drag.controlled, drag.verifiedHelper != helper {
                 return draw(drag)
             }

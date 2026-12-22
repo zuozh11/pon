@@ -14,7 +14,7 @@ final class AXFrameApplier: @unchecked Sendable {
     let target: ResizeTarget
     let window: AXUIElement?
     let local: WindowTarget?
-    var id: WindowTarget? { local ?? window.flatMap(WindowTarget.init) }
+    let id: WindowTarget?
     var frame: CGRect? { local.flatMap(SettingsAccess.frame) ?? window?.frame }
     var placementWindow: Window? {
         if let local { return Window(settings: local) }
@@ -23,6 +23,7 @@ final class AXFrameApplier: @unchecked Sendable {
 
     init(settings: WindowTarget, frame: CGRect, at point: CGPoint, displays: [DragDisplay], center: CGFloat) {
         local = settings
+        id = settings
         window = nil
         owner = settings.pid
         initial = frame
@@ -62,6 +63,7 @@ final class AXFrameApplier: @unchecked Sendable {
         var pid: pid_t = 0
         guard AXUIElementGetPid(window.element, &pid) == .success, pid != getpid() else { return nil }
         local = nil
+        id = SystemWindow.number(of: window.element).map { WindowTarget(pid: pid, number: $0) }
         self.owner = pid
         self.initial = window.frame
         self.press = point
