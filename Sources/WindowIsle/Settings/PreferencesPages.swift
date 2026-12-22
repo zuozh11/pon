@@ -25,7 +25,7 @@ struct GeneralPage: View {
             GroupLabel(L10n.text("settings.general.startup")) {
                 OptionRow(
                     L10n.text("settings.general.login"), L10n.text("settings.general.login.detail", L10n.brand),
-                    .init(get: { settings.login }, set: settings.setLogin))
+                    .init(get: { settings.login }, set: { settings.setLogin($0) }))
                 if settings.loginPending || settings.loginError != nil {
                     Rule()
                     LineItem(settings.loginError ?? L10n.text("settings.general.login.pending")) {

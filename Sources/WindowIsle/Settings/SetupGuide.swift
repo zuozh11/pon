@@ -258,7 +258,7 @@ struct SetupGuide: View {
                 HStack(spacing: 9) {
                     Toggle(
                         L10n.text("settings.general.login"),
-                        isOn: .init(get: { settings.login }, set: settings.setLogin)
+                        isOn: .init(get: { settings.login }, set: { settings.setLogin($0) })
                     ).toggleStyle(.switch).controlSize(.small).font(.system(size: 12.5))
                     if settings.loginPending || settings.loginError != nil {
                         Button(L10n.text("settings.general.login.open")) {
