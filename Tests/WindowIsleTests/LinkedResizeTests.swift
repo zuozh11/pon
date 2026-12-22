@@ -421,9 +421,8 @@ final class LinkedResizeTests: XCTestCase {
         let split = try XCTUnwrap(VisibleSplit.at(point, windows: stack, screen: screen, options: Preferences(),
             workArea: CGRect(x: 0, y: 30, width: 2560, height: 1410)))
         XCTAssertEqual(split.targets, [front, right])
-        let handle = try XCTUnwrap(split.hoverHandle(at: point))
-        let pressed = split.neighbors(in: stack)
-        let pair = try XCTUnwrap(pressed[front])
+        let plan = LinkedParticipants(split, in: stack)
+        let pair = try XCTUnwrap(plan.pairs[front])
         XCTAssertEqual(pair.back, left)
         let listed: Set<WindowTarget> = [control, left]
         let proof = pair.permits(listed: listed, fixed: { $0 == control }, hit: { _ in left })
@@ -448,19 +447,17 @@ final class LinkedResizeTests: XCTestCase {
         XCTAssertEqual(swap.accepted(box, replies: [front: false, left: true])?.item.target, left)
         for delta: CGFloat in [-205, 205] {
             let moved = split.seam.moved(by: delta)
-            let plan = try XCTUnwrap(split.landing(at: moved, handle: handle, in: stack, pressed: pressed))
-            let group = try XCTUnwrap(plan.resolve(split.targets, frames: split.seam.frames,
+            let group = try XCTUnwrap(plan.resolve(
                 lookup: { id, f in id == front ? nil : Peer(f) }, overlay: { _, _ in proof }))
             XCTAssertEqual(group.targets, [left, right])
-            XCTAssertTrue(plan.recheck(stack, covers: [], resolved: group.targets))
+            XCTAssertTrue(plan.recheck(stack, resolved: group.targets))
             var shifted = stack
             shifted[0].frame.origin.x += 1
-            XCTAssertFalse(plan.recheck(shifted, covers: [], resolved: group.targets))
-            XCTAssertFalse(plan.recheck(stack.filter { $0.target != front }, covers: [], resolved: group.targets))
-            XCTAssertFalse(plan.recheck(stack.filter { $0.target != control }, covers: [], resolved: group.targets))
-            XCTAssertFalse(plan.recheck([stack[0], stack[3], stack[1], stack[2]], covers: [], resolved: group.targets))
-            XCTAssertFalse(plan.recheck([(other, screen)] + stack, covers: [], resolved: group.targets))
-            XCTAssertFalse(plan.recheck(stack, covers: [screen], resolved: group.targets))
+            XCTAssertFalse(plan.recheck(shifted, resolved: group.targets))
+            XCTAssertFalse(plan.recheck(stack.filter { $0.target != front }, resolved: group.targets))
+            XCTAssertFalse(plan.recheck(stack.filter { $0.target != control }, resolved: group.targets))
+            XCTAssertFalse(plan.recheck([stack[0], stack[3], stack[1], stack[2]], resolved: group.targets))
+            XCTAssertTrue(plan.recheck([(other, screen)] + stack, resolved: group.targets))
             let accepted = try XCTUnwrap(LinkedResize.applyResize(group.windows, start: split.seam,
                                                                   from: split.seam, latest: { moved }))
             XCTAssertEqual(accepted.frames, moved.frames)
@@ -470,121 +467,6 @@ final class LinkedResizeTests: XCTestCase {
         }
         for bad in [(other, bar), (control, frame.insetBy(dx: 100, dy: 100)), (control, bar.offsetBy(dx: -20, dy: 0))] {
             XCTAssertNil(FixedHelpers.Pair.candidate(front, in: [stack[1], bad, stack[3]]))
-        }
-    }
-
-    @MainActor func testFloatingLayerHitThroughPairedHelperRequiresRealOwner() throws {
-        let helper = WindowTarget(pid: 1570, number: 129)
-        let left = WindowTarget(pid: 1570, number: 115)
-        let right = WindowTarget(pid: 2346, number: 3102)
-        let browser = WindowTarget(pid: 333, number: 117)
-        let screen = CGRect(x: 0, y: 0, width: 2560, height: 1440)
-        let a = CGRect(x: 10, y: 40, width: 1038, height: 1390)
-        let b = CGRect(x: 1063, y: 40, width: 1487, height: 1390)
-        let rows: [WindowSwap.Surface] = [(right, b), (helper, a), (left, a), (browser, screen)]
-        let layer = WindowTarget.Floating(target: WindowTarget(pid: 50, number: 25), frame: screen, level: 20)
-        let point = CGPoint(x: 1055.5, y: 713)
-        let split = try XCTUnwrap(VisibleSplit.at(point, windows: rows, screen: screen, options: Preferences(),
-            workArea: CGRect(x: 0, y: 30, width: 2560, height: 1410)))
-        let handle = try XCTUnwrap(split.hoverHandle(at: point))
-        let pressed = split.neighbors(in: rows)
-        XCTAssertNotNil(GripHit.verified([layer], at: [point], in: rows, pairs: pressed.pairs) { _ in .ordinary(browser) })
-        let next = split.seam.moved(by: -65)
-        var plan = try XCTUnwrap(split.landing(at: next, handle: handle, in: rows, pressed: pressed))
-        let proof = try XCTUnwrap(GripHit.verified([layer], at: [plan.origin, plan.center], in: rows,
-                                                  pairs: plan.pairs) { $0 == plan.origin ? .ordinary(browser) : .ordinary(left) })
-        XCTAssertEqual(proof.required, [left])
-        plan.passThrough = proof.layers
-        plan.required.formUnion(proof.required)
-        let lookup: (WindowTarget, CGRect) -> Peer? = { id, frame in id == helper ? nil : Peer(frame) }
-        XCTAssertNil(plan.resolve(split.targets, frames: [a, b], lookup: lookup, overlay: { _, _ in false }))
-        XCTAssertNil(plan.resolve(split.targets, frames: [a, b], lookup: { _, rect in Peer(rect) }, overlay: { _, _ in true }))
-        let group = try XCTUnwrap(plan.resolve(split.targets, frames: [a, b], lookup: lookup,
-                                               overlay: { $0 == helper && $1.frame == a }))
-        XCTAssertTrue(plan.recheck(rows, covers: plan.unverified([layer]), resolved: group.targets))
-        XCTAssertFalse(plan.recheck(rows.filter { $0.target != helper }, covers: [], resolved: group.targets))
-        var blocked = rows
-        blocked.insert((browser, a), at: 2)
-        XCTAssertNil(GripHit.verified([layer], at: [plan.center], in: blocked, pairs: plan.pairs) { _ in .ordinary(left) })
-        XCTAssertNil(GripHit.verified([layer], at: [plan.center], in: rows) { _ in .ordinary(left) })
-        XCTAssertNil(GripHit.verified([layer], at: [plan.center], in: rows, pairs: plan.pairs) { _ in .ordinary(browser) })
-        XCTAssertEqual(LinkedResize.applyResize(group.windows, start: split.seam, from: split.seam, latest: { next }), next)
-    }
-
-    @MainActor func testDividerCanCrossStationaryWindowOverFarPane() throws {
-        let helper = WindowTarget(pid: 11, number: 101)
-        let left = WindowTarget(pid: 11, number: 102)
-        let right = WindowTarget(pid: 22, number: 103)
-        let other = WindowTarget(pid: 33, number: 104)
-        let a = CGRect(x: 10, y: 47, width: 650, height: 1043)
-        let b = CGRect(x: 670, y: 47, width: 1013, height: 1043)
-        let cover = CGRect(x: 812, y: 337, width: 920, height: 492)
-        let rows: [WindowSwap.Surface] = [(helper, a), (left, a), (other, cover), (right, b)]
-        let point = CGPoint(x: 665, y: 580)
-        let split = try XCTUnwrap(VisibleSplit.at(point, windows: rows,
-            screen: CGRect(x: 0, y: 0, width: 1693, height: 1100), options: Preferences()))
-        let handle = try XCTUnwrap(split.hoverHandle(at: point))
-        let next = split.seam.moved(by: 300)
-        let pressed = split.neighbors(in: rows)
-        let plan = try XCTUnwrap(split.landing(at: next, handle: handle, in: rows, pressed: pressed))
-        let group = try XCTUnwrap(plan.resolve(split.targets, frames: split.seam.frames,
-            lookup: { id, frame in id == helper ? nil : Peer(frame) }, overlay: { _, _ in true }))
-        XCTAssertEqual(group.targets, [left, right])
-        XCTAssertTrue(plan.recheck(rows, covers: [], resolved: group.targets))
-        XCTAssertEqual(LinkedResize.applyResize(group.windows, start: split.seam, from: split.seam,
-            latest: { next }), next)
-        var moved = rows
-        moved[2].frame.origin.x += 10
-        var raised = rows
-        raised.insert(raised.remove(at: 2), at: 0)
-        let active = try XCTUnwrap(split.landing(at: next, handle: handle, in: raised,
-            pressed: split.neighbors(in: raised)))
-        XCTAssertTrue(active.recheck(raised, covers: [], resolved: group.targets))
-        XCTAssertFalse(active.recheck(rows, covers: [], resolved: group.targets))
-        for changed in [moved, raised] {
-            XCTAssertNil(split.landing(at: next, handle: handle, in: changed, pressed: pressed))
-            XCTAssertFalse(plan.recheck(changed, covers: [], resolved: group.targets))
-        }
-        XCTAssertNil(split.landing(at: next, handle: handle, in: rows,
-            pressed: split.neighbors(in: rows.filter { $0.target != other })))
-    }
-
-    @MainActor func testCoveredBackgroundBetweenLinkedWindows() throws {
-        let front = WindowTarget(pid: 1570, number: 129)
-        let left = WindowTarget(pid: 1570, number: 115)
-        let right = WindowTarget(pid: 2346, number: 3102)
-        let behind = WindowTarget(pid: 333, number: 117)
-        let a = CGRect(x: 10, y: 40, width: 848, height: 1390)
-        let b = CGRect(x: 868, y: 40, width: 1682, height: 1390)
-        let stack: [WindowSwap.Surface] = [(right, b), (behind, b), (front, a), (left, a)]
-        let point = CGPoint(x: 863, y: 713)
-        for stack in [stack, stack.filter { $0.target != front }] {
-            let split = try XCTUnwrap(VisibleSplit.at(point, windows: stack,
-                screen: CGRect(x: 0, y: 0, width: 2560, height: 1440), options: Preferences(),
-                workArea: CGRect(x: 0, y: 30, width: 2560, height: 1410)))
-            let handle = try XCTUnwrap(split.hoverHandle(at: point))
-            let pressed = split.neighbors(in: stack)
-            for delta: CGFloat in [-310, 160] {
-                let moved = split.seam.moved(by: delta)
-                let plan = try XCTUnwrap(split.landing(at: moved, handle: handle, in: stack, pressed: pressed))
-                let group = try XCTUnwrap(plan.resolve(split.targets, frames: split.seam.frames,
-                    lookup: { id, frame in id == front ? nil : Peer(frame) }, overlay: { _, _ in true }))
-                XCTAssertEqual(group.targets, [left, right])
-                XCTAssertTrue(plan.recheck(stack, covers: [], resolved: group.targets))
-                XCTAssertEqual(LinkedResize.applyResize(group.windows, start: split.seam, from: split.seam,
-                    verified: split.seam.position...split.seam.position, latest: { moved }), moved)
-                guard delta > 0 else { continue }
-                var raised = stack
-                raised.swapAt(0, 1)
-                var partial = stack
-                partial[1].frame.origin.x -= 4
-                var replaced = stack
-                replaced[1].target = WindowTarget(pid: behind.pid, number: 118)
-                for changed in [raised, partial, replaced] {
-                    XCTAssertNil(split.landing(at: moved, handle: handle, in: changed, pressed: pressed))
-                    XCTAssertFalse(plan.recheck(changed, covers: [], resolved: group.targets))
-                }
-            }
         }
     }
 
@@ -600,13 +482,11 @@ final class LinkedResizeTests: XCTestCase {
             screen: CGRect(x: 0, y: 0, width: 2560, height: 1440), options: Preferences(),
             workArea: CGRect(x: 0, y: 30, width: 2560, height: 1410)))
         XCTAssertEqual(split.targets, [helper, right])
-        let handle = try XCTUnwrap(split.hoverHandle(at: point))
-        let pressed = split.neighbors(in: stack)
+        let plan = LinkedParticipants(split, in: stack)
         let lookup: (WindowTarget, CGRect) -> Peer? = { id, frame in id == helper ? nil : Peer(frame) }
         for delta: CGFloat in [-100, 100] {
             let moved = split.seam.moved(by: delta)
-            let plan = try XCTUnwrap(split.landing(at: moved, handle: handle, in: stack, pressed: pressed))
-            let group = try XCTUnwrap(plan.resolve(split.targets, frames: split.seam.frames,
+            let group = try XCTUnwrap(plan.resolve(
                 lookup: lookup, overlay: { $0 == helper && $1.frame == frame }))
             let accepted = try XCTUnwrap(LinkedResize.applyResize(group.windows, start: split.seam,
                 from: split.seam, latest: { moved }))
@@ -616,20 +496,11 @@ final class LinkedResizeTests: XCTestCase {
             let step = try XCTUnwrap(placement.history.last)
             XCTAssertEqual(step.changes.reversed().map(\.target), [right, left])
             XCTAssertTrue(step.matches([(left, moved.frames[0]), (right, moved.frames[1])]))
-            XCTAssertNil(plan.resolve(split.targets, frames: split.seam.frames, lookup: lookup,
+            XCTAssertNil(plan.resolve(lookup: lookup,
                                       overlay: { _, _ in false }))
-            let direct = plan.resolve(split.targets, frames: split.seam.frames,
+            let direct = plan.resolve(
                                       lookup: { id, _ in id }, overlay: { _, _ in XCTFail(); return true })
-            if delta < 0 { XCTAssertNil(direct) }
-            else { XCTAssertEqual(direct?.targets, [helper, right]) }
-        }
-        let moved = split.seam.moved(by: -100)
-        XCTAssertNil(split.landing(at: moved, handle: handle, in: stack, pressed: .init()))
-        let replacement = WindowTarget(pid: 1570, number: 999)
-        for extra in [(WindowTarget(pid: 333, number: 23), frame),
-                      (replacement, frame.offsetBy(dx: 1, dy: 0)), (replacement, frame)] {
-            let changed: [WindowSwap.Surface] = [(helper, frame), extra, (left, frame), (right, peer)]
-            XCTAssertNil(split.landing(at: moved, handle: handle, in: changed, pressed: pressed))
+            XCTAssertEqual(direct?.targets, [helper, right])
         }
     }
 

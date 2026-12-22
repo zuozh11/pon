@@ -1980,8 +1980,6 @@ final class Divider {
               let handle = hoverHandle else { return }
         cursorSession = nil
         stopRetiring()
-        // AppKit delivered mouseDown to the grip. Click effects can already
-        // cover it by now. Verify both points on release before any AX write.
         let windows = WindowTarget.visible(including: SettingsWindow.visibleTarget)
         guard let v = visible, v.hoverFrame.contains(p), v.contains(probe(p)),
             VisibleSplit.at(probe(p), options: options, snapshot: windows) == v,
@@ -1990,7 +1988,7 @@ final class Divider {
             hide()
             return
         }
-        let pressed = v.neighbors(in: windows)
+        let pressed = LinkedParticipants(v, in: windows)
         let seam = v.seam
         timer?.invalidate()
         timer = nil
@@ -2000,7 +1998,7 @@ final class Divider {
         guide = nil
         handleDrag = LinkedHandleDrag(start: seam, press: p)
         began?()
-        let session = LinkedResize(v.targets, seam: seam, pressed: pressed,
+        let session = LinkedResize(seam: seam, pressed: pressed,
                                    record: placement?.linkedRecorder())
         drag = session
         tracking = true
@@ -2061,9 +2059,8 @@ final class Divider {
 
     fileprivate func end(at point: CGPoint) {
         guard let drag else { return }
-        guard handleDrag?.moved == true, let split = visible, let press = handleDrag?.press,
-            let handle = hoverHandle, let seam = handleDrag?.move(to: point),
-            seam != split.seam, let screen = NSScreen.at(press) else {
+        guard handleDrag?.moved == true, let split = visible,
+            let seam = handleDrag?.move(to: point), seam != split.seam else {
             // A click or a drag back to the starting seam has no AX work.
             // Revalidate while we still own the panel and its cursor.
             let previous = guide
@@ -2076,34 +2073,13 @@ final class Divider {
             retire(previous)
             return
         }
-        // A different app can cover the original grip or the proposed
-        // landing while we drag. Recheck this exact group before writing.
-        var floating: [WindowTarget.Floating] = []
-        let windows = WindowTarget.stack(including: SettingsWindow.visibleTarget) { floating.append($0) }
-        guard VisibleSplit.at(probe(press), windows: windows, screen: flip(screen.frame), options: options,
-            workArea: options.tilingArea(on: screen),
-            otherScreens: NSScreen.screens.filter { $0 != screen }.map { flip($0.frame) }) == split else {
-            LinkedResize.log.notice("Original split changed")
-            return hide()
-        }
-        guard var plan = split.landing(at: seam, handle: handle, in: windows, pressed: drag.pressed) else {
-            LinkedResize.log.notice("Proposed grip blocked or participant missing")
-            return hide()
-        }
-        guard let verified = GripHit.verified(floating, at: [plan.origin, plan.center], in: windows,
-                                              pairs: plan.pairs, hit: { GripHit.read($0, grip: panel) }) else {
-            LinkedResize.log.notice("Floating hit or unknown at release")
-            return hide()
-        }
-        plan.passThrough = verified.layers
-        plan.required.formUnion(verified.required)
         let held = guide
         held?.show(seam)
         held?.presentHandoff(grip: panel)
         guide = nil
         // Only the release reaches AX. Keep the original limit checks,
         // rollback and grouped undo for the actual accepted frames.
-        drag.commit(seam, plan: plan)
+        drag.commit(seam)
         hideInteractive()
         pendingHover = drag
         guide = held

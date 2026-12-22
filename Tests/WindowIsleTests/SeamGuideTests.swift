@@ -28,49 +28,18 @@ final class SeamGuideTests: XCTestCase {
         }
     }
 
-    func testGripHitRequiresPositiveEvidenceForEachCoveredPoint() throws {
-        let left = CGRect(x: 10, y: 40, width: 848, height: 1390)
-        let right = CGRect(x: 868, y: 40, width: 1682, height: 1390)
-        let rows: [WindowSwap.Surface] = [(a, left), (b, right)]
-        let gap = CGPoint(x: 863, y: 713)
-        for delta: CGFloat in [-310, 160] {
-            let end = CGPoint(x: gap.x + delta, y: gap.y)
-            let owner = delta < 0 ? a : b
-            let points = [gap, end]
-            let circle = WindowTarget.Floating(target: c, frame: CGRect(x: end.x - 20, y: end.y - 20,
-                                                                        width: 40, height: 40), level: 8)
-            let layer = WindowTarget.Floating(target: c, frame: left.union(right), level: 8)
-            var plan = LinkedLanding(center: end, origin: gap, frames: [left, right])
-            let proof = try XCTUnwrap(GripHit.verified([layer], at: points, in: rows) {
-                $0 == gap ? .desktop : .ordinary(owner)
-            })
-            plan.passThrough = proof.layers
-            XCTAssertTrue(plan.recheck(rows, covers: plan.unverified([layer]), resolved: [a, b]))
-            XCTAssertFalse(plan.recheck(rows, covers: plan.unverified([circle]), resolved: [a, b]))
-            let replacement = WindowTarget.Floating(target: .init(pid: c.pid, number: 404),
-                                                    frame: layer.frame, level: layer.level)
-            XCTAssertFalse(plan.unverified([replacement]).isEmpty)
-            XCTAssertNil(GripHit.verified([layer], at: points, in: rows) { _ in .ordinary(owner) })
-            XCTAssertNil(GripHit.verified([circle], at: points, in: rows) { _ in .ordinary(c) })
-            XCTAssertNil(GripHit.verified([circle], at: points, in: rows) { _ in .unknown })
-            XCTAssertNil(GripHit.verified([circle], at: points, in: rows) { _ in .desktop })
-            XCTAssertNil(GripHit.verified([circle], at: points, in: [(c, circle.frame)] + rows) { _ in .ordinary(owner) })
-            XCTAssertEqual(GripHit.verified([circle], at: [gap], in: rows) { _ in XCTFail(); return .unknown }?.layers, [])
-        }
-    }
-
-    @MainActor func testLandingRejectsCoversAndMissingPeersOnAnotherScreen() throws {
+    @MainActor func testLockedDividerIgnoresNewCoverButRejectsReplacedPeer() throws {
         let left = CGRect(x: -1400, y: -300, width: 640, height: 600)
         let right = left.offsetBy(dx: 659, dy: 4)
         let seam = try XCTUnwrap(SplitSeam(left, right))
-        let region = CGRect(x: -760, y: -200, width: 19, height: 400)
-        let split = VisibleSplit(seam: seam, targets: [a,b], region: region)
-        let moved = seam.moved(by: 101)
-        let stack: [WindowSwap.Surface] = [(a,left),(b,right)]
-        let cover: WindowSwap.Surface = (c, CGRect(x: -700, y: -50, width: 100, height: 100))
-        XCTAssertNil(split.landing(at: moved, handle: seam.handle, in: [cover] + stack, pressed: .init()))
-        XCTAssertNotNil(split.landing(at: moved, handle: seam.handle, in: stack + [cover], pressed: .init()))
-        XCTAssertNil(split.landing(at: moved, handle: seam.handle, in: [(a,left)], pressed: .init()))
+        let split = VisibleSplit(seam: seam, targets: [a,b], region: seam.strip)
+        let stack: [WindowStack.Surface] = [(a,left),(b,right)]
+        let locked = LinkedParticipants(split, in: stack)
+        let cover = left.union(right)
+        for id in [c, WindowTarget(pid: a.pid, number: 77)] {
+            XCTAssertTrue(locked.recheck([(id,cover)] + stack.reversed(), resolved: split.targets))
+        }
+        XCTAssertFalse(locked.recheck([(a,left),(c,right)], resolved: split.targets))
     }
 
     @MainActor func testTAndHorizontalPreviewsKeepTheirOwnSpan() throws {
@@ -86,12 +55,7 @@ final class SeamGuideTests: XCTestCase {
         XCTAssertEqual(main.targets.count, 3)
         let lower = WindowTarget(pid: 444, number: 77)
         let layers: [WindowSwap.Surface] = [(a, left), (lower, left), (b, top), (c, bottom)]
-        let proposal = main.seam.moved(by: -75)
-        let plan = try XCTUnwrap(main.landing(at: proposal, handle: main.seam.handle,
-                                             in: layers, pressed: main.neighbors(in: layers)))
-        XCTAssertTrue(plan.recheck(layers, covers: [], resolved: main.targets))
-        XCTAssertNil(main.landing(at: proposal, handle: main.seam.handle, in: layers,
-                                  pressed: main.neighbors(in: stack)))
+        XCTAssertTrue(LinkedParticipants(main, in: stack).recheck(layers, resolved: main.targets))
         let group = SeamPreviewLayout(main.seam)
         XCTAssertEqual(main.seam.moved(by: -75).frames.map(group.local), [
             CGRect(x: 0, y: 0, width: 405, height: 810),
