@@ -99,7 +99,7 @@ final class LinkedResize: @unchecked Sendable {
                 // Recheck after the last potentially slow AX reads and just
                 // before the first write. Plain unobstructed pairs need no extra scan.
                 if let local, group.windows[local].frame != start.frames[local] { return nil }
-                if substituted || !plan.backgrounds.isEmpty || !plan.passThrough.isEmpty {
+                if substituted || !plan.neighbors.isEmpty || !plan.passThrough.isEmpty {
                     stage = "Pre-write verification timed out"
                     guard DispatchTime.now() < deadline, !cancelled.withLock({ $0 }) else { return nil }
                     var floating: [WindowTarget.Floating] = []

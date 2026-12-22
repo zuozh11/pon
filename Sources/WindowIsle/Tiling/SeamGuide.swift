@@ -1,14 +1,14 @@
 import AppKit
 
-// Record stationary windows behind a participant by identity, frame and
+// Record stationary neighbors by identity, frame and
 // order. Same-app layers still require the helper proof below.
 struct LinkedPress: Sendable {
-    struct Background: Equatable, Sendable {
-        let owner: WindowTarget
+    struct Neighbor: Equatable, Sendable {
+        let above: Set<WindowTarget>
         let frame: CGRect
     }
     var pairs: [WindowTarget: FixedHelpers.Pair] = [:]
-    var backgrounds: [WindowTarget: Background] = [:]
+    var neighbors: [WindowTarget: Neighbor] = [:]
 
     subscript(target: WindowTarget) -> FixedHelpers.Pair? { pairs[target] }
     var values: Dictionary<WindowTarget, FixedHelpers.Pair>.Values { pairs.values }
@@ -61,7 +61,7 @@ enum GripHit {
 // become participants, even when the preview ends over one.
 struct LinkedLanding: Sendable {
     var pairs: [WindowTarget: FixedHelpers.Pair] = [:]
-    var backgrounds: [WindowTarget: LinkedPress.Background] = [:]
+    var neighbors: [WindowTarget: LinkedPress.Neighbor] = [:]
     var behind: [WindowTarget: WindowTarget] { pairs.mapValues(\.back) }
     var center: CGPoint = .zero
     var origin: CGPoint = .zero
@@ -97,9 +97,9 @@ struct LinkedLanding: Sendable {
             if remaining.remove(window.target) != nil {
                 if remaining.isEmpty { return true }
             } else if window.frame.contains(center) || window.frame.contains(origin) {
-                guard let lower = backgrounds[window.target], lower.frame == window.frame,
-                      let owner = resolved.firstIndex(where: { $0 == lower.owner || $0 == pairs[lower.owner]?.back }),
-                      !remaining.contains(resolved[owner]) else { return false }
+                guard let neighbor = neighbors[window.target], neighbor.frame == window.frame else { return false }
+                let above = Set(neighbor.above.map { resolved.contains($0) ? $0 : pairs[$0]?.back ?? $0 })
+                guard above == Set(resolved).subtracting(remaining) else { return false }
             }
         }
         return false
@@ -133,16 +133,15 @@ extension VisibleSplit {
         for (index, row) in windows.enumerated() {
             if seen.count == targets.count { break }
             guard targets.contains(row.target) else {
-                if let owner = seen.first(where: { $0.target.pid != row.target.pid && $0.frame.contains(row.frame) }) {
-                    result.backgrounds[row.target] = .init(owner: owner.target, frame: row.frame)
-                } else if targets.count == 2, let near = seen.first,
-                          !targets.contains(where: { $0.pid == row.target.pid }),
-                          !near.frame.intersects(row.frame), !seam.strip.intersects(row.frame),
-                          let far = targets.firstIndex(where: { $0 != near.target }),
-                          seam.frames[far].intersects(row.frame) {
-                    // A separate window over the far pane may already be there
-                    // when the user grabs the exposed divider.
-                    result.backgrounds[row.target] = .init(owner: near.target, frame: row.frame)
+                let hidden = seen.contains { $0.target.pid != row.target.pid && $0.frame.contains(row.frame) }
+                // A window on just one side can be in front of both panes
+                // (active Finder) or between them. Preserve that exact order.
+                let onOneSide = targets.count == 2 && !targets.contains { $0.pid == row.target.pid }
+                    && !seam.strip.intersects(row.frame)
+                    && (seam.frames[0].intersects(row.frame) != seam.frames[1].intersects(row.frame))
+                    && !seen.contains { $0.frame.intersects(row.frame) }
+                if hidden || onOneSide {
+                    result.neighbors[row.target] = .init(above: Set(seen.map(\.target)), frame: row.frame)
                 }
                 continue
             }
@@ -162,7 +161,7 @@ extension VisibleSplit {
         var plan = LinkedLanding(center: center, origin: handle.center, frames: seam.frames)
         plan.local = windows.first { $0.target.pid == getpid() }?.target
         let live = neighbors(in: windows)
-        if !pressed.pairs.isEmpty || !pressed.backgrounds.isEmpty {
+        if !pressed.pairs.isEmpty || !pressed.neighbors.isEmpty {
             plan.pairs = live.pairs.filter { pressed[$0.key] == $0.value }
             let path = handle.union(handle.offsetBy(dx: center.x - handle.midX, dy: center.y - handle.midY))
             guard !plan.pairs.values.contains(where: { pair in
@@ -174,8 +173,8 @@ extension VisibleSplit {
             if remaining.remove(window.target) != nil {
                 if remaining.isEmpty { return plan }
             } else if window.frame.contains(center) {
-                if let lower = live.backgrounds[window.target], pressed.backgrounds[window.target] == lower {
-                    plan.backgrounds[window.target] = lower
+                if let neighbor = live.neighbors[window.target], pressed.neighbors[window.target] == neighbor {
+                    plan.neighbors[window.target] = neighbor
                     continue
                 }
                 guard plan.behind.values.contains(window.target) else { return nil }
