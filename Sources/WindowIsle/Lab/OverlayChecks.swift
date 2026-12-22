@@ -97,22 +97,17 @@
             let edge = CGPoint(x: full.minX + 1, y: full.midY)
             send(.leftMouseDown, center)
             send(.leftMouseDragged, edge)
-            check(hub.tiling.choosePartner(reverse: false), "partner picked")
-            await pause(192)
-            try await save("partner") {
-                $0 is Overlay && $0.level.rawValue == NSWindow.Level.floating.rawValue + 1 && $0.ignoresMouseEvents
-            }
+            await pause(412)
             try await save("edge") { $0 === self.hub.tiling.hud.preview && $0.ignoresMouseEvents }
-            check(SystemWindow.frontmost() == a && second.frame == other, "partner did not activate")
+            check(SystemWindow.frontmost() == a && second.frame == other, "edge preview did not activate another window")
             _ = hub.drag.escape()
             send(.leftMouseUp, edge)
             _ = await within { first.frame == start && a.currentFrame == start }
             await pause(180)
             send(.leftMouseDown, center)
             send(.leftMouseDragged, point)
-            shake(at: point)
-            let model = Island.near(point, in: area)
-            let cell = model.cells[0].rect
+            guard let model = await openPresets() else { return check(false, "missing preset trigger") }
+            let cell = model.cells[1].rect.applying(.init(scaleX: model.scale, y: model.scale))
             let site = CGPoint(x: model.frame.minX + cell.midX, y: model.frame.minY + cell.midY)
             send(.leftMouseDragged, site)
             await pause(182)
@@ -158,8 +153,7 @@
             send(.leftMouseDragged, right.center)
             await pause(575)
             try await save("swap") {
-                $0 === self.hub.tiling.hud.preview && $0.ignoresMouseEvents
-                    && $0.contentView?.subviews.contains(where: { $0 is ExchangeBadge && !$0.isHidden }) == true
+                $0.ignoresMouseEvents && $0.contentView is ExchangeBadge
             }
             _ = hub.drag.escape()
             send(.leftMouseUp, right.center)

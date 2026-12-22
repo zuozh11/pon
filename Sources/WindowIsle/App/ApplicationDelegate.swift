@@ -84,6 +84,13 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         status = StatusController(settings: settings, host: settingsWindow, hub: hub)
         settings.changed = { [weak self] previous in
             guard let self else { return }
+            if previous.showMenuBarIcon != self.settings.options.showMenuBarIcon {
+                // Visibility is independent of the service status cached by syncStatus().
+                self.status?.sync()
+                var otherChanges = previous
+                otherChanges.showMenuBarIcon = self.settings.options.showMenuBarIcon
+                if otherChanges == self.settings.options { return }
+            }
             if previous.appearance != self.settings.options.appearance {
                 self.settingsWindow.window?.appearance = self.settings.options.appearance.value
             }
@@ -108,7 +115,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }
         if args.contains("--status-once") {
             print(
-                "Pull \(UI.version) status=\(settings.status) trusted=\(settings.trusted) thumbnails=\(settings.capture) keyboard=\(settings.keysReady) mouse=\(settings.mouseReady) screens=\(screenLayout.count) temporary=\(legacy?.count ?? 0)"
+                "\(L10n.brand) \(UI.version) status=\(settings.status) trusted=\(settings.trusted) thumbnails=\(settings.capture) keyboard=\(settings.keysReady) mouse=\(settings.mouseReady) screens=\(screenLayout.count) temporary=\(legacy?.count ?? 0)"
             )
             fflush(stdout)
             NSApp.terminate(nil)
@@ -130,10 +137,12 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             && !defaults.bool(forKey: SetupController.pending)
         let destination = SetupLaunch.destination(
             background: background, explicitSetup: setup || (reopen && assistant != nil && !preferences),
-            explicitSettings: preferences, welcomed: welcomed, snapshot: .read(settings))
+            explicitSettings: preferences, welcomed: welcomed, snapshot: .read(settings),
+            showMenuBarIcon: settings.options.showMenuBarIcon)
         switch destination {
         case .assistant: presentSetup(nil)
-        case .settings: settingsWindow.show(settings.takeoverError == nil ? .home : .general)
+        case .settings:
+            settingsWindow.show(settings.options.showMenuBarIcon && settings.takeoverError == nil ? .home : .general)
         case .none: if reopen { settingsWindow.show() }
         }
     }
@@ -146,6 +155,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             assistant.show(requested)
             return
         }
+        settings.refreshDesktop()
         let controller = SetupController(
             settings: settings, requested: requested, recheck: { [weak self] in self?.recheck() },
             finish: { [weak self] preferences in
@@ -177,7 +187,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.removeObserver(self)
         DistributedNotificationCenter.default().removeObserver(self)
         if let legacy, !legacy.restore(logout: logout) {
-            NSLog("Pull could not restart %@", legacy.summary)
+            NSLog("%@ could not restart %@", L10n.brand, legacy.summary)
         }
     }
 
@@ -256,8 +266,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func refresh() {
+        settings.supportEvents.expire()
         let now = CACurrentMediaTime()
         if now >= permissionsAt || assistant?.awaitingPermission == true {
+            if assistant != nil || settingsWindow.window != nil { settings.refreshDesktop() }
             let trusted = AXIsProcessTrusted()
             let capture = CGPreflightScreenCaptureAccess()
             if settings.capture != capture { settings.capture = capture }
@@ -326,7 +338,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     @objc private func active() {
         permissionsAt = 0
         settings.syncLogin()
-        if assistant != nil && !terminating { refresh() }
+        if !terminating && (assistant != nil || settingsWindow.window != nil) { refresh() }
     }
 
     @objc private func workspaceEvent(_ notification: Notification) {
@@ -381,7 +393,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         appMenu.addItem(.separator())
         appMenu.addItem(
             withTitle: L10n.text("app.menu.quit", L10n.brand),
-            action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            action: #selector(quitPull), keyEquivalent: "q"
+        ).target = self
         let edit = NSMenu(title: L10n.text("app.menu.edit"))
         let editItem = NSMenuItem()
         editItem.submenu = edit
@@ -399,6 +412,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = menu
     }
 
+    @objc private func quitPull() { confirmPullQuit() }
     @objc private func setupGuide() { presentSetup(nil) }
     @objc private func preferences() { settingsWindow.show(.general) }
     @objc private func about() { settingsWindow.show(.about) }

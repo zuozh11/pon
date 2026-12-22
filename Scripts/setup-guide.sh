@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 lang="${1:-zh-Hans}"
 case "$lang" in
-    en) title="Pull · Permission Guide" ;;
-    zh-Hans) title="Pull · 权限向导" ;;
+    en) title="Pon! · Permission Guide" ;;
+    zh-Hans) title="Pon! · 权限向导" ;;
     *) echo "Usage: $0 [zh-Hans|en] [optional.mp4] [--night]" >&2; exit 2 ;;
 esac
 root="$PWD/out/setup"

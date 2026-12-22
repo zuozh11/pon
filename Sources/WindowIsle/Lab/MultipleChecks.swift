@@ -91,94 +91,10 @@
                     matches(originals) && SystemWindow.frontmost() == a
                         && WindowTarget.visible().first(where: { $0.frame.contains(start.center) })?.target == a
                 }, "drag source is frontmost at its center")
-            let choices = zip([a, b, c, d], frames).compactMap { target, rect -> SavedLayout.Candidate? in
-                guard let app = target.owner, let bundle = app.bundleIdentifier, let name = app.localizedName else {
-                    return nil
-                }
-                return .init(id: target, name: name, bundle: bundle, rect: rect)
-            }
-            settings.library.save(name: "整理素材", choices: choices, area: area, spacing: 10)
-            let point = CGPoint(x: start.midX + 48, y: start.midY + 28)
-            let island = Island.near(point, in: area, favorites: 1)
-            guard let cell = island.shelf.first else { return check(false, "no room for favorites") }
-            let favorite = CGPoint(
-                x: island.frame.minX + cell.midX * island.scale,
-                y: island.frame.minY + cell.midY * island.scale)
-            func preview() -> Bool {
-                let began = !send(.leftMouseDown, start.center)
-                send(.leftMouseDragged, point)
-                shake(at: point)
-                let opened = controller.previewing
-                let ready = controller.hud.picker.favorites.count == 1 && controller.hud.picker.chosen == nil
-                send(.leftMouseDragged, favorite)
-                return began && opened && ready
-                    && controller.hud.picker.chosen == settings.library.layouts.first?.id
-            }
-            let offered = preview()
-            await pause(70)
-            check(
-                offered && second.frame == other && others[0].frame == originals[2]
-                    && others[1].frame == originals[3],
-                "favorite shelf matches without moving any candidate during hover")
-            send(.leftMouseUp, favorite)
-            check(
-                await within { matches(frames) } && placement.history.last?.changes.count == 4,
-                "dragging to a saved layout restores all exact members including same-app windows")
-            placement.undo()
-            check(await within { matches(originals) }, "favorite undo includes the source's pre-drag frame")
-            a.focus()
-            _ = await within { SystemWindow.frontmost() == a }
-            let seen = preview()
-            let altered = originals[2].offsetBy(dx: 35, dy: -20)
-            others[0].apply(altered)
-            _ = await within(180) { c.currentFrame == altered }
-            send(.leftMouseUp, favorite)
-            await pause(220)
-            check(
-                seen && matches([start, other, altered, originals[3]])
-                    && settings.library.message == L10n.text("app.layout.canceled"),
-                "a changed member cancels the drop without substituting its sibling")
-            if let layout = settings.library.layouts.first { settings.library.remove(layout.id) }
             controller.interrupt()
             for window in others {
-                AXUIElementSetAttributeValue(window.element, "AXMinimized" as CFString, kCFBooleanTrue)
+                if let element = window.element { AXUIElementSetAttributeValue(element, "AXMinimized" as CFString, kCFBooleanTrue) }
             }
-            let left = Tile.left.frame(area)
-            let right = Tile.right.frame(area)
-            first.apply(left)
-            second.apply(right)
-            placement.record(first, before: start, after: left, title: "分屏")
-            placement.record(second, before: other, after: right, title: "分屏")
-            a.focus()
-            b.focus()
-            _ = await within {
-                a.currentFrame == left && b.currentFrame == right && c.currentFrame == nil && d.currentFrame == nil
-            }
-            await pause(350)
-            settings.options.linkedControlResize = true
-            controller.sync()
-            let grip = CGPoint(x: left.maxX - 29, y: left.midY)
-            let dragTo = CGPoint(x: grip.x + 70, y: grip.y)
-            let began = !send(.leftMouseDown, grip)
-            let held = !send(.leftMouseDragged, dragTo)
-            let moved = await within(240) { first.frame != left && second.frame != right }
-            hub.drag.end()
-            let known = first.frame.flatMap { placement.slot(first, at: $0) }
-            check(
-                began && held && moved && known?.original == start && placement.history.last?.changes.count == 2,
-                "interrupted linked resize retains original size and a single paired undo")
-            _ = await within { first.frame == a.currentFrame && second.frame == b.currentFrame }
-            placement.undo()
-            check(await within { first.frame == left && second.frame == right }, "interrupted resize undo")
-            _ = await within { a.currentFrame == left && b.currentFrame == right }
-            send(.leftMouseDown, grip)
-            send(.leftMouseDragged, dragTo)
-            _ = await within(240) { first.frame != left }
-            let escape = hub.drag.escape()
-            send(.leftMouseUp, dragTo)
-            check(
-                escape && first.frame == left && second.frame == right && placement.history.last?.title == "分屏",
-                "cancelled linked resize restores frames without an extra undo entry")
         }
     }
 #endif

@@ -82,7 +82,7 @@ def build(gallery, movie, gallery_en, movie_en, output, setup=None, setup_en=Non
     strings = translations()
     # The app icon and both landscapes contain no text. Keep one copy of each.
     media = {
-        "icon": frame(ROOT / "Resources" / "AppIcon.png", 144),
+        "icon": frame(ROOT / "Resources" / "BrandMark.png", 144),
         "day": image(gallery / "day.png"),
         "night": image(gallery / "night.png"),
         "zh-Hans": localized_media(gallery, movie, setup),

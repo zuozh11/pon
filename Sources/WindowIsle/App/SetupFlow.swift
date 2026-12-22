@@ -85,13 +85,13 @@ enum SetupLaunch: Equatable {
 
     static func destination(
         background: Bool, explicitSetup: Bool, explicitSettings: Bool, welcomed: Bool,
-        snapshot: SetupSnapshot
+        snapshot: SetupSnapshot, showMenuBarIcon: Bool = true
     ) -> Self {
         if explicitSetup { return .assistant }
         if explicitSettings { return .settings }
         if background { return .none }
         if !welcomed || !snapshot.trusted || snapshot.needsInput { return .assistant }
-        return snapshot.service == .conflict ? .settings : .none
+        return !showMenuBarIcon || snapshot.service == .conflict ? .settings : .none
     }
 }
 

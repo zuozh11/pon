@@ -12,25 +12,13 @@ src=Sources/WindowIsle
 sources=()
 for file in "$src"/*/*.swift; do
     case "$file" in
-        "$src"/Lab/*|"$src"/Settings/FeatureFilm.swift) continue ;;
+        "$src"/Lab/*) continue ;;
     esac
     sources+=("$file")
 done
 
-# Add one background layer just above the landscape in the temporary copy.
-# Reuse the film's geometry and easing, leaving its gesture choreography intact.
-awk '
-    { print }
-    /^[[:space:]]*IsleLandscape[(]/ {
-        count++
-        print "                if kind == .shake {"
-        print "                    window(.gallery, photos.toward(right, ramp(0.93, 1.10)))"
-        print "                }"
-    }
-    END { if (count != 1) exit 1 }
-' "$src/Settings/FeatureFilm.swift" > "$tmp/FeatureFilm.swift"
-swiftc -swift-version 6 -j 3 "${sources[@]}" "$tmp/FeatureFilm.swift" Scripts/Media/Render.swift -o "$tmp/render"
-if [[ $# -eq 0 ]]; then set -- pair-windows shake-layout resize-together switch-windows restore-layout; fi
+swiftc -swift-version 6 -j 3 "${sources[@]}" Scripts/Media/Render.swift -o "$tmp/render"
+if [[ $# -eq 0 ]]; then set -- pair-windows resize-together switch-windows restore-layout; fi
 for name in "$@"; do
     "$tmp/render" "$name" | ffmpeg -nostdin -v error -f rawvideo -pixel_format bgra -video_size 840x480 -framerate 20 -i - \
         -filter_complex 'split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle' \

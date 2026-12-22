@@ -23,23 +23,9 @@ struct GeneralPage: View {
                 }
             }
             GroupLabel(L10n.text("settings.general.startup")) {
-                LineItem(
-                    L10n.text("settings.general.management"),
-                    settings.recentAction ?? L10n.text("settings.general.displays", NSScreen.screens.count)
-                ) {
-                    StatusDot(on: settings.running && !settings.waitingForTap && !settings.secure)
-                    Text(settings.status).font(.system(size: 12)).foregroundStyle(.secondary)
-                }
-                Rule()
-                LineItem(
-                    L10n.text("settings.general.login"), L10n.text("settings.general.login.detail", L10n.brand)
-                ) {
-                    Toggle(
-                        L10n.text("settings.general.login"),
-                        isOn: .init(get: { settings.login }, set: settings.setLogin)
-                    )
-                    .toggleStyle(.switch).controlSize(.small).labelsHidden()
-                }
+                OptionRow(
+                    L10n.text("settings.general.login"), L10n.text("settings.general.login.detail", L10n.brand),
+                    .init(get: { settings.login }, set: settings.setLogin))
                 if settings.loginPending || settings.loginError != nil {
                     Rule()
                     LineItem(settings.loginError ?? L10n.text("settings.general.login.pending")) {
@@ -48,6 +34,10 @@ struct GeneralPage: View {
                         }
                     }
                 }
+                Rule()
+                OptionRow(
+                    L10n.text("settings.general.menuBarIcon"), L10n.text("settings.general.menuBarIcon.detail", L10n.brand),
+                    $settings.options.showMenuBarIcon)
                 if settings.manageLegacy || settings.willHandBack {
                     Rule()
                     OptionRow(
@@ -59,7 +49,7 @@ struct GeneralPage: View {
                 }
             }
             GroupLabel(L10n.text("settings.general.appearance")) {
-                LineItem(L10n.text("settings.general.theme")) {
+                LineItem(L10n.text("settings.general.theme"), L10n.text("settings.general.theme.detail")) {
                     Picker(L10n.text("settings.general.appearance"), selection: $settings.options.appearance) {
                         ForEach(Appearance.allCases, id: \.self) { item in Text(item.title).tag(item) }
                     }.labelsHidden().pickerStyle(.segmented).frame(width: 226)
@@ -149,14 +139,13 @@ struct GeneralPage: View {
                     }
                 }
             }
-            DisclosureGroup(L10n.text("settings.general.status")) {
-                Surface {
-                    LineItem(L10n.text("settings.general.defaults"), L10n.text("settings.general.defaults.detail"))
-                    {
-                        Button(L10n.text("settings.general.defaults.open")) { resets = true }
-                    }
+            GroupLabel(L10n.text("settings.desktop.title")) {
+                DesktopChecklist(desktop: settings.desktop, options: settings.options)
+            }
+            Surface {
+                LineItem(L10n.text("settings.general.defaults"), L10n.text("settings.general.defaults.detail")) {
+                    Button(L10n.text("settings.general.defaults.open")) { resets = true }
                 }
-                Footnote(L10n.text("settings.general.conflict"))
             }
         }
         .onAppear { settings.syncLogin() }
@@ -262,17 +251,13 @@ struct ShortcutsPage: View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .firstTextBaseline) {
                 Text(L10n.text("settings.shortcuts.detail"))
+                    .accessibilityLabel(L10n.text("settings.shortcuts.detail.accessibility"))
                     .foregroundStyle(.secondary).lineSpacing(2)
                 Spacer()
                 Button(L10n.text("settings.shortcuts.clearAll")) { confirmClear = true }
-                    .fixedSize().disabled(settings.options.hotkeys.isEmpty)
+                    .fixedSize().disabled(settings.options.activeHotkeys.isEmpty)
             }
-            group(L10n.text("settings.shortcuts.tools"), [.maximize, .center, .nextDisplay, .restore, .undo])
-            group(L10n.text("settings.shortcuts.together"), [.pair, .solo])
-            group(L10n.text("settings.shortcuts.halves"), Action.halves)
-            group(L10n.text("settings.shortcuts.corners"), Action.corners)
-            group(L10n.text("settings.shortcuts.thirds"), Action.thirds)
-            Footnote(L10n.text("settings.shortcuts.hint", L10n.brand))
+            group(L10n.text("settings.shortcuts.tools"), Action.tools)
         }
         .onDisappear { stopRecording() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
@@ -285,31 +270,31 @@ struct ShortcutsPage: View {
             Button(L10n.text("settings.cancel"), role: .cancel) {}
             Button(L10n.text("settings.shortcuts.clear"), role: .destructive) {
                 stopRecording()
-                settings.options.hotkeys = [:]
+                settings.options.hotkeys = settings.options.hotkeys.filter { key, _ in
+                    !Action.tools.contains { $0.rawValue == key }
+                }
             }
         }
     }
+    private func detail(for action: Action) -> String {
+        switch action {
+        case .maximize: L10n.text("settings.shortcuts.maximize.detail")
+        case .center: L10n.text("settings.shortcuts.center.detail")
+        case .restore: L10n.text("settings.shortcuts.restore.detail")
+        case .nextDisplay: L10n.text("settings.shortcuts.nextDisplay.detail")
+        case .pair: L10n.text("settings.shortcuts.pair.detail")
+        case .solo: L10n.text("settings.shortcuts.solo.detail")
+        case .undo: L10n.text("settings.shortcuts.undo.detail")
+        default: ""
+        }
+    }
+
     private func group(_ title: String, _ actions: [Action]) -> some View {
         GroupLabel(title) {
             ForEach(actions) { action in
                 if action != actions.first { Rule() }
-                HStack(spacing: 11) {
-                    Image(systemName: action.icon).font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Color.accentColor).frame(width: 22)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(action.title)
-                        if action == .restore {
-                            HStack(spacing: 3) {
-                                Text(L10n.text("settings.shortcuts.drag")).font(.caption).foregroundStyle(
-                                    .secondary)
-                                FeatureDemoButton(kind: .restore, options: settings.options)
-                            }
-                        } else if action == .solo {
-                            Text(L10n.text("settings.shortcuts.solo")).foregroundStyle(.secondary).font(.caption)
-                        }
-                    }
-                    Spacer()
-                    let saved = settings.options.hotkeys[action.rawValue]
+                LineItem(action.title, detail(for: action), symbol: action.icon) {
+                    let saved = settings.options.activeHotkeys[action.rawValue]
                     let active = settings.recording == action
                     if saved != nil && !active {
                         Button {
@@ -339,7 +324,7 @@ struct ShortcutsPage: View {
                     }.buttonStyle(.plain).fixedSize()
                         .accessibilityLabel(L10n.text("settings.shortcuts.record.label", action.title))
                         .accessibilityValue(active ? L10n.text("settings.shortcuts.recording") : saved?.title ?? "")
-                }.padding(.horizontal, 16).padding(.vertical, 8)
+                }
                 if invalidAction == action, let notification {
                     Label(notification, systemImage: "exclamationmark.circle")
                         .font(.system(size: 12)).foregroundStyle(Color.orange)
@@ -375,7 +360,7 @@ struct ShortcutsPage: View {
             let shortcut = Shortcut(code: event.keyCode, flags: event.cgEvent?.flags ?? [])
             if !shortcut.isAllowed {
                 notification = L10n.text("settings.shortcuts.invalid")
-            } else if let duplicate = settings.options.hotkeys.first(where: {
+            } else if let duplicate = settings.options.activeHotkeys.first(where: {
                 $0.value == shortcut && $0.key != action.rawValue
             }),
                 let owner = Action(rawValue: duplicate.key)

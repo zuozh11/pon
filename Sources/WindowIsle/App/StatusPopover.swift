@@ -1,362 +1,152 @@
 import AppKit
-import SwiftUI
+
+// Only the explicit Quit commands ask. macOS logout and Sparkle must remain unattended.
+@MainActor
+func confirmPullQuit() {
+    guard NSApp.modalWindow == nil else { return }
+    let alert = NSAlert()
+    alert.messageText = L10n.text("app.menu.quit.confirm", L10n.brand)
+    alert.informativeText = L10n.text("app.menu.quit.detail", L10n.brand)
+    alert.addButton(withTitle: L10n.text("app.menu.quit", L10n.brand))
+    alert.addButton(withTitle: L10n.text("app.menu.cancel")).keyEquivalent = "\u{1b}"
+    if !NSApp.isActive {
+        if #available(macOS 14, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
+    }
+    if alert.runModal() == .alertFirstButtonReturn { NSApp.terminate(nil) }
+}
 
 @MainActor
-final class StatusController: NSObject, NSPopoverDelegate {
-    let settings: Settings
+final class StatusController: NSObject, NSMenuDelegate {
+    private let settings: Settings
     private let host: SettingsWindow
     private let hub: EventHub
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    private let popover = NSPopover()
+    private var item: NSStatusItem?
     private let toast = Toast()
-    private var previous: WindowTarget?
-    private var screen: CGDirectDisplayID = 0
+
+    private struct Command {
+        let action: Action
+        let target: WindowTarget?
+    }
 
     init(settings: Settings, host: SettingsWindow, hub: EventHub) {
         self.settings = settings
         self.host = host
         self.hub = hub
         super.init()
-        item.button?.target = self
-        item.button?.action = #selector(clicked(_:))
-        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        item.button?.setAccessibilityLabel(L10n.brand)
-        popover.behavior = .transient
-        popover.delegate = self
         hub.tiling.placement.notify = { [weak self] text in
             guard let self else { return }
             self.toast.show(text, motion: self.settings.options.motion)
         }
-        settings.library.recall = { [weak self] layout, id in
-            guard let self else { return }
-            let ticket = self.hub.tiling.placement.token
-            AXFrameApplier.afterUpdates { [weak self] in
-                guard let self, self.settings.running, self.hub.tiling.placement.token == ticket else { return }
-                self.hub.tiling.interrupt()
-                self.hub.tiling.placement.recall(layout, display: id)
-            }
-        }
         sync()
     }
 
-    private static let glyph: NSImage = {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
-            NSColor.black.setFill()
-            NSColor.black.setStroke()
-            let pane = NSBezierPath(
-                roundedRect: CGRect(x: 1.5, y: 6.5, width: 10, height: 10),
-                xRadius: 2.4, yRadius: 2.4)
-            pane.fill()
-            let corner = NSBezierPath()
-            corner.lineCapStyle = .round
-            corner.lineWidth = 2.5
-            corner.move(to: NSPoint(x: 4.25, y: 2.25))
-            corner.line(to: NSPoint(x: 11.75, y: 2.25))
-            corner.curve(
-                to: NSPoint(x: 15.75, y: 6.25),
-                controlPoint1: NSPoint(x: 14.25, y: 2.25),
-                controlPoint2: NSPoint(x: 15.75, y: 3.75))
-            corner.line(to: NSPoint(x: 15.75, y: 13.75))
-            corner.stroke()
-            return true
-        }
+    // Keep the original 29:24 proportions. AppKit tints the transparent
+    // template for the current menu bar appearance, including when selected.
+    private static let glyph: NSImage? = {
+        guard let url = Bundle.main.url(forResource: "MenuBar", withExtension: "svg"),
+              let image = NSImage(contentsOf: url) else { return nil }
+        image.size = NSSize(width: 21.75, height: 18)
         image.isTemplate = true
         return image
     }()
 
     func sync() {
-        let warning = !settings.trusted || settings.waitingForTap || settings.takeoverError != nil
-        let name = warning ? "exclamationmark.triangle" : "pause.circle"
-        item.button?.image =
-            warning || settings.paused
-            ? NSImage(systemSymbolName: name, accessibilityDescription: L10n.brand)
-            : Self.glyph
-        item.button?.toolTip = L10n.text("app.popover.status", L10n.brand, settings.status)
-    }
-
-    #if DEBUG || ISLE_LAB
-        var testPopover: NSPopover { popover }
-        var testTarget: WindowTarget? { previous }
-        func testShow() {
-            if let button = item.button {
-                clicked(button)
-            }
-        }
-    #endif
-
-    @objc private func clicked(_ sender: NSStatusBarButton) {
-        if popover.isShown {
-            dismiss()
+        // Don't allocate a visible item on a hidden launch. Keep the placement
+        // feedback callback above alive independently of the menu.
+        guard settings.options.showMenuBarIcon else {
+            item?.isVisible = false
             return
         }
-        if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true
-        {
-            return showMenu(sender)
+        if item == nil {
+            let entry = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            entry.button?.setAccessibilityLabel(L10n.brand)
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            menu.delegate = self
+            entry.menu = menu
+            item = entry
         }
-        let target = settings.running ? SystemWindow.frontmost() : nil
-        previous = target.flatMap { settings.options.excludes($0.pid) ? nil : $0 }
-        screen = (NSScreen.at(MainLoop.pointer) ?? NSScreen.main)?.displayID ?? 0
-        popover.animates = settings.options.motion
-        popover.appearance = settings.options.appearance.value
-        let view = StatusPopover(
-            settings: settings, library: settings.library, focused: previous?.owner?.localizedName,
-            run: { [weak self] action in self?.perform(action) },
-            show: { [weak self] pane in self?.open(pane) },
-            setup: { [weak self] in
-                self?.dismiss()
-                self?.settings.beginSetup?(nil)
-            },
-            recall: { [weak self] layout in
-                guard let self else { return }
-                self.dismiss()
-                self.settings.library.recall?(layout, self.screen)
-            })
-        popover.contentViewController = NSHostingController(rootView: view)
-        popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+        guard let item else { return }
+        if !item.isVisible { item.isVisible = true }
+        let warning = !settings.trusted || settings.waitingForTap || settings.takeoverError != nil
+        item.button?.image = warning || Self.glyph == nil
+            ? NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: L10n.brand)
+            : Self.glyph
+        item.button?.toolTip = L10n.brand
     }
 
-    private func dismiss() {
-        // Complete this action synchronously before a new layout or settings
-        // window takes focus. The next presentation opts back into animation.
-        popover.animates = false
-        popover.close()
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let target: WindowTarget?
+        if settings.running, let local = SettingsWindow.focusedTarget, local.isSettings {
+            target = local
+        } else if settings.running, let app = NSWorkspace.shared.frontmostApplication,
+            !settings.options.excludes(app.processIdentifier) {
+            target = SystemWindow.frontmost(app)
+        } else {
+            target = nil
+        }
+        Self.populate(menu, settings: settings, target: target, hasUpdate: PullUpdates.shared.hasUpdate, receiver: self)
     }
 
-    func popoverDidClose(_ notification: Notification) {
-        // A delayed close can arrive after the user has opened a second popover.
-        if !popover.isShown { popover.contentViewController = nil }
+    // Bind each command to the window that was active when this menu opened.
+    static func populate(
+        _ menu: NSMenu, settings: Settings, target: WindowTarget?, hasUpdate: Bool, receiver: StatusController?
+    ) {
+        menu.removeAllItems()
+        @discardableResult
+        func add(_ title: String, _ symbol: String, _ selector: Selector, key: String = "") -> NSMenuItem {
+            let entry = menu.addItem(withTitle: title, action: selector, keyEquivalent: key)
+            entry.target = receiver
+            entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            return entry
+        }
+        if hasUpdate {
+            add(L10n.text("app.menu.update", L10n.brand), "arrow.down.circle", #selector(update))
+            menu.addItem(.separator())
+        }
+        if !settings.trusted || settings.waitingForTap {
+            add(L10n.text("settings.setup.menu"), "hand.raised", #selector(setup))
+            menu.addItem(.separator())
+        }
+        if settings.running {
+            let multipleDisplays = NSScreen.screens.count > 1
+            let shortcuts = settings.options.activeHotkeys
+            for action in Action.tools where action != .nextDisplay || multipleDisplays {
+                if action == .undo { menu.addItem(.separator()) }
+                let entry = add(action.title, action.icon, #selector(performCommand(_:)))
+                // This status menu is rebuilt on opening. EventHub owns global shortcut handling.
+                if let shortcut = shortcuts[action.rawValue], let key = shortcut.menuKeyEquivalent {
+                    entry.allowsAutomaticKeyEquivalentLocalization = false
+                    entry.allowsAutomaticKeyEquivalentMirroring = false
+                    entry.keyEquivalent = key
+                    entry.keyEquivalentModifierMask = shortcut.menuModifiers
+                }
+                entry.representedObject = Command(action: action, target: target)
+                entry.isEnabled = action == .undo ? settings.undoTitle != nil : target != nil
+            }
+            menu.addItem(.separator())
+        }
+        add(L10n.text("app.menu.settings"), "gearshape", #selector(openSettings), key: ",")
+        add(L10n.text("app.menu.quit", L10n.brand), "power", #selector(quit), key: "q")
     }
 
-    private func open(_ pane: Pane) {
-        dismiss()
-        host.show(pane)
+    @objc private func update() {
+        if PullUpdates.shared.canCheck { PullUpdates.shared.check() } else { host.show(.about) }
     }
 
-    private func perform(_ action: Action) {
-        let target = previous
-        dismiss()
+    @objc private func setup() { settings.beginSetup?(nil) }
+    @objc private func openSettings() { host.show() }
+    @objc private func quit() { confirmPullQuit() }
+
+    @objc private func performCommand(_ sender: NSMenuItem) {
+        guard sender.isEnabled, let command = sender.representedObject as? Command,
+            command.action == .undo || command.target != nil
+        else { return }
+        let ticket = hub.tiling.placement.token
         AXFrameApplier.afterUpdates { [weak self] in
-            guard let self, self.settings.running else { return }
+            guard let self, self.settings.running, self.hub.tiling.placement.token == ticket else { return }
             self.hub.tiling.interrupt()
-            self.hub.tiling.placement.perform(action, on: target)
-        }
-    }
-
-    private func showMenu(_ button: NSStatusBarButton) {
-        let menu = NSMenu()
-        func add(_ title: String, _ tag: Int, on: Bool? = nil, key: String = "") {
-            let item = menu.addItem(withTitle: title, action: #selector(menuCommand(_:)), keyEquivalent: key)
-            item.target = self
-            item.tag = tag
-            if let on { item.state = on ? .on : .off }
-        }
-        add(L10n.text("app.menu.preferences", L10n.brand), 0, key: ",")
-        add(L10n.text("settings.setup.menu"), 7)
-        add(settings.paused ? L10n.text("app.menu.resume") : L10n.text("app.menu.pause", L10n.brand), 1)
-        menu.addItem(.separator())
-        add(L10n.text("app.menu.controlDrag"), 2, on: settings.options.controlDrag)
-        add(L10n.text("app.menu.edge"), 3, on: settings.options.edge)
-        add(L10n.text("app.menu.island"), 4, on: settings.options.quickIsland)
-        add(L10n.text("app.menu.switcher"), 5, on: settings.options.commandTab)
-        menu.addItem(.separator())
-        add(
-            settings.willHandBack
-                ? L10n.text("app.menu.quitRestore", L10n.brand) : L10n.text("app.menu.quit", L10n.brand),
-            6, key: "q")
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY - 4), in: button)
-    }
-
-    @objc private func menuCommand(_ sender: NSMenuItem) {
-        switch sender.tag {
-        case 0: host.show()
-        case 1: settings.paused.toggle()
-        case 2: settings.options.controlDrag.toggle()
-        case 3: settings.options.edge.toggle()
-        case 4: settings.options.quickIsland.toggle()
-        case 5: settings.options.commandTab.toggle()
-        case 6: NSApp.terminate(nil)
-        case 7: settings.beginSetup?(nil)
-        default: break
-        }
-    }
-}
-
-struct StatusPopover: View {
-    @Environment(\.colorScheme) private var scheme
-    @ObservedObject var settings: Settings
-    @ObservedObject var library: LayoutLibrary
-    let focused: String?
-    let run: (Action) -> Void
-    let show: (Pane) -> Void
-    var setup: (() -> Void)? = nil
-    let recall: (SavedLayout) -> Void
-
-    var body: some View {
-        let reconnecting = settings.waitingForTap && !settings.secure
-        let status = reconnecting ? L10n.text("app.popover.reconnecting") : settings.status
-        let pauseTitle = settings.paused ? L10n.text("app.popover.resume") : L10n.text("app.popover.pause")
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 8) {
-                Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 39, height: 39)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.brand).font(.system(size: 16, weight: .bold, design: .rounded))
-                    Button { setup?() } label: {
-                        HStack(spacing: 4) {
-                            StatusDot(on: settings.running && !reconnecting && !settings.secure)
-                            Text(status).font(.system(size: 12))
-                            Image(systemName: "chevron.right").font(.system(size: 8.5, weight: .semibold))
-                        }.frame(minHeight: 20).foregroundStyle(.primary.opacity(0.78)).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).help(L10n.text("settings.setup.menu"))
-                    .accessibilityLabel(L10n.text("settings.setup.title"))
-                    .accessibilityValue(settings.status)
-                }
-                Spacer()
-                Button {
-                    settings.paused.toggle()
-                } label: {
-                    Image(systemName: settings.paused ? "play.fill" : "pause.fill").imageScale(.small)
-                }.buttonStyle(PlainIcon())
-                    .accessibilityLabel(pauseTitle).help(pauseTitle)
-                Button {
-                    show(.home)
-                } label: {
-                    Image(systemName: "gearshape")
-                }
-                .buttonStyle(PlainIcon())
-                .accessibilityLabel(L10n.text("app.popover.settings"))
-                .help(L10n.text("app.popover.settings")).keyboardShortcut(",", modifiers: .command)
-            }
-            if !settings.trusted || reconnecting {
-                Button(reconnecting ? L10n.text("app.popover.checkInput") : L10n.text("app.popover.access")) {
-                    setup?()
-                }.buttonStyle(.borderedProminent)
-            } else if settings.running {
-                DividerLine()
-                HStack {
-                    Text(focused ?? L10n.text("app.popover.select"))
-                        .font(.system(size: 12.5, weight: .medium)).lineLimit(1)
-                    Spacer()
-                    Button {
-                        run(.undo)
-                    } label: {
-                        Label(L10n.text("app.menu.undo"), systemImage: "arrow.uturn.backward")
-                            .font(.system(size: 12)).frame(minHeight: 22).contentShape(Rectangle())
-                    }.buttonStyle(.plain).fixedSize()
-                        .disabled(settings.undoTitle == nil)
-                        .help(
-                            settings.undoTitle.map { L10n.text("app.popover.undo", $0) }
-                                ?? L10n.text("app.history.empty"))
-                }
-                VStack(spacing: 6) {
-                    tileRow(Action.halves)
-                    tileRow(Action.corners)
-                    tileRow(Action.thirds)
-                }.disabled(focused == nil)
-                VStack(spacing: 1) {
-                    command(.pair)
-                    command(.solo)
-                    command(.restore)
-                    if NSScreen.screens.count > 1 { command(.nextDisplay) }
-                    HStack(spacing: 6) {
-                        command(.maximize)
-                        command(.center)
-                    }
-                }.disabled(focused == nil)
-                if !library.layouts.isEmpty {
-                    DividerLine()
-                    ForEach(library.layouts.prefix(3)) { layout in
-                        Button {
-                            recall(layout)
-                        } label: {
-                            HStack {
-                                MiniLayout(frames: layout.slots.map(\.unit), active: 0)
-                                    .frame(width: 22, height: 15)
-                                Text(layout.name).lineLimit(1)
-                                Spacer()
-                                Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.secondary)
-                            }
-                        }.buttonStyle(PopoverRow())
-                    }
-                }
-            } else if settings.takeoverError != nil {
-                Button(L10n.text("app.popover.takeover")) { show(.general) }.buttonStyle(.borderedProminent)
-            }
-            DividerLine()
-            HStack(spacing: 8) {
-                Button {
-                    show(.library)
-                } label: {
-                    Label(L10n.text("app.popover.layouts"), systemImage: "bookmark")
-                }.buttonStyle(.plain)
-                Spacer()
-                Button(settings.willHandBack ? L10n.text("app.popover.quitRestore") : L10n.text("app.popover.quit")) {
-                    NSApp.terminate(nil)
-                }.buttonStyle(.plain)
-                    .keyboardShortcut("q")
-            }.font(.system(size: 12.5)).foregroundStyle(.primary.opacity(0.72)).padding(.horizontal, 4)
-        }.padding(16).frame(width: settings.willHandBack ? 345 : 314).fixedSize(horizontal: false, vertical: true)
-            .environment(\.windowTint, settings.options.tint)
-            .tint(settings.options.tint.control(scheme)).accentColor(settings.options.tint.control(scheme))
-    }
-
-    private func tileRow(_ actions: [Action]) -> some View {
-        HStack(spacing: 6) {
-            ForEach(actions) { action in
-                Button {
-                    run(action)
-                } label: {
-                    GeometryReader { g in
-                        let area = CGRect(origin: .zero, size: g.size)
-                        let slot = action.tile?.frame(area, gap: 0) ?? area
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(settings.options.tint == .pull ? Tint.graphite : Color.clear)
-                            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.secondary.opacity(0.45), lineWidth: 1))
-                        RoundedRectangle(cornerRadius: 2.5).fill(settings.options.tint.fill)
-                            .frame(width: max(2, slot.width - 4), height: max(2, slot.height - 4))
-                            .position(slot.center)
-                    }.frame(width: 29, height: 19).frame(maxWidth: .infinity)
-                }.buttonStyle(PopoverRow(tile: true)).help(action.title).accessibilityLabel(action.title)
-            }
-        }
-    }
-    private func command(_ action: Action) -> some View {
-        Button {
-            run(action)
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: action.icon).frame(width: 17).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(action.title).font(.system(size: 13)).lineLimit(1)
-                Spacer(minLength: 2)
-                if let hotkey = settings.options.hotkeys[action.rawValue] {
-                    Text(hotkey.title).foregroundStyle(.secondary).font(.caption).lineLimit(1)
-                }
-            }
-        }.buttonStyle(PopoverRow())
-    }
-}
-
-private struct PopoverRow: ButtonStyle {
-    var tile = false
-    func makeBody(configuration: Configuration) -> some View {
-        Row(label: configuration.label, pressed: configuration.isPressed, tile: tile)
-    }
-    private struct Row: View {
-        let label: ButtonStyleConfiguration.Label
-        let pressed: Bool
-        let tile: Bool
-        @State private var hover = false
-        @Environment(\.windowTint) private var tint
-        @Environment(\.isEnabled) var enabled
-        var body: some View {
-            label.padding(.horizontal, 7).frame(height: tile ? 33 : 29)
-                .background(
-                    (hover || pressed) && enabled
-                        ? tint.fill.opacity(pressed ? 0.32 : 0.19)
-                        : Color.primary.opacity(tile ? 0.055 : 0), in: RoundedRectangle(cornerRadius: 7)
-                )
-                .opacity(enabled ? 1 : 0.45).contentShape(Rectangle()).onHover { hover = $0 }
+            self.hub.tiling.placement.perform(command.action, on: command.target)
         }
     }
 }

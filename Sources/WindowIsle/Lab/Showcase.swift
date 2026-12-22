@@ -18,8 +18,12 @@
         private let grid = ResizeRegionPreviewView()
         private let picker = PickerView()
         private let landing = LandingSurface(frame: .zero)
-        private lazy var favorites = sampleLayouts()
-        private lazy var island = Island.near(.init(x: 447, y: 108), in: area, favorites: favorites.count)
+        private lazy var shelf: DragShelf = {
+            var row = DragShelf(in: area, canUndo: false)!
+            row.update(row.entrance.center, blocked: false)
+            return row
+        }()
+        private lazy var island = shelf.island
         private let frameRate = 60
         private let canvas = CGContext(
             data: nil, width: 1920, height: 1080, bitsPerComponent: 8, bytesPerRow: 1920 * 4,
@@ -30,22 +34,6 @@
 
         private func copy(_ zh: String, _ en: String) -> String {
             useChinese ? zh : en
-        }
-
-        private func sampleLayouts() -> [SavedLayout.Match] {
-            let scenes: [(name: String, apps: [String])] = [
-                (copy("并肩阅读", "Reading"), [copy("预览", "Preview"), copy("备忘录", "Notes")]),
-                (copy("写代码", "Coding"), ["IDEA", "Codex", "Chrome"]),
-                (copy("整理照片", "Photo Library"), [copy("照片", "Photos"), copy("访达", "Finder")]),
-            ]
-            return zip(Gallery.sampleScenes(in: area), scenes).map { match, scene in
-                var layout = match.layout
-                layout.name = scene.name
-                let windows = zip(match.windows, scene.apps).map { window, name in
-                    SavedLayout.Candidate(id: window.id, name: name, bundle: window.bundle, rect: window.rect)
-                }
-                return SavedLayout.Match(layout: layout, windows: windows, source: match.source)
-            }
         }
 
         private func backdrop(night: Bool) -> NSImage {
@@ -270,9 +258,16 @@
             let slide = progress(t, 0.9, 1.15)
             var cursor = mix(a.center, edge, slide)
             let dragged = a.offsetBy(dx: cursor.x - a.midX, dy: cursor.y - a.midY)
-            let landed = progress(t, 4.86, 0.18)
+            let landed = progress(t, 2.65, 0.20)
             let source = mix(dragged, left, landed)
-            window(mix(b, right, landed), gallery: true)
+            let moveRight = progress(t, 3.35, 1.20)
+            let rightEdge = CGPoint(x: area.maxX - 4, y: area.midY)
+            let galleryPoint = mix(b.center, rightEdge, moveRight)
+            let galleryDrag = b.offsetBy(dx: galleryPoint.x - b.midX, dy: galleryPoint.y - b.midY)
+            window(mix(galleryDrag, right, progress(t, 4.86, 0.18)), gallery: true)
+            if t >= 2.65 && t < 5.4 {
+                cursor = mix(edge, galleryPoint, progress(t, 2.65, 0.7))
+            }
             window(source)
             if t >= 0.47 && t < 2.00 {
                 grid.frame = CGRect(origin: .zero, size: source.size)
@@ -281,33 +276,14 @@
                     grid.renderExample(in: canvas)
                 }
             }
-            if t >= 2.0 && t < 4.96 {
+            if t >= 2.0 && t < 2.75 {
                 let preview = PreviewSpring(from: .init(x: 2, y: edge.y, width: 2, height: 2), to: left, at: 2)
                     .sample(t)
                 region(preview.rect)
             }
-            if t > 3.34 && t < 4.88 {
-                let f = progress(t, 3.34, 0.18)
-                group {
-                    canvas.setAlpha(f)
-                    region(right)
-                    chip(
-                        CGRect(x: right.midX - 158, y: right.midY - 130, width: 316, height: 272), 22,
-                        color: NSColor(white: 0.05, alpha: 0.82), stroke: NSColor.white.withAlphaComponent(0.17))
-                    window(
-                        CGRect(x: right.midX - 140 + 20 * (1 - f), y: right.midY - 112, width: 280, height: 170),
-                        gallery: true)
-                    label(
-                        copy("相册     1 / 2", "Photos     1 / 2"), at: .init(x: right.midX, y: right.midY + 81),
-                        size: 18, weight: .semibold, color: .white, center: true)
-                    label(
-                        copy("Tab 换一个    松手一起放入", "Tab to cycle    Release to tile both"),
-                        at: .init(x: right.midX, y: right.midY + 111), size: 14, weight: .medium,
-                        color: .white.withAlphaComponent(0.82), center: true, maxWidth: 280)
-                }
-            }
+            if t > 4.5 && t < 4.94 { region(right) }
             if t > 5.4 {
-                cursor = mix(edge, .init(x: left.maxX + 5, y: left.midY), progress(t, 5.5, 0.82))
+                cursor = mix(rightEdge, .init(x: left.maxX + 5, y: left.midY), progress(t, 5.5, 0.82))
                 if t > 6.07 {
                     let length = t >= 6.6 && t <= 7.2 ? 52.0 : 40.0
                     chip(
@@ -315,58 +291,52 @@
                         color: .white)
                 }
             }
-            pointer(cursor, held: (0.47...4.86).contains(t) || (6.6...7.2).contains(t))
+            pointer(cursor, held: (0.47...2.65).contains(t) || (3.35...4.86).contains(t) || (6.6...7.2).contains(t))
             if t < 2.0 {
                 return (
                     L10n.text("gestures.key.drag"),
                     copy("按住 Control，从窗口中央拖向左边缘。", "Hold Control and drag from the window’s center to the left edge."))
             }
-            if t < 3.34 {
+            if t < 2.65 {
                 return (copy("贴边", "At the Edge"), copy("现在松手，只吸附这一扇。", "Release now to snap just this window."))
             }
             if t < 4.86 {
                 return (
-                    "Tab",
-                    copy("保持拖动，轻按 Tab 预览搭档。用 ⇧Tab 往回挑。", "While dragging, press Tab for a Partner or ⇧Tab to go back."))
+                    L10n.text("gestures.key.drag"),
+                    copy("再把另一扇窗拖到右边缘。", "Drag the other window to the right edge."))
             }
             if t < 6.05 {
                 return (L10n.text("gestures.key.release"), copy("两扇窗一起落位。", "Both windows snap into place."))
             }
             return (
-                copy("拖动白条", "Drag Divider"),
+                copy("平铺把手", "Tiling Handle"),
                 copy("沿着中缝调整两扇窗的比例。", "Drag the white divider to resize both windows."))
         }
 
         private func islandPointer(_ t: Double) -> CGPoint {
-            let start = CGPoint(x: 447, y: 108)
             let center = { (i: Int) -> CGPoint in
-                let r = self.island.cells[i].rect
+                let r = self.island.cells[i].rect.applying(.init(scaleX: self.island.scale, y: self.island.scale))
                 return .init(x: r.midX + self.island.frame.minX, y: r.midY + self.island.frame.minY)
             }
-            var p = mix(a.center, start, progress(t, 0.55, 0.44))
-            p.x += 32 * sin(2 * .pi * progress(t, 1.0, 0.30))
+            let entry = shelf.entrance.center
+            var p = mix(a.center, entry, progress(t, 0.55, 0.13))
             let path: [(Double, Double, CGPoint)] = [
-                (1.96, 0.47, center(0)), (2.74, 0.30, center(1)), (3.28, 0.25, center(2)),
-                (3.72, 0.38, center(9)), (4.39, 0.23, center(4)), (4.72, 0.20, center(10)),
-                (5.15, 0.37, center(2)),
-                (
-                    5.74, 0.34,
-                    .init(x: island.frame.minX + island.shelf[0].minX + 27, y: island.frame.minY + island.shelf[0].midY)
-                ),
+                (1.96, 0.47, center(1)), (2.74, 0.30, center(2)), (3.28, 0.25, center(3)),
+                (3.72, 0.38, center(10)), (4.39, 0.23, center(5)), (4.72, 0.20, center(11)),
+                (5.15, 0.37, center(3)), (5.74, 0.34, center(1)),
             ]
             for (start, duration, next) in path { p = mix(p, next, progress(t, start, duration)) }
             return p
         }
         private func setPickerClock(_ t: Double) {
             picker.sampleTime = t
-            if t >= 1.3 && picker.model == nil {
+            if t >= 0.68 && picker.model == nil {
                 picker.model = island
-                picker.favorites = favorites
+                picker.shelf = shelf
             }
-            guard t >= 1.3 else { return }
+            guard t >= 0.68 else { return }
             let p = islandPointer(t)
             picker.selection = island.index(at: p)
-            picker.chosen = island.favorite(at: p).map { favorites[$0].id }
         }
         private func nearby(_ t: Double) -> (String, String) {
             let p = islandPointer(t)
@@ -384,24 +354,23 @@
                     grid.renderExample(in: canvas)
                 }
             }
-            if t >= 1.3 && t <= 6.90 {
-                if let i = picker.selection { region(island.cells[i].tile.frame(area)) }
-                if picker.chosen != nil && t < 6.57 {
-                    region(left)
-                    region(right)
-                }
-                let values = Overlay.Transition.expand.values
-                let elapsed = (t - 1.30) * 20 + 0.32
-                let i = Int(elapsed)
-                let f = i >= values.count - 1 ? 1 : values[i] + (values[i + 1] - values[i]) * (elapsed - Double(i))
-                let phase = 1 - progress(t, 6.57, 0.29)
-                let bounds = CGRect(
-                    x: 0, y: 0, width: (120 + 540 * f) * phase + 120 * (1 - phase),
-                    height: max(2, island.frame.height * min(1, f) * phase))
+            if t >= 0.32 && t <= 7.12 {
+                if let i = picker.selection, t < 6.57 { region(island.cells[i].tile.frame(area)) }
+                let kind: Overlay.Transition = t < 0.68 ? .appear : (t < 6.57 ? .expand : .release)
+                let from = kind == .appear ? CGSize(width: 120, height: 2)
+                    : (kind == .expand ? shelf.compact.size : island.frame.size)
+                let to = kind == .appear ? shelf.compact.size
+                    : (kind == .expand ? island.frame.size : CGSize(width: 120, height: 2))
+                let start = kind == .appear ? 0.32 : (kind == .expand ? 0.68 : 6.57)
+                let step = max(0, (t - start) * 20 + (kind == .release ? -0.85 : 0.32))
+                let f = Overlay.Transition.at(kind.values, step)
+                let alpha = Overlay.Transition.at(kind.opacity, step)
+                let bounds = CGRect(x: 0, y: 0, width: from.width + (to.width - from.width) * f,
+                                    height: from.height + (to.height - from.height) * min(1, f))
                 picker.frame = bounds
                 group {
                     canvas.translateBy(x: island.frame.midX - bounds.width / 2, y: island.frame.minY)
-                    canvas.setAlpha(min(1, f) * phase)
+                    canvas.setAlpha(kind == .appear ? alpha : (kind == .release ? 1 - alpha : 1))
                     picker.renderExample(in: canvas)
                 }
             }
@@ -409,11 +378,11 @@
             if t < 1.3 {
                 return (
                     L10n.text("gestures.key.drag"),
-                    copy("从窗口中央起拖，指针留在屏幕中间。", "Drag from the window’s center toward mid-screen."))
+                    copy("把窗口拖到屏幕顶部中央。", "Drag the window to the top center."))
             }
             if t < 2.94 {
                 return (
-                    L10n.text("gestures.key.shake"), L10n.text("gestures.lesson.quick.shake"))
+                    L10n.text("gestures.lesson.quick"), L10n.text("gestures.lesson.quick.presets"))
             }
             if t < 5.62 {
                 return (
@@ -422,25 +391,30 @@
             }
             if t < 6.57 {
                 return (
-                    copy("我的收藏", "Saved Layouts"),
-                    copy("拖到收藏名称上，预览整组布局。", "Drag over a layout to preview it."))
+                    copy("选中左侧", "Choose Left"),
+                    copy("拖到左半格，预览窗口位置。", "Drag over the left tile to preview the position."))
             }
             return (
                 L10n.text("gestures.key.release"),
-                copy("恢复这组窗口的位置和比例。", "Restore the size and position of each window."))
+                copy("两扇窗口并排显示。", "Place both windows side by side."))
         }
 
         private func mission(_ t: Double) -> (String, String) {
             let open = progress(t, 0.87, 0.40)
             let close = progress(t, 5.85, 0.46)
             let origin = mix(
-                mix(a, CGRect(x: 89, y: 68, width: 326, height: 203), open), Tile.right.frame(area), close)
+                mix(a, CGRect(x: 89, y: 68, width: 326, height: 203), open), a, close)
             let picked = mix(
-                mix(b, CGRect(x: 483, y: 73, width: 320, height: 200), open), Tile.left.frame(area), close)
+                mix(b, CGRect(x: 483, y: 73, width: 320, height: 200), open), b, close)
             NSColor.black.withAlphaComponent(0.31 * open * (1 - close)).setFill()
             area.fill()
-            window(picked, gallery: true)
-            window(origin)
+            if t < 5.85 {
+                window(picked, gallery: true)
+                window(origin)
+            } else {
+                window(origin)
+                window(picked, gallery: true)
+            }
             if t > 1.24 && t < 5.9 {
                 group {
                     canvas.setAlpha(progress(t, 1.24, 0.14))
@@ -457,19 +431,6 @@
                          16, color: NSColor(white: 0.14, alpha: 1))
                     label(text, at: .init(x: picked.midX, y: picked.maxY), size: 15, weight: .semibold,
                           color: .white, center: true)
-                    if t > 3.50 {
-                        let hint = copy("松开 ⌘ 并排", "Release ⌘ to tile")
-                        let width = max(194, 94 + textWidth(hint, size: 16, weight: .semibold))
-                        let plate = CGRect(x: area.midX - width / 2, y: area.maxY - 82, width: width, height: 65)
-                        chip(plate, 15, color: NSColor(white: 0.08, alpha: 0.95))
-                        chip(.init(x: plate.minX + 12, y: plate.minY + 10, width: 22, height: 45), 5, color: Tint.pull.color)
-                        chip(
-                            .init(x: plate.minX + 37, y: plate.minY + 10, width: 22, height: 45), 5,
-                            color: NSColor(white: 0.34, alpha: 1))
-                        label(
-                            hint, at: .init(x: plate.minX + 76, y: plate.midY), size: 16, weight: .semibold,
-                            color: .white)
-                    }
                 }
             }
             pointer(t < 1.25 ? a.center : CGPoint(x: 647, y: 171))
@@ -485,12 +446,12 @@
             }
             if t < 5.85 {
                 return (
-                    "⌘  ←",
-                    copy("按住 ⌘ 再按左方向键，把选中的窗口放在左边。", "Hold ⌘ and press ← to tile the selected window on the left."))
+                    "⌘",
+                    copy("移动指针，选中想要查看的窗口。", "Point to the window you want to use."))
             }
             return (
                 L10n.text("gestures.key.releaseCommand"),
-                copy("两窗并排。需要还原时，从菜单栏点「撤销」。", "Windows tiled. Choose Undo in the menu bar to restore them."))
+                copy("所选窗口回到前面。", "The selected window comes to the front."))
         }
     }
 #endif

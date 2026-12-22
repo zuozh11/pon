@@ -7,6 +7,7 @@ struct SetupArtwork: View, Animatable {
     let scene: Scene
     nonisolated var phase: Double
     let title: String
+    let keycaps: [String]
     @Environment(\.colorScheme) private var scheme
     private var night: Bool { scheme == .dark }
     private var gold: Color { Tint.pull.fill }
@@ -243,12 +244,10 @@ struct SetupArtwork: View, Animatable {
                 .frame(width: 192 + 8 * snap, height: 131 + 25 * snap)
                 .position(x: x + 115 * snap, y: y)
             Capsule().fill(.white).frame(width: 3, height: 26).shadow(radius: 2).opacity(snap)
-            Image(systemName: "control").font(.system(size: 15, weight: .bold))
-                .foregroundStyle(Tint.graphite).frame(width: 30, height: 25)
-                .background(gold, in: RoundedRectangle(cornerRadius: 7))
-                .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
-                .position(x: x + 37, y: y + 31).opacity(1 - snap)
             pointer.position(x: x + 8, y: y + 11).opacity(1 - snap)
+        }
+        .overlay(alignment: .bottom) {
+            StudioKeystrokes(keys: (0.04..<0.59).contains(phase) ? keycaps : [])
         }
     }
 

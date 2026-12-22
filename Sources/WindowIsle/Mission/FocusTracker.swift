@@ -6,7 +6,8 @@ private func focusChanged(
 ) {
     guard let context else { return }
     let watcher = Unmanaged<FocusTracker>.fromOpaque(context).takeUnretainedValue()
-    MainActor.assumeIsolated { watcher.refresh() }
+    let source = ObjectIdentifier(observer)
+    MainActor.assumeIsolated { watcher.focusChangedByApp(source) }
 }
 
 /// Only subscribe to the front application's window. Mission Control hover
@@ -19,6 +20,7 @@ final class FocusTracker {
     private var pid: pid_t?
     private var activation: NSObjectProtocol?
     private var retry: Timer?
+    private var notification: Task<Void, Never>?
     private weak var recentActivation: NSRunningApplication?
     private var retryUntil: CFTimeInterval = 0
     private(set) var frozen = false
@@ -44,6 +46,8 @@ final class FocusTracker {
     }
 
     private func reset() {
+        notification?.cancel()
+        notification = nil
         retry?.invalidate()
         retry = nil
         if let observer {
@@ -66,8 +70,34 @@ final class FocusTracker {
         return SettingsWindow.focusedTarget
     }
 
+    // The app may still be inside makeKeyWindow when its notification
+    // arrives. Never wait for its AX response on the input run loop.
+    fileprivate func focusChangedByApp(_ source: ObjectIdentifier) {
+        guard let observer, ObjectIdentifier(observer) == source, !frozen, let pid else { return }
+        notification?.cancel()
+        notification = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            let target = await Self.focusedWindow(pid)
+            guard !Task.isCancelled, let self, !self.frozen, self.pid == pid,
+                  self.front?.processIdentifier == pid, let target, target.pid == pid else { return }
+            self.remember(target)
+        }
+    }
+
+    private nonisolated static func focusedWindow(_ pid: pid_t) async -> WindowTarget? {
+        SystemWindow.application(pid).element(kAXFocusedWindowAttribute).flatMap(WindowTarget.init)
+    }
+
+    private func remember(_ target: WindowTarget) {
+        if target != history.first, let frame = target.switchFrame, let display = NSScreen.owning(frame) {
+            screens.remember(target, on: display.displayID)
+        }
+        recents.remember(target)
+    }
+
     func refresh(_ activated: NSRunningApplication? = nil) {
         guard activation != nil, !frozen, let application = activated ?? front else { return }
+        notification?.cancel()
         let newPID = application.processIdentifier
         if activated != nil || pid != newPID {
             recentActivation = application
@@ -89,10 +119,7 @@ final class FocusTracker {
             }
         }
         if let target = Self.frontmost(application) {
-            if target != history.first, let frame = target.switchFrame, let display = NSScreen.owning(frame) {
-                screens.remember(target, on: display.displayID)
-            }
-            recents.remember(target)
+            remember(target)
         } else if newPID != getpid(), CACurrentMediaTime() < retryUntil && retry == nil {
             retry = MainLoop.timer(0.03) { [weak self] _ in
                 self?.retry = nil
@@ -105,15 +132,21 @@ final class FocusTracker {
         if observer == nil || pid != NSWorkspace.shared.frontmostApplication?.processIdentifier { refresh() }
     }
 
+    func normalize(_ aliases: [WindowTarget: WindowTarget]) {
+        recents.normalize(aliases)
+        screens.normalize(aliases)
+    }
+
     func freeze(
         _ stack: [(target: WindowTarget, frame: CGRect)], candidates: [CGDirectDisplayID: [WindowTarget]],
-        smartQuickSwitch: Bool
+        smartQuickSwitch: Bool, aliases: [WindowTarget: WindowTarget] = [:]
     ) -> (restore: WindowTarget?, entries: [CGDirectDisplayID: ScreenHistory.Entry]) {
         let visible = stack.map(\.target)
+        notification?.cancel()
         frozen = true
         let app = front
         let owned = visible.filter { $0.pid == app?.processIdentifier && $0.pid != getpid() }
-        let focused = Self.frontmost(app)
+        let focused = Self.frontmost(app).map { aliases[$0] ?? $0 }
         let source = focused ?? owned.first(where: { $0 == history.first }) ?? owned.first
         let certain = focused != nil || owned.count == 1
         if certain, let source {

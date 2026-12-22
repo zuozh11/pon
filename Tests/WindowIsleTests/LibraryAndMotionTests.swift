@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 @testable import Pull
@@ -40,116 +41,72 @@ final class LibraryAndMotionTests: XCTestCase {
         XCTAssertEqual(results, [top, nil])
     }
 
-    func testLayoutRoundTripPreservesOddOriginsAndDraggedDividers() throws {
-        let other = CGRect(x: 640, y: 1434, width: 1693, height: 1063)
-        for screen in [area, other] {
-            for gap: CGFloat in [4, 10, 20, 24] {
-                for tile in Tile.allCases {
-                    let frame = tile.frame(screen, gap: gap)
-                    let item = SavedLayout.Slot(
-                        bundle: "test", name: "Notes", rect: frame, area: screen, spacing: gap)
-                    let stored = try JSONEncoder().encode(item)
-                    let read = try JSONDecoder().decode(SavedLayout.Slot.self, from: stored)
-                    XCTAssertEqual(read.frame(on: screen, spacing: gap), frame)
-                }
-                let seam = try XCTUnwrap(
-                    SplitSeam(
-                        Tile.left.frame(screen, gap: gap), Tile.right.frame(screen, gap: gap),
-                        spacing: gap)
-                ).moved(by: -90)
-                let left = SavedLayout.Slot(
-                    bundle: "notes", name: "Notes", rect: seam.first, area: screen, spacing: gap)
-                let right = SavedLayout.Slot(
-                    bundle: "canvas", name: "Canvas", rect: seam.second, area: screen, spacing: gap)
-                let l = left.frame(on: other, spacing: gap)
-                let r = right.frame(on: other, spacing: gap)
-                XCTAssertEqual(r.minX - l.maxX, gap)
-                XCTAssertEqual(l.union(r), Tile.full.frame(other, gap: gap))
-            }
-        }
+    @MainActor
+    func testNativeMenuUsesOnlyAvailableActions() {
+        let settings = Settings(defaults: nil)
+        settings.trusted = true
+        settings.mouseReady = true
+        settings.keysReady = true
+        settings.options.hotkeys = [
+            Action.maximize.rawValue: Shortcut(code: 126, flags: [.maskControl, .maskAlternate]),
+            Action.center.rawValue: Shortcut(code: 2, flags: [.maskCommand, .maskShift]),
+            Action.restore.rawValue: Shortcut(code: 36, flags: [.maskAlternate]),
+            Action.pair.rawValue: Shortcut(code: 41, flags: [.maskControl]),
+            Action.solo.rawValue: Shortcut(code: 49, flags: [.maskControl, .maskAlternate]),
+        ]
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        StatusController.populate(menu, settings: settings, target: nil, hasUpdate: false, receiver: nil)
+        XCTAssertFalse(menu.item(withTitle: Action.maximize.title)?.isEnabled ?? true)
+        XCTAssertFalse(menu.item(withTitle: Action.undo.title)?.isEnabled ?? true)
+        XCTAssertEqual(menu.item(withTitle: Action.maximize.title)?.keyEquivalent, "\u{f700}")
+        XCTAssertEqual(menu.item(withTitle: Action.maximize.title)?.keyEquivalentModifierMask, [.control, .option])
+        XCTAssertEqual(menu.item(withTitle: Action.center.title)?.keyEquivalent, "d")
+        XCTAssertEqual(menu.item(withTitle: Action.center.title)?.keyEquivalentModifierMask, [.shift, .command])
+        XCTAssertEqual(menu.item(withTitle: Action.restore.title)?.keyEquivalent, "\r")
+        XCTAssertEqual(menu.item(withTitle: Action.pair.title)?.keyEquivalent, ";")
+        XCTAssertEqual(menu.item(withTitle: Action.solo.title)?.keyEquivalent, " ")
+        XCTAssertEqual(menu.items.suffix(2).map(\.keyEquivalent), [",", "q"])
+        XCTAssertFalse(menu.items.contains { !$0.isSeparatorItem && $0.image == nil })
+        XCTAssertNil(menu.item(withTitle: L10n.text("app.menu.update", L10n.brand)))
+        settings.options.hotkeys[Action.maximize.rawValue] = Shortcut(code: 111, flags: [.maskControl])
+        settings.options.hotkeys[Action.center.rawValue] = nil
+        settings.undoTitle = "Fixture"
+        StatusController.populate(
+            menu, settings: settings, target: WindowTarget(pid: 3, number: 5), hasUpdate: true, receiver: nil)
+        XCTAssertEqual(menu.items.first?.title, L10n.text("app.menu.update", L10n.brand))
+        XCTAssertTrue(menu.item(withTitle: Action.maximize.title)?.isEnabled == true)
+        XCTAssertTrue(menu.item(withTitle: Action.undo.title)?.isEnabled == true)
+        XCTAssertEqual(menu.item(withTitle: Action.maximize.title)?.keyEquivalent, "\u{f70f}")
+        XCTAssertEqual(menu.item(withTitle: Action.maximize.title)?.keyEquivalentModifierMask, .control)
+        XCTAssertEqual(menu.item(withTitle: Action.center.title)?.keyEquivalent, "")
     }
 
-    func testFavoriteShelfHasNeutralEntranceAndSeparateTargets() {
-        for screen in [area, CGRect(x: 100, y: -750, width: 560, height: 720)] {
-            for point in [
-                screen.center, CGPoint(x: screen.minX + 1, y: screen.minY + 1),
-                CGPoint(x: screen.maxX - 1, y: screen.maxY - 1),
-            ] {
-                for count in 0...5 {
-                    let model = Island.near(point, in: screen, favorites: count)
-                    XCTAssertEqual(model.shelf.count, min(3, count))
-                    XCTAssertNil(model.index(at: point))
-                    XCTAssertNil(model.favorite(at: point))
-                    XCTAssertTrue(screen.insetBy(dx: -0.1, dy: -0.1).contains(model.frame))
-                    for (i, box) in model.shelf.enumerated() {
-                        let p = CGPoint(
-                            x: model.frame.minX + box.midX * model.scale,
-                            y: model.frame.minY + box.midY * model.scale)
-                        XCTAssertEqual(model.favorite(at: p), i)
-                        XCTAssertNil(model.index(at: p))
-                    }
-                    for (i, cell) in model.cells.enumerated() {
-                        let p = CGPoint(
-                            x: model.frame.minX + cell.rect.midX * model.scale,
-                            y: model.frame.minY + cell.rect.midY * model.scale)
-                        XCTAssertEqual(model.index(at: p), i)
-                        XCTAssertNil(model.favorite(at: p))
-                    }
-                }
-            }
-        }
-    }
-
-    func testFavoriteReservesDraggedWindowAndSurvivingSiblings() {
-        let a = SavedLayout.Candidate(id: .init(pid: 1, number: 2), name: "A", bundle: "a", rect: area)
-        let b = SavedLayout.Candidate(id: .init(pid: 1, number: 3), name: "B", bundle: "a", rect: area)
-        let c = SavedLayout.Candidate(id: .init(pid: 1, number: 4), name: "C", bundle: "a", rect: area)
-        let d = SavedLayout.Candidate(id: .init(pid: 2, number: 5), name: "D", bundle: "d", rect: area)
-        let slot = SavedLayout.Slot(bundle: "a", name: "Notes", rect: area, area: area, spacing: 10)
-        let layout = SavedLayout(name: "Reading", slots: [slot, slot])
-        XCTAssertEqual(layout.match([b, c, a], preferred: [a.id, b.id], dragging: b.id)?.source, 1)
-        XCTAssertEqual(
-            layout.match([b, c, a], preferred: [a.id, b.id], dragging: c.id)?.windows.map(\.id), [c.id, b.id])
-        XCTAssertEqual(
-            layout.match([c, a], preferred: [a.id, b.id], dragging: c.id)?.windows.map(\.id), [a.id, c.id])
-        XCTAssertNil(layout.match([a, b, d], preferred: [], dragging: d.id))
-        XCTAssertNil(layout.match([a, b], preferred: [], dragging: c.id))
-    }
-
-    func testSameApplicationUsesSpecificWindowWhenStillPresent() {
-        let a = SavedLayout.Candidate(id: .init(pid: 1, number: 2), name: "A", bundle: "a", rect: area)
-        let b = SavedLayout.Candidate(id: .init(pid: 1, number: 3), name: "B", bundle: "a", rect: area)
-        let c = SavedLayout.Candidate(id: .init(pid: 1, number: 4), name: "C", bundle: "a", rect: area)
-        let slot = SavedLayout.Slot(bundle: "a", name: "Notes", rect: area, area: area, spacing: 10)
-        let layout = SavedLayout(name: "Reading", slots: [slot, slot])
-        XCTAssertEqual(layout.matches([b, c, a], preferred: [a.id, b.id])?.map(\.id), [a.id, b.id])
-        XCTAssertEqual(layout.matches([b, c], preferred: [a.id, b.id])?.map(\.id), [c.id, b.id])
-        XCTAssertNil(layout.matches([b], preferred: []))
+    func testReturningWindowShortcutsRespectPreviouslyActiveBindings() {
+        let key = Shortcut(code: 36, flags: [.maskAlternate])
+        var options = Preferences()
+        options.hotkeys = ["restore": key, "pair": key, "solo": key, "undo": key, "left": key]
+        options.normalize()
+        XCTAssertEqual(options.activeHotkeys, ["undo": key])
+        XCTAssertEqual(options.hotkeys["left"], key)
+        options.hotkeys["undo"] = nil
+        XCTAssertTrue(options.activeHotkeys.isEmpty)
     }
 
     @MainActor
-    func testPersistenceDoesNotWriteWindowTitlesOrIDs() throws {
+    func testSettingsSaveLeavesLegacyLayoutDataUntouched() throws {
         let suite = "local.windowisle.verify." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
+        let data = Data("[{\"legacy\":1}]".utf8)
+        defaults.set(data, forKey: "Pull.layouts.v1")
         let original = Settings(defaults: defaults)
         original.options.ignored = ["example.ignored"]
         original.options.centerFraction = 0.4
         original.options.hotkeys = ["left": Shortcut(code: 123, flags: [.maskControl, .maskAlternate])]
-        let choice = SavedLayout.Candidate(
-            id: .init(pid: 300, number: 4567), name: "Notes", bundle: "test.notes",
-            rect: area, title: "private document title")
-        original.library.save(name: "Writing", choices: [choice], area: area, spacing: 10)
-        let bytes = try XCTUnwrap(defaults.data(forKey: "Pull.layouts.v1"))
-        let text = try XCTUnwrap(String(data: bytes, encoding: .utf8))
-        XCTAssertFalse(text.contains(choice.title))
-        XCTAssertFalse(text.contains("4567"))
         let copy = Settings(defaults: defaults)
         XCTAssertEqual(original.options, copy.options)
-        XCTAssertEqual(original.library.layouts, copy.library.layouts)
-        XCTAssertTrue(copy.library.preferred(copy.library.layouts[0]).isEmpty)
-        copy.library.remove(copy.library.layouts[0].id)
-        XCTAssertTrue(LayoutLibrary(defaults: defaults).layouts.isEmpty)
+        XCTAssertEqual(data, defaults.data(forKey: "Pull.layouts.v1"))
     }
 
     func testReserveEditingChords() {
@@ -172,6 +129,46 @@ final class LibraryAndMotionTests: XCTestCase {
         }
         XCTAssertEqual(arc.sample(10).point, arc.end)
         XCTAssertEqual(arc.sample(10).velocity, .zero)
+    }
+
+    @MainActor
+    func testLandingRetargetsLayersWithoutResizingItsCanvas() throws {
+        let canvas = CGRect(x: -2560, y: -1440, width: 2560, height: 1440)
+        let area = CGRect(x: -2560, y: -1410, width: 2560, height: 1410)
+        let surface = LandingSurface(frame: CGRect(origin: .zero, size: canvas.size))
+        let original = surface.bounds
+        let cursor = CGPoint(x: -1280, y: -1370)
+        let begin = CACurrentMediaTime()
+        var prior: PreviewSpring?
+        for (i, tile) in [Tile.left, .tr, .full, .br, .leading, .last, .tl].enumerated() {
+            let time = begin + Double(i) / 60
+            let rect = tile.frame(area)
+            let end = CGRect(x: rect.minX - canvas.minX, y: canvas.maxY - rect.maxY,
+                             width: rect.width, height: rect.height)
+            let sample = prior?.sample(time)
+            let start = sample?.rect ?? CGRect(x: 1279, y: 1369, width: 2, height: 2)
+            surface.land(rect, in: canvas, from: cursor, continuing: i != 0, animated: true, at: time)
+            let fill = try XCTUnwrap(surface.layer?.sublayers?.first as? CAGradientLayer)
+            let path = try XCTUnwrap(fill.animation(forKey: "position") as? CAKeyframeAnimation)
+            let sizes = try XCTUnwrap(fill.animation(forKey: "bounds.size") as? CAKeyframeAnimation)
+            let first = try XCTUnwrap(path.values?.first as? NSValue).pointValue
+            XCTAssertEqual(first.x, start.midX, accuracy: 0.001)
+            XCTAssertEqual(first.y, start.midY, accuracy: 0.001)
+            XCTAssertEqual(try XCTUnwrap(sizes.values?.first as? NSValue).sizeValue.width, start.width, accuracy: 0.001)
+            XCTAssertEqual(fill.frame, end)
+            XCTAssertEqual(surface.bounds, original)
+            XCTAssertEqual(path.duration, 0.28)
+            prior = PreviewSpring(from: start, to: end, at: time, velocity: sample?.velocity ?? .init())
+        }
+        surface.fadeLanding(Overlay.Transition.fade.opacity, duration: 0.2)
+        surface.land(area, in: canvas, from: cursor, continuing: true, animated: false)
+        let fill = try XCTUnwrap(surface.layer?.sublayers?.first)
+        XCTAssertEqual(fill.frame, CGRect(origin: .zero, size: area.size))
+        XCTAssertNil(fill.animation(forKey: "bounds.size"))
+        XCTAssertNil(surface.layer?.animation(forKey: "landingFade"))
+        surface.resetLanding()
+        surface.updateLayer()
+        XCTAssertEqual(fill.frame, original)
     }
 
     func testSpringIsBoundedAt120HzAndStopsExactly() {

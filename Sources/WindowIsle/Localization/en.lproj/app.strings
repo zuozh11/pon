@@ -1,18 +1,14 @@
-"app.partner.discover" = "Keep holding the mouse button. Press Tab to pick another window.";
 "app.appearance.system" = "System";
 "app.appearance.light" = "Light";
 "app.appearance.dark" = "Dark";
 
-"app.tint.pull" = "Pull Yellow";
+"app.tint.pull" = "Pon! Yellow";
 "app.tint.sea" = "Ocean";
 "app.tint.iris" = "Iris";
 "app.tint.lagoon" = "Lagoon";
 "app.tint.dusk" = "Sunset";
 "app.tint.system" = "System";
 
-"app.edge.precise" = "Narrow";
-"app.edge.regular" = "Standard";
-"app.edge.generous" = "Wide";
 
 "app.status.waiting" = "Waiting to Take Over";
 "app.status.paused" = "Paused";
@@ -45,28 +41,10 @@
 "app.menu.copy" = "Copy";
 "app.menu.paste" = "Paste";
 "app.menu.selectAll" = "Select All";
-"app.menu.preferences" = "%@ Settings…";
-"app.menu.resume" = "Resume";
-"app.menu.pause" = "Pause %@";
-"app.menu.controlDrag" = "Control-Drag";
-"app.menu.edge" = "Edge Snapping";
-"app.menu.island" = "Quick Island";
-"app.menu.switcher" = "⌘Tab Window Switching";
-"app.menu.quitRestore" = "Quit %@ and Restore Services";
-
-"app.popover.status" = "%@ · %@";
-"app.popover.resume" = "Resume";
-"app.popover.pause" = "Pause";
-"app.popover.settings" = "Settings";
-"app.popover.select" = "Select a window first";
-"app.popover.undo" = "Undo “%@”";
-"app.popover.takeover" = "Review Takeover Settings…";
-"app.popover.access" = "Open Permission Guide…";
-"app.popover.reconnecting" = "Reconnecting…";
-"app.popover.checkInput" = "Check Input Monitoring…";
-"app.popover.layouts" = "Saved Layouts";
-"app.popover.quitRestore" = "Quit & Restore";
-"app.popover.quit" = "Quit";
+"app.menu.update" = "Update %@…";
+"app.menu.quit.confirm" = "Quit “%@”?";
+"app.menu.quit.detail" = "Reopen %@ to restore window gestures and shortcuts.";
+"app.menu.cancel" = "Cancel";
 
 "app.action.left" = "Left Half";
 "app.action.right" = "Right Half";
@@ -95,6 +73,9 @@
 "app.key.grave" = "`";
 "app.key.quote" = "'";
 
+"app.mission.previous" = "Previous";
+"app.mission.switch" = "Switch";
+"app.mission.cancel" = "Cancel";
 "app.mission.canceled" = "Canceled";
 "app.mission.pointer" = "Pointer is outside the display";
 "app.mission.noOther" = "No other windows on this display";
@@ -107,21 +88,14 @@
 "app.mission.closed" = "Selected window closed";
 "app.mission.noWindows" = "No windows to select on this display";
 "app.mission.closeTimeout" = "Mission Control took too long to close";
-"app.mission.paired" = "Tiled both windows";
-"app.mission.pairFailed" = "Couldn’t tile both windows";
 "app.mission.switched" = "Switched windows";
 "app.mission.focusFailed" = "Couldn’t focus the selected window";
 
 "app.window.fallback" = "Window";
 
-"app.partner.app" = "%@    %ld / %ld";
-"app.partner.title" = "%@   %ld / %ld";
-"app.partner.cycle" = "Tab to switch    Drop to pair";
-"app.partner.drop" = "Drop to pair";
 
+"app.preview.swapHere" = "Drag to swap";
 "app.preview.swap" = "Drop to swap";
-"app.preview.one" = "Drop to tile %ld window";
-"app.preview.many" = "Drop to tile %ld windows";
 
 "app.choice.window" = "Select";
 "app.choice.slot" = "Slot";
@@ -135,7 +109,6 @@
 "app.history.snap" = "Snap Window";
 "app.history.swap" = "Swap Windows";
 "app.history.pair" = "Tile Two Windows";
-"app.history.dragPair" = "Pair with Partner";
 "app.history.empty" = "No layout changes to undo";
 "app.history.skipped" = "A window changed. Undo skipped.";
 "app.history.undone" = "Undid “%@”";
@@ -145,26 +118,33 @@
 "app.tiling.groupNoFit" = "A window didn’t fit. Tried to restore the layout.";
 "app.tiling.moved" = "A window moved. Tried to restore the layout.";
 "app.tiling.selectPair" = "Choose two resizable windows on the same display.";
-"app.tiling.partnerChanged" = "The Partner window changed. Pairing canceled.";
 "app.tiling.select" = "Select a resizable window first.";
 "app.tiling.noTile" = "No previous tile to restore.";
 "app.tiling.noPosition" = "No saved position for this window.";
 "app.tiling.oneDisplay" = "Only one display is connected.";
 "app.tiling.noOther" = "No other windows available on this display.";
 
-"app.layout.unmatched" = "Couldn’t match all windows.";
-"app.layout.missing" = "Missing windows on this display · %@";
-"app.layout.unavailable" = "Can’t adjust “%@” right now.";
-"app.layout.canceled" = "A window changed. Layout canceled.";
-"app.layout.failed" = "A window didn’t fit. Tried to restore the layout.";
-"app.layout.applied" = "Applied “%@”";
 
 "app.update.check" = "Check for Updates…";
 "app.update.checks" = "Check for updates automatically";
-"app.update.installs" = "Download automatically and install when Pull quits";
+"app.update.installs" = "Install updates automatically";
+"app.update.installs.detail" = "Prepare updates in the background so they’re ready when Pon! opens.";
 "app.update.unavailable" = "Updates are unavailable in this build.";
 "app.update.failed" = "Couldn’t check or install the update. Try again later.";
 "app.update.offline" = "You’re offline. Reconnect and try again.";
-"app.update.current" = "Pull is up to date.";
-"app.update.available" = "Pull %@ is available.";
-"app.update.ready" = "Pull %@ will install when you quit.";
+"app.update.current" = "Pon! is up to date.";
+"app.update.available" = "Pon! %@ is available.";
+"app.update.ready" = "Pon! %@ is ready for the next time you open it.";
+
+"app.support.entry" = "%ld s ago · %@";
+"app.support.windowLookupTimeout" = "Window lookup timed out at the start of a drag.";
+"app.support.listenerTimeout" = "Input monitoring timed out.";
+"app.support.listenerUnavailable" = "Input monitoring was unavailable.";
+"app.support.listenerRestored" = "Input monitoring resumed.";
+
+"app.support.input.builtIn" = "Built-in %@";
+"app.support.input.usb" = "USB %@ interface";
+"app.support.input.bluetooth" = "Bluetooth %@ interface";
+"app.support.input.keyboard" = "keyboard";
+"app.support.input.trackpad" = "trackpad";
+"app.support.input.mouse" = "mouse";

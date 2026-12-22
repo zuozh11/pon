@@ -12,11 +12,12 @@ final class OverviewHUD {
     private var icons: [pid_t: NSImage] = [:]
     private lazy var fallbackIcon = NSWorkspace.shared.icon(for: .application)
     private var grouped: Bool?
+    private var hint: (external: Bool, view: ShortcutHint)?
     private var caption: (target: WindowTarget, text: String, width: CGFloat)?
 
     private func appName(for target: WindowTarget) -> (text: String, width: CGFloat)? {
         if let caption, caption.target == target { return (caption.text, caption.width) }
-        guard let text = target.owner?.localizedName, !text.isEmpty else { return nil }
+        guard let text = target.pid == getpid() ? L10n.brand : target.owner?.localizedName, !text.isEmpty else { return nil }
         let width = ceil((text as NSString).size(withAttributes: [.font: MarkView.font]).width)
         caption = (target, text, width)
         return (text, width)
@@ -38,6 +39,7 @@ final class OverviewHUD {
         panels.removeAll()
         icons.removeAll()
         grouped = nil
+        hint = nil
         caption = nil
         guard !exiting.isEmpty, exitTimer == nil else { return }
         let start = CACurrentMediaTime()
@@ -47,11 +49,33 @@ final class OverviewHUD {
             guard let self else { return timer.invalidate() }
             let elapsed = CACurrentMediaTime() - start
             guard elapsed < OverviewPanel.exitDuration else { return stopExit() }
-            let live = Dictionary(WindowTarget.visible(including: SettingsWindow.visibleTarget)
-                .map { ($0.target, $0.frame) }, uniquingKeysWith: { first, _ in first })
+            let targets = Set(exiting.flatMap { $0.exitFrames.keys })
+            let live = Self.exitGeometry(targets, local: SettingsWindow.visibleTarget)
             for panel in exiting { panel.advanceExit(live: live, elapsed: elapsed) }
             if !exiting.contains(where: { $0.isVisible }) { stopExit() }
         }
+    }
+
+    // Stay on the main actor: a concurrent WindowServer read can wait on
+    // this same process's pending Core Animation commit. Query only fading tiles.
+    static func exitGeometry(
+        _ targets: Set<WindowTarget>, local: WindowTarget?,
+        describe: (CFArray) -> CFArray? = { CGWindowListCreateDescriptionFromArray($0) }
+    ) -> [WindowTarget: CGRect] {
+        // Quartz expects raw window IDs, not retained NSNumber objects.
+        var ids: [UnsafeRawPointer?] = targets.filter { $0.number != 0 }
+            .map { UnsafeRawPointer(bitPattern: UInt($0.number)) }
+        guard !ids.isEmpty, let list = CFArrayCreate(nil, &ids, ids.count, nil),
+            let rows = describe(list) as? [[String: Any]] else { return [:] }
+        var frames: [WindowTarget: CGRect] = [:]
+        for row in rows {
+            guard let number = row["kCGWindowNumber"] as? CGWindowID,
+                let pid = row["kCGWindowOwnerPID"] as? pid_t else { continue }
+            let target = WindowTarget(pid: pid, number: number)
+            guard targets.contains(target), pid != getpid() || target == local else { continue }
+            frames[target] = target.switchFrame(in: row)
+        }
+        return frames
     }
 
     private func icon(_ target: WindowTarget) -> NSImage {
@@ -63,8 +87,8 @@ final class OverviewHUD {
 
     func render(
         _ snapshot: OverviewSnapshot, entries: [CGDirectDisplayID: ScreenHistory.Entry],
-        selection: WindowTarget?,
-        cross: WindowTarget?, pair: Direction?, options: Preferences, wallpaperOnly: Bool
+        selection: WindowTarget?, navigation: (display: CGDirectDisplayID, external: Bool)?,
+        cross: WindowTarget?, options: Preferences, wallpaperOnly: Bool
     ) {
         let backdrop = options.depthStrength > 0 ? self.backdrop : nil
         if wallpaperOnly && backdrop == nil {
@@ -104,13 +128,6 @@ final class OverviewHUD {
             let hovered = items.first { $0.target == cross && options.closeControls }.map(local)
             let screenBounds = CGRect(origin: .zero, size: area.size)
             var marks: [Slot: Mark] = [:]
-            if !wallpaperOnly, options.arrowPair, let pair, let selected {
-                let size = pair.horizontal ? CGSize(width: 204, height: 74) : CGSize(width: 156, height: 94)
-                let frame = CGRect(x: floor((area.width - size.width) / 2), y: 12,
-                                   width: size.width, height: size.height)
-                marks[.pair] = Mark(frame: frame, art: .pair(
-                    pair, origin.map(icon) ?? fallbackIcon, icon(selected.target), options.tint))
-            }
             func obstacles(for target: WindowTarget, avoidClose: Bool = true) -> [CGRect] {
                 var others: [CGRect] = []
                 others.reserveCapacity(items.count + 1)
@@ -118,7 +135,6 @@ final class OverviewHUD {
                 if avoidClose, let hovered {
                     others.append(CGRect(x: hovered.minX - 12, y: hovered.minY - 13, width: 24, height: 24))
                 }
-                if let card = marks[.pair] { others.append(card.frame) }
                 return others
             }
             backdrop?.prepare(on: id, screen: area, items: items, entry: entries[id])
@@ -132,8 +148,7 @@ final class OverviewHUD {
                     // the moving tile, even with Pull's fades disabled.
                     let tile = item.live
                     let clear = item.target == selection || item.target == cross || tile.contains(pointer)
-                    let rect = tile.offsetBy(dx: -area.minX, dy: -area.minY)
-                    guard screenBounds.contains(rect) else { continue }
+                    guard let rect = desktop.localTile(tile) else { continue }
                     let cuts = items.compactMap { other -> CGRect? in
                         let cover = other.live
                         guard other.target != item.target, cover.intersects(tile) else { return nil }
@@ -188,6 +203,17 @@ final class OverviewHUD {
             if !wallpaperOnly, let hovered, min(hovered.width, hovered.height) >= 18 {
                 let frame = CGRect(x: hovered.minX - 16, y: hovered.minY - 17, width: 32, height: 32)
                 marks[.cross] = Mark(frame: frame, art: .cross)
+            }
+            if let navigation, navigation.display == id, !items.isEmpty {
+                if hint?.external != navigation.external {
+                    let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                    hint = (navigation.external, ShortcutHint(external: navigation.external, dark: dark))
+                }
+                if let view = hint?.view,
+                   let frame = MissionMarks.hint(size: view.frame.size, in: screenBounds,
+                                                 avoiding: items.map(local) + marks.values.map(\.frame)) {
+                    marks[.hint] = Mark(frame: frame, art: .hint(view))
+                }
             }
             guard !marks.isEmpty || panels[id] != nil else { continue }
             let panel = panels[id] ?? OverviewPanel(screen: screen)
@@ -244,6 +270,14 @@ enum MissionMarks {
         return corners
     }
 
+    static func hint(size: CGSize, in screen: CGRect, avoiding covers: [CGRect]) -> CGRect? {
+        let frame = CGRect(x: floor(screen.midX - size.width / 2), y: screen.maxY - size.height - 10,
+                           width: size.width, height: size.height)
+        guard screen.insetBy(dx: 10, dy: 0).contains(frame),
+              !covers.contains(where: { $0.intersects(frame.insetBy(dx: -4, dy: -4)) }) else { return nil }
+        return frame
+    }
+
     static func label(on tile: CGRect, width: CGFloat, in screen: CGRect, avoiding covers: [CGRect]) -> CGRect? {
         let w = min(max(68, width), tile.width, screen.width)
         guard w >= 68, tile.height >= 32 else { return nil }
@@ -259,7 +293,7 @@ enum MissionMarks {
 private enum Slot: Hashable {
     case corner(WindowTarget, MissionMarks.Corner), selection
     case wallpaper(WindowTarget), badge(WindowTarget)
-    case caption, cross, pair
+    case caption, cross, hint
 
     var depth: CGFloat {
         switch self {
@@ -269,7 +303,7 @@ private enum Slot: Hashable {
         case .badge: 2
         case .caption: 3
         case .cross: 4
-        case .pair: 5
+        case .hint: 5
         }
     }
 }
@@ -286,8 +320,8 @@ private struct Mark: Equatable {
         case wallpaper(CGImage, CGRect, CGFloat, [CGRect])
         case caption(NSImage?, String)
         case badge(NSImage)
+        case hint(ShortcutHint)
         case cross
-        case pair(Direction, NSImage, NSImage, Tint)
     }
 }
 
@@ -315,6 +349,7 @@ private final class OverviewPanel: NSPanel {
         setAccessibilityElement(false)
         let canvas = OverviewCanvas(frame: CGRect(origin: .zero, size: screen.frame.size))
         canvas.wantsLayer = true
+        canvas.layer?.masksToBounds = true
         contentView = canvas
     }
 
@@ -324,7 +359,7 @@ private final class OverviewPanel: NSPanel {
 
     static let exitDuration: TimeInterval = 0.14
 
-    private var exitFrames: [WindowTarget: CGRect] = [:]
+    private(set) var exitFrames: [WindowTarget: CGRect] = [:]
 
     func beginExit() -> Bool {
         let area = flip(frame)
@@ -359,6 +394,7 @@ private final class OverviewPanel: NSPanel {
     }
 
     func present(_ marks: [Slot: Mark], frame: CGRect, motion: Bool) {
+        var appearing: [MarkView] = []
         var changed = self.frame != frame || views.count != marks.count || animated != motion
         if self.frame != frame { setFrame(frame, display: false) }
         for slot in views.keys where marks[slot] == nil {
@@ -372,8 +408,8 @@ private final class OverviewPanel: NSPanel {
             if let view = views[slot] {
                 if view.mark != mark {
                     changed = true
-                    if motion && (slot == .selection || slot == .caption || slot == .pair), let old = view.mark,
-                        slot == .pair || hypot(old.frame.midX - mark.frame.midX, old.frame.midY - mark.frame.midY) > 35
+                    if motion && (slot == .selection || slot == .caption), let old = view.mark,
+                        hypot(old.frame.midX - mark.frame.midX, old.frame.midY - mark.frame.midY) > 35
                     {
                         // Fade in place without travelling across unrelated windows.
                         let fade = CABasicAnimation(keyPath: "opacity")
@@ -398,15 +434,11 @@ private final class OverviewPanel: NSPanel {
             contentView?.addSubview(view)
             views[slot] = view
             view.layer?.zPosition = slot.depth
-            if case .wallpaper(_, _, let weight, _) = mark.art {
-                view.blend(to: weight, duration: motion ? 0.24 : 0, entering: true)
-            } else if motion {
-                let fade = CABasicAnimation(keyPath: "opacity")
-                fade.fromValue = 0
-                fade.toValue = 1
-                fade.duration = 0.12
-                fade.timingFunction = .init(name: .easeInEaseOut)
-                view.layer?.add(fade, forKey: "appear")
+            if motion {
+                view.layer?.opacity = 0
+                appearing.append(view)
+            } else if case .wallpaper(_, _, let weight, _) = mark.art {
+                view.blend(to: weight, duration: 0)
             }
         }
         guard !marks.isEmpty else {
@@ -417,6 +449,20 @@ private final class OverviewPanel: NSPanel {
         if changed { contentView?.displayIfNeeded() }
         if !isVisible { orderFrontRegardless() }
         if changed { CATransaction.flush() }
+        // Ordering a deferred panel and drawing the first frame can consume the
+        // fade before the compositor sees it. Start on the attached layers only
+        // after committing the transparent frame, including late wallpaper.
+        if !appearing.isEmpty {
+            CATransaction.begin()
+            for view in appearing {
+                if case .wallpaper(_, _, let weight, _) = view.mark?.art {
+                    view.blend(to: weight, duration: 0.24, entering: true)
+                } else {
+                    view.blend(to: 1, duration: 0.12, entering: true)
+                }
+            }
+            CATransaction.commit()
+        }
     }
 }
 
@@ -490,6 +536,9 @@ private final class MarkView: NSView {
         if mark?.art != next.art || mark?.frame.size != next.frame.size || mark?.progress != next.progress {
             needsDisplay = true
         }
+        if case .hint(let view) = next.art, view.superview !== self {
+            subviews = [view]
+        }
         mark = next
         if frame != next.frame { frame = next.frame }
     }
@@ -498,6 +547,7 @@ private final class MarkView: NSView {
         guard let mark, let context = NSGraphicsContext.current?.cgContext else { return }
         context.clear(dirtyRect)
         switch mark.art {
+        case .hint: break // Shared keyboard guide, hosted as a subview.
         case .wallpaper: break // Composited by updateLayer().
         case .corner(let corner, let color):
             context.setStrokeColor(color.cgColor)
@@ -539,8 +589,6 @@ private final class MarkView: NSView {
             lines.line(to: CGPoint(x: 19.6, y: 12.4))
             NSColor.white.setStroke()
             lines.stroke()
-        case .pair(let direction, let source, let selected, let tint):
-            drawPair(direction, source: source, selected: selected, tint: tint.color)
         }
     }
 
@@ -550,24 +598,6 @@ private final class MarkView: NSView {
 
     private func drawIcon(_ icon: NSImage, in rect: CGRect) {
         icon.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-    }
-
-    private func drawPair(_ direction: Direction, source: NSImage, selected: NSImage, tint: NSColor) {
-        let horizontal = direction.horizontal
-        Self.graphite.setFill()
-        rounded(bounds, 16).fill()
-        let inner = bounds.insetBy(dx: 5, dy: 5)
-        for first in [true, false] {
-            let active = first == direction.leading
-            let width = horizontal ? (inner.width - 4) / 2 : inner.width
-            let height = horizontal ? inner.height : (inner.height - 4) / 2
-            let rect = CGRect(x: first ? inner.minX : inner.maxX - width,
-                              y: first ? inner.minY : inner.maxY - height, width: width, height: height)
-            (active ? tint : NSColor(white: 0.32, alpha: 1)).setFill()
-            rounded(rect, 11).fill()
-            drawIcon(active ? selected : source,
-                     in: CGRect(x: rect.midX - 18, y: rect.midY - 18, width: 36, height: 36))
-        }
     }
 }
 

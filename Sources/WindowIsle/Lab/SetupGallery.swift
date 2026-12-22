@@ -40,6 +40,15 @@
                     window, as: directory.appendingPathComponent(prefix + name + ".png"), viewOnly: true)
             }
 
+            if CommandLine.arguments.contains("--desktop-compatibility") {
+                let enabled = Dictionary(uniqueKeysWithValues: DesktopSettings.Conflict.allCases.map { ($0, true) })
+                settings.desktop = DesktopSettings(enabled: enabled, stageManagerState: true)
+                let ready = SetupFlow(snapshot: SetupSnapshot(trusted: true, capture: true))
+                let view = SetupGuide(model: SetupModel(ready), settings: settings, still: 1) { _ in }
+                try await render(view, size: SetupGuide.size, name: "desktop", scheme: .light)
+                return
+            }
+
             let initial = SetupSnapshot(trusted: false, capture: false)
             let active = SetupSnapshot(trusted: true, capture: false)
             let live = SetupSnapshot(trusted: true, capture: true)

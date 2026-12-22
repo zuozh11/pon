@@ -1,6 +1,6 @@
 import AppKit
 
-/// Closing is independent of the switcher. It also works after a trackpad
+/// Closing also works after entering the system overview with a trackpad
 /// gesture. Navigation may choose a nearby tile; a close must never do that.
 @MainActor
 final class OverviewActions {
@@ -35,7 +35,7 @@ final class OverviewActions {
         let target =
             settings.options.closeControls && !SystemWindow.secureInput
             ? snapshot.cross(at: MainLoop.pointer, previous: cross) : nil
-        if let target, target.target.allowsOverview(settings.options, settings: SettingsWindow.visibleTarget),
+        if let target, !snapshot.pendingHelpers.contains(target.target), target.target.allowsOverview(settings.options, settings: SettingsWindow.visibleTarget),
             min(target.frame.width, target.frame.height) >= 18
         {
             cross = target
@@ -62,25 +62,38 @@ final class OverviewActions {
         return true
     }
 
-    func shortcut(_ code: UInt16, flags: CGEventFlags, repeated: Bool, knownVisible: Bool) -> Bool {
+    func shortcut(_ code: UInt16, flags: CGEventFlags, repeated: Bool, knownVisible: Bool, closing: Bool) -> Bool {
         guard code == 13 || code == 12, SwitchGesture.accepts(flags), !flags.contains(.maskShift),
             settings.options.hasOverview
         else { return false }
-        // The current overview already publishes a fresh snapshot every tick.
-        // Only look up the tree on demand before the first external tick.
-        guard let snapshot = recent ?? OverviewSnapshot.read() else { return knownVisible }
-        // Absorb the chord over blank space instead of forwarding it to an
-        // unrelated application behind the system overview.
-        let enabled = code == 13 ? settings.options.closeControls : settings.options.quitShortcut
-        if enabled, !repeated, let item = snapshot.hovered(MainLoop.pointer, exact: true) {
-            request(item, quit: code == 12, click: false)
+        let enabled = code == 13 ? settings.options.closeShortcut : settings.options.quitShortcut
+        return Self.routeShortcut(
+            closing: closing, actionable: enabled && !repeated, knownVisible: knownVisible || recent != nil,
+            present: OverviewSnapshot.isPresent(), snapshot: recent ?? OverviewSnapshot.read()
+        ) { snapshot in
+            if let item = snapshot.hovered(MainLoop.pointer, exact: true), !snapshot.pendingHelpers.contains(item.target) {
+                request(item, quit: code == 12, click: false)
+            }
         }
+    }
+
+    // Never forward a close to the app behind a transitioning or empty overview.
+    static func routeShortcut(
+        closing: Bool, actionable: Bool, knownVisible: Bool,
+        present: @autoclosure () -> Bool, snapshot: @autoclosure () -> OverviewSnapshot?,
+        perform: (OverviewSnapshot) -> Void
+    ) -> Bool {
+        if closing { return true }
+        guard actionable else { return knownVisible || present() }
+        guard let frame = snapshot() else { return knownVisible }
+        if !frame.items.isEmpty { perform(frame) }
         return true
     }
 
     private func stillPointedAt(_ item: OverviewItem, click: Bool) -> Bool {
         let point = MainLoop.pointer
         guard !click || item.containsCross(point), let fresh = OverviewSnapshot.read() else { return false }
+        guard !fresh.pendingHelpers.contains(item.target) else { return false }
         let checked = click ? fresh.cross(at: point, previous: item) : fresh.hovered(point, exact: true)
         return item.matches(checked) && !SystemWindow.secureInput
     }
@@ -92,11 +105,13 @@ final class OverviewActions {
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.pending = nil
-            guard self.settings.running, AXIsProcessTrusted(), !SystemWindow.secureInput,
+            let options = self.settings.options
+            let enabled = quit ? options.quitShortcut : (click ? options.closeControls : options.closeShortcut)
+            guard self.settings.running, options.hasOverview, enabled, AXIsProcessTrusted(), !SystemWindow.secureInput,
                 item.target.allowsOverview(self.settings.options, settings: SettingsWindow.visibleTarget, quit: quit)
             else { return }
             if item.target.pid == getpid() {
-                guard !quit, self.settings.options.closeControls, self.stillPointedAt(item, click: click),
+                guard !quit, self.stillPointedAt(item, click: click),
                     let window = SettingsWindow.window(for: item.target), window.attachedSheet == nil,
                     window.standardWindowButton(.closeButton)?.isEnabled == true
                 else { return }
@@ -110,8 +125,8 @@ final class OverviewActions {
             let button = quit ? nil : window.element(kAXCloseButtonAttribute)
             guard self.stillPointedAt(item, click: click) else { return }
             if quit {
-                if self.settings.options.quitShortcut { application.terminate() }
-            } else if self.settings.options.closeControls, let button,
+                application.terminate()
+            } else if let button,
                 attribute(button, "AXEnabled") as? Bool != false
             {
                 AXUIElementPerformAction(button, kAXPressAction as CFString)

@@ -18,6 +18,25 @@ struct LayoutHistory {
         let token: Int
         let title: String
         var changes: [Change]
+
+        // The dragged member already left its recorded slot. Use the released
+        // frame as rollback, and restore it once, directly to its destination.
+        func undoingDrag(_ source: WindowTarget, start: CGRect, released: CGRect) -> [Change]? {
+            var plan = Array(changes.reversed())
+            if let i = plan.firstIndex(where: { $0.target == source }) {
+                guard plan[i].after.matchesPlacement(start, tolerance: 2) else { return nil }
+                plan[i].after = released
+            } else {
+                plan.insert(Change(target: source, before: start, after: released, previous: nil), at: 0)
+            }
+            return plan
+        }
+
+        func matches(_ snapshot: [WindowSwap.Surface]) -> Bool {
+            !changes.isEmpty && changes.allSatisfy { change in
+                snapshot.contains { $0.target == change.target && $0.frame.matchesPlacement(change.after, tolerance: 2) }
+            }
+        }
     }
 
     private(set) var slots: [WindowTarget: Slot] = [:]

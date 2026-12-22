@@ -54,7 +54,7 @@ enum SystemWindow {
     }
 
     static func frontmost(_ app: NSRunningApplication? = nil) -> WindowTarget? {
-        guard let app = app ?? NSWorkspace.shared.frontmostApplication,
+        guard let app = app ?? NSWorkspace.shared.frontmostApplication, app.processIdentifier != SettingsAccess.pid,
             let element = application(app.processIdentifier).element(kAXFocusedWindowAttribute)
         else { return nil }
         return WindowTarget(element)
@@ -73,6 +73,7 @@ extension WindowTarget {
     var owner: NSRunningApplication? { NSRunningApplication(processIdentifier: pid) }
 
     func axElement() -> AXUIElement? {
+        guard pid != SettingsAccess.pid else { return nil }
         let root = SystemWindow.application(pid)
         guard let windows = attribute(root, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
         for item in windows {
@@ -83,19 +84,25 @@ extension WindowTarget {
     }
 
     @MainActor @discardableResult
-    func focus(_ element: AXUIElement? = nil) -> Bool {
+    func focus(_ element: AXUIElement? = nil, verifyOnFailure: Bool = true) -> Bool {
+        if pid == SettingsAccess.pid {
+            guard isSettings, let local = SettingsWindow.window(for: self) else { return false }
+            SettingsWindow.bringToFront(local)
+            return true
+        }
         guard let app = owner, !app.isTerminated, let window = element ?? axElement(),
             WindowTarget(window) == self
         else { return false }
         if !app.isActive { app.activate(options: []) }
         AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
         let raised = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
-        return raised == .success || SystemWindow.frontmost() == self
+        return raised == .success || (verifyOnFailure && SystemWindow.frontmost() == self)
     }
 }
 
 extension Window {
     var pid: pid_t {
+        guard let element else { return SettingsAccess.pid }
         var owner: pid_t = -1
         AXUIElementGetPid(element, &owner)
         return owner

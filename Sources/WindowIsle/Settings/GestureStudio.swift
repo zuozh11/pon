@@ -1,7 +1,7 @@
 import SwiftUI
 
 #if DEBUG || ISLE_LAB
-// Legacy showcase and guide copy. The settings player uses DemoKind.
+// Legacy showcase and guide copy. Settings use the interactive desktop.
 enum Lesson: CaseIterable {
     case partner, quick, mission
 
@@ -13,56 +13,11 @@ enum Lesson: CaseIterable {
         }
     }
 
-    func instruction(_ stage: Int) -> (String, String) {
-        switch (self, stage) {
-        case (.partner, 0):
-            (L10n.text("gestures.key.drag"), L10n.text("gestures.lesson.partner.drag"))
-        case (.partner, 1):
-            (L10n.text("gestures.key.edge"), L10n.text("gestures.lesson.partner.edge"))
-        case (.partner, 2):
-            (L10n.text("gestures.key.tab"), L10n.text("gestures.lesson.partner.tab"))
-        case (.partner, _):
-            (L10n.text("gestures.key.release"), L10n.text("gestures.lesson.partner.release"))
-        case (.quick, 0):
-            (L10n.text("gestures.key.drag"), L10n.text("gestures.lesson.quick.drag"))
-        case (.quick, 1):
-            (L10n.text("gestures.key.shake"), L10n.text("gestures.lesson.quick.shake"))
-        case (.quick, 2):
-            (L10n.text("gestures.key.layout"), L10n.text("gestures.lesson.quick.layout"))
-        case (.quick, _):
-            (L10n.text("gestures.key.done"), L10n.text("gestures.lesson.quick.done"))
-        case (.mission, 0):
-            (L10n.text("gestures.key.commandTab"), L10n.text("gestures.lesson.mission.commandTab"))
-        case (.mission, 1):
-            (L10n.text("gestures.key.tab"), L10n.text("gestures.lesson.mission.tab"))
-        case (.mission, 2):
-            (L10n.text("gestures.key.left"), L10n.text("gestures.lesson.mission.left"))
-        case (.mission, _):
-            (L10n.text("gestures.key.releaseCommand"), L10n.text("gestures.lesson.mission.releaseCommand"))
-        }
-    }
 }
 #endif
 
-struct DemoIsland: View {
-    let active: Int?
-    var body: some View {
-        HStack(spacing: 7) {
-            ForEach(Island.layouts.indices, id: \.self) { index in
-                let group = Island.layouts[index]
-                let offset = Island.layouts.prefix(index).reduce(0) { $0 + $1.count }
-                MiniLayout(frames: MiniLayout.units(group), active: active.map { $0 - offset }, dark: true)
-            }
-        }
-        .padding(9)
-        .background(Color(white: 0.055), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.white.opacity(0.17)))
-        .shadow(color: .black.opacity(0.4), radius: 10, y: 5)
-    }
-}
-
 struct MiniWindow: View {
-    enum Kind { case writing, gallery }
+    enum Kind { case writing, gallery, calendar }
     let kind: Kind
     let night: Bool
     var body: some View {
@@ -92,13 +47,28 @@ struct MiniWindow: View {
             }
             let x = rail + 13
             let width = w - x - 13
-            if kind == .writing {
+            if kind == .calendar {
+                box(x, 15, width * 0.55, 6, 3, ink.opacity(0.68))
+                box(x, 28, width * 0.35, 3, 1.5, .pink.opacity(0.74))
+                let pitch = width / 7
+                for day in 0..<35 {
+                    let column = day % 7
+                    let center = CGPoint(x: x + pitch * (CGFloat(column) + 0.5),
+                                         y: 49 + CGFloat(day / 7) * (h - 65) / 4)
+                    if day == 17 {
+                        box(center.x - 7, center.y - 7, 14, 14, 7, .pink)
+                    }
+                    box(center.x - 2, center.y - 2, 4, 4, 2,
+                        day == 17 ? .white : ink.opacity(column < 5 ? 0.5 : 0.2))
+                }
+            } else if kind == .writing {
                 box(x, 15, width * 0.52, 6, 2.5, ink.opacity(0.66))
                 box(x, 29, width * 0.34, 3, 1.4, .orange.opacity(0.78))
-                for i in 0..<8 {
-                    let y = 44 + CGFloat(i) * 10 + (i >= 4 ? 7 : 0)
+                let lines: [CGFloat] = [1, 0.88, 0.95, 0.55, 0.86, 1, 0.72, 0.33]
+                for i in 0..<max(8, Int((h - 50) / 12)) {
+                    let y = 44 + CGFloat(i) * 10 + CGFloat(i / 4) * 7
                     if y >= h - 10 { break }
-                    let fraction: CGFloat = [1, 0.88, 0.95, 0.55, 0.86, 1, 0.72, 0.33][i]
+                    let fraction = lines[i % lines.count]
                     box(x, y, width * fraction, 3.5, 1.75, ink.opacity(night ? 0.32 : 0.16))
                 }
             } else {
@@ -119,9 +89,10 @@ struct MiniWindow: View {
                             endPoint: .init(x: rect.midX, y: rect.maxY)))
                     context.drawLayer { layer in
                         layer.clip(to: tile)
-                        let sun = CGRect(
+                        let diameter = min(tileHeight * 0.29, tileWidth * 0.28)
+                    let sun = CGRect(
                             x: rect.minX + tileWidth * 0.64, y: y + tileHeight * 0.21,
-                            width: tileHeight * 0.29, height: tileHeight * 0.29)
+                            width: diameter, height: diameter)
                         layer.fill(Path(ellipseIn: sun), with: .color(.white.opacity(0.75)))
                         var path = Path()
                         path.move(to: CGPoint(x: rect.minX, y: rect.maxY))

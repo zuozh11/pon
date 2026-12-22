@@ -12,6 +12,14 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         return WindowTarget(pid: getpid(), number: number)
     }
 
+    static var layoutTarget: WindowTarget? {
+        guard let target = visibleTarget, let primary, let window = primary.window,
+              window.attachedSheet == nil, NSApp.modalWindow == nil, primary.settings.recording == nil,
+              !window.styleMask.contains(.fullScreen), window.isOnActiveSpace,
+              window.level == .normal, !window.ignoresMouseEvents else { return nil }
+        return target
+    }
+
     static var focusedTarget: WindowTarget? {
         primary?.window?.isKeyWindow == true ? visibleTarget : nil
     }
@@ -32,6 +40,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     func show(_ pane: Pane? = nil) {
+        settings.refreshDesktop()
         if let pane { navigation.pane = pane }
         if window == nil { makeWindow() }
         guard let window else { return }
@@ -50,7 +59,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window.makeKey()
     }
 
-    private func makeWindow() {
+    func makeWindow() {
         let size = CGSize(width: 936, height: 720)
         let screen = NSScreen.at(MainLoop.pointer) ?? NSScreen.main
         let area = screen?.visibleFrame ?? .init(origin: .zero, size: size)
@@ -71,16 +80,19 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window.backgroundColor = .clear
         window.isOpaque = false
         let view = NSHostingView(rootView: SettingsView(settings: settings, navigation: navigation))
-        view.sizingOptions = []
+        // The full-size content already includes the transparent title bar.
+        // Let SwiftUI publish its minimum instead of clearing the window's limit.
+        if #available(macOS 13.3, *) { view.safeAreaRegions = [] }
+        view.sizingOptions = [.minSize]
         window.contentView = view
-        window.contentMinSize = NSSize(width: 834, height: 640)
-        window.contentMaxSize = NSSize(width: 1120, height: 1400)
+        window.contentMinSize = SettingsAccess.minimum
         window.setFrame(rect, display: false)
         if !gallery { window.setFrameAutosaveName("Pull.settings") }
         window.delegate = self
         self.window = window
         if !gallery {
             Self.primary = self
+            SettingsAccess.open()
             observer = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self, weak window] event in
                 guard let self, let window, window.isKeyWindow, event.window === window,
                     self.settings.recording == nil,
@@ -105,6 +117,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        guard let closing = notification.object as? NSWindow, closing === window else { return }
+        if self === Self.primary { SettingsAccess.hide() }
         navigation.visible = false
         settings.recording = nil
         if let observer { NSEvent.removeMonitor(observer) }
@@ -112,11 +126,24 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window = nil
     }
 
+    func windowDidBecomeKey(_ notification: Notification) {
+        updateVisibility()
+    }
+
     func windowDidChangeOcclusionState(_ notification: Notification) {
         updateVisibility()
     }
 
+    func windowWillBeginSheet(_ notification: Notification) {
+        if self === Self.primary { SettingsAccess.hide() }
+    }
+
+    func windowDidEndSheet(_ notification: Notification) {
+        updateVisibility()
+    }
+
     func windowWillMiniaturize(_ notification: Notification) {
+        if self === Self.primary { SettingsAccess.hide() }
         navigation.visible = false
     }
 
@@ -126,6 +153,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     private func updateVisibility() {
         guard !gallery, let window else { return }
-        navigation.visible = window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible)
+        if self === Self.primary { SettingsAccess.publish(Self.layoutTarget) }
+        let visible = window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible)
+        if navigation.visible != visible { navigation.visible = visible }
     }
 }

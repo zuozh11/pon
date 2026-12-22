@@ -90,15 +90,20 @@ let lease: FileHandle?
 do {
     lease = ServiceInstance.hasOlderCopy ? nil : try ServiceInstance.claim()
 } catch {
-    NSLog("Pull cannot reserve the window service: %@", String(describing: error))
+    NSLog("%@ cannot reserve the window service: %@", L10n.brand, String(describing: error))
     exit(1)
 }
 let duplicate = lease == nil
 if duplicate && background { exit(0) }
-if !duplicate && !args.contains("--restore-originals") && !args.contains("--status-once") {
-    Upgrade.importIfNeeded()
-}
+let serviceLaunch = !duplicate && !args.contains("--restore-originals") && !args.contains("--status-once")
+let freshInstall = serviceLaunch && Upgrade.importIfNeeded()
 let delegate = ApplicationDelegate()
+#if PULL_UPDATES && !DEBUG && !ISLE_LAB
+    if freshInstall, Bundle.main.bundleIdentifier == "local.zuozhi.Pull",
+       Bundle.main.bundleURL.pathExtension == "app", !delegate.settings.login {
+        delegate.settings.setLogin(true)
+    }
+#endif
 delegate.forwardOnly = duplicate
 app.delegate = delegate
 withExtendedLifetime((delegate, lease)) { app.run() }

@@ -1,12 +1,12 @@
-# Pull 更新发布
+# Pon! 更新发布
 
-正式包使用 [Sparkle 2.11.0](https://sparkle-project.org/documentation/)，支持 Apple 芯片和 macOS 13 以上系统。首次安装需手动下载并移入“应用程序”。本地证书没有 Apple Developer ID 公证，系统可能拦截首次启动。旧版没有更新器，也需手动升级一次。
+正式包使用 [Sparkle 2.11.0](https://sparkle-project.org/documentation/)，支持 Apple 芯片和 macOS 13 以上系统。首次安装需手动下载并移入“应用程序”。本地证书没有 Apple Developer ID 公证，系统可能拦截首次启动。Pull 1.3.0 可通过原更新地址升级到 Pon!。1.2.2 及更早版本需手动升级一次。
 
 ## 发布前
 
 - 在装有 Xcode 和 Swift 6 的 Apple 芯片 Mac 上构建。钥匙串需有与已发布版本相同的代码签名身份及配套私钥，身份名称见 [发布脚本](../Scripts/prepare-update.sh) 的 `PULL_SIGN_IDENTITY`。SwiftPM 按 Package.resolved 获取框架及官方工具，首次构建需要联网。
 - 将与应用公钥对应的独立 Ed25519 更新私钥保存在发布脚本中 `key` 指定的本机非同步位置，文件由当前用户持有，权限为 0600，不能用符号链接。发布前将其和代码签名身份分别做加密离线备份，限制访问并验证可恢复性。不要打印私钥、提交到仓库、传给 CI 或放入应用。丢失私钥会中断既有客户端的自动升级，不能直接换公钥。
-- 获准发布后从已验证的 main 提交构建。先在 Resources/Info.plist 递增展示版本和整数构建号（如 1.3.0、130），核对构建号大于所有已发布版本。保留应用标识和公钥。
+- 获准发布后从已验证的 main 提交构建。先在 Resources/Info.plist 递增展示版本和整数构建号（如 1.4.0、140），核对构建号大于所有已发布版本。保留原应用包名 `Pull.app`、应用标识和公钥。
 
 ## 准备和验签
 
@@ -19,13 +19,15 @@ swift Scripts/verify-update.swift
 
 第一条命令构建、签名、生成 ZIP 和更新清单，再验签并解压复核嵌套代码签名。第二条可单独离线运行，仅用源码中的公钥验证清单、版本、地址和 ZIP，可追加目录参数替代 out。两条命令均不会上传。
 
-在 GitHub 为同一提交创建对应标签的草稿 Release（例如 v1.3.0），同时上传 `out/Pull-1.3.0-arm64.zip` 和 `out/appcast.xml`，不要编辑、重压缩或改名。核对后发布为最新正式版。清单固定访问 [latest/download/appcast.xml](https://github.com/zuozh11/pull/releases/latest/download/appcast.xml)，ZIP 指向对应标签。发布后将两个附件重新下载到空目录，用相同源码离线验签。
+在 GitHub 为同一提交创建对应标签的草稿 Release（例如 v1.4.0），同时上传 `out/Pon-1.4.0-arm64.zip` 和 `out/appcast.xml`，不要编辑、重压缩或改名。核对后发布为最新正式版。清单固定访问 [latest/download/appcast.xml](https://github.com/zuozh11/pon/releases/latest/download/appcast.xml)，ZIP 指向对应标签。发布后将两个附件重新下载到空目录，用相同源码离线验签。另从 Pull 1.3.0 内置的旧地址 跟随重定向下载清单，确认与新地址的内容一致。
 
 ## 更新行为
 
-默认自动检查，自动下载和安装默认关闭。未单独指定 `SUAllowsAutomaticUpdates`，Sparkle 仅在自动检查开启时允许自动更新。用户另行开启自动下载后，Sparkle 会在后台准备更新，准备就绪后尝试在正常退出时安装，不强制重启。权限不足时可能需要用户确认。
+全新安装默认自动检查并自动安装。保留用户已有的 Sparkle 偏好。用户开启自动安装后，Sparkle 会在后台下载、验签并准备更新。Pon! 正常退出时，Sparkle 尝试完成安装，下次打开即可使用新版本。Pon! 不会主动强制重启。权限不足时可能需要用户确认。
 
-按[官方轻提示方案](https://sparkle-project.org/documentation/gentle-reminders/)，后台发现新版时，关于页和设置侧栏的“关于 Pull”旁都会显示更新提示，不会自动弹窗。手动检查可唤起已有更新会话。清单必须签名且应用标识匹配，验签失败不会因超时而放宽。ZIP 在解压前验签。
+运行中发现需要确认的更新时，由 Sparkle 显示标准更新窗口。窗口是否置前由 Sparkle 控制。关于页和侧栏的提示仍保留，点“检查更新”可以把已有窗口带到前台。自动安装已准备就绪时，普通更新可以在后台完成，关键更新仍可能弹窗。
+
+清单必须签名且应用标识匹配，验签失败不会因超时而放宽。ZIP 在解压前验签。
 
 ## 隔离复测
 

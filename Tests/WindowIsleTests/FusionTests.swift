@@ -61,6 +61,194 @@ final class FusionTests: XCTestCase {
         XCTAssertNil(live())
     }
 
+    @MainActor
+    func testOffscreenGripFollowsVisibleGapAndRecoversBeforeGrowing() throws {
+        let display = CGRect(x: 0, y: 0, width: 2560, height: 1440)
+        let workArea = CGRect(x: 0, y: 30, width: 2560, height: 1410)
+        let layouts: [(CGFloat, CGFloat, CGFloat)] = [
+            (2286, 2296, 480), (1544, 1561, 480), (1544, 1561, 986), (1544, 1561, 1265),
+            (1483, 1493, 1067), (1483, 1493, 1063),
+        ]
+        for (edge, x, width) in layouts {
+            let left = CGRect(x: 10, y: 40, width: edge - 10, height: 1390)
+            let right = CGRect(x: x, y: 42, width: width, height: 1390)
+            let stack: [WindowSwap.Surface] = [(second, right), (origin, left)]
+            let point = CGPoint(x: (edge + x) / 2, y: 736)
+            let hover = try XCTUnwrap(VisibleSplit.at(
+                point, windows: stack, screen: display, options: Preferences(), workArea: workArea))
+            XCTAssertEqual(VisibleSplit.live(
+                for: 0, windows: stack, screen: display, options: Preferences(), workArea: workArea), hover)
+            XCTAssertTrue(try XCTUnwrap(hover.hoverHandle(at: point)).contains(point))
+            XCTAssertEqual(hover.targets, [origin, second])
+            let start = hover.seam
+            XCTAssertEqual(start.moved(by: 0).frames, [left, right])
+            XCTAssertTrue(display.contains(start.dragTrack))
+            let partial = start.moved(by: -80)
+            XCTAssertEqual(partial.first.width, left.width - 80)
+            XCTAssertEqual(partial.second.minX, x - 80)
+            XCTAssertEqual(partial.second.maxX, max(right.maxX - 80, min(right.maxX, 2550)))
+            if right.maxX == 2560 {
+                XCTAssertEqual(start.moved(by: -4).second, right.offsetBy(dx: -4, dy: 0))
+                XCTAssertEqual(start.moved(by: -10).second, right.offsetBy(dx: -10, dy: 0))
+                XCTAssertEqual(start.moved(by: -11).second.width, right.width + 1)
+            }
+            let full = start.moved(by: -320)
+            XCTAssertEqual(full.second.maxX, min(right.maxX, 2550))
+            XCTAssertEqual(full.gap, x - edge)
+            XCTAssertEqual(start.adjusted(full, forExcess: 240, growingFirst: false), partial)
+            XCTAssertEqual(start.moved(by: 10000).second.minX, min(right.maxX, display.maxX) - 64)
+            let cover = CGRect(x: edge - 10, y: 700, width: 60, height: 90)
+            XCTAssertNil(VisibleSplit.at(
+                point, windows: [(third, cover)] + stack, screen: display, options: Preferences()))
+        }
+    }
+
+    @MainActor
+    func testDividerRecoversConfiguredMarginInsideMenuAndDock() throws {
+        let screen = CGRect(x: -1500, y: -900, width: 1500, height: 900)
+        let workArea = CGRect(x: -1440, y: -870, width: 1440, height: 810)
+        var options = Preferences()
+        options.gap = 18
+        let top = CGRect(x: -1340, y: -870, width: 1200, height: 380)
+        let bottom = CGRect(x: -1340, y: -473, width: 1200, height: 493)
+        let row = try XCTUnwrap(VisibleSplit.at(
+            CGPoint(x: -700, y: -480), windows: [(origin, top), (second, bottom)],
+            screen: screen, options: options, workArea: workArea)).seam
+        XCTAssertEqual(row.moved(by: 8).first, top.offsetBy(dx: 0, dy: 8))
+        XCTAssertEqual(row.moved(by: 100).first.minY, -852)
+        XCTAssertEqual(row.moved(by: -120).second.maxY, -78)
+        XCTAssertEqual(row.moved(by: -120).gap, 17)
+        XCTAssertEqual(row.adjusted(row.moved(by: -120), forExcess: 70, growingFirst: false).second,
+                       bottom.offsetBy(dx: 0, dy: -50))
+        let left = CGRect(x: -1500, y: -800, width: 730, height: 700)
+        let right = CGRect(x: -753, y: -800, width: 720, height: 700)
+        let pair = try XCTUnwrap(VisibleSplit.live(
+            for: 1, windows: [(origin, left), (second, right)],
+            screen: screen, options: options, workArea: workArea)).seam
+        XCTAssertEqual(pair.moved(by: 100).first.minX, -1422)
+        XCTAssertEqual(pair.moved(by: -100).second.maxX, -33)
+        XCTAssertEqual(pair.moved(by: 100).gap, 17)
+        XCTAssertEqual(pair.moved(by: 0).frames, [left, right])
+    }
+
+    @MainActor
+    func testOffscreenGripClipsLongEdgesAndRespectsOtherDisplays() throws {
+        let display = CGRect(x: -1000, y: 200, width: 1000, height: 800)
+        let left = CGRect(x: -1150, y: 100, width: 650, height: 2200)
+        let right = CGRect(x: -490, y: 400, width: 600, height: 1800)
+        let stack: [WindowSwap.Surface] = [(origin, left), (second, right)]
+        let split = try XCTUnwrap(VisibleSplit.live(for: 0, windows: stack, screen: display, options: Preferences()))
+        XCTAssertEqual(split.region, CGRect(x: -500, y: 400, width: 10, height: 600))
+        XCTAssertEqual(split.hintCenter, CGPoint(x: -495, y: 700))
+        XCTAssertEqual(split.seam.moved(by: 100).first, left.offsetBy(dx: 100, dy: 0))
+        XCTAssertEqual(split.seam.moved(by: 200).first.minX, display.minX + 10)
+        XCTAssertEqual(split.seam.moved(by: -100).second, right.offsetBy(dx: -100, dy: 0))
+        let below = display.offsetBy(dx: 0, dy: 800)
+        let stacked = try XCTUnwrap(SplitSeam.locate(
+            at: split.hintCenter, in: [left, right], on: display, otherScreens: [below]))
+        XCTAssertEqual(stacked.seam.moved(by: -100).second, right.offsetBy(dx: -100, dy: 0))
+        let other = display.offsetBy(dx: 1000, dy: 0)
+        let across = try XCTUnwrap(SplitSeam.locate(
+            at: split.hintCenter, in: [left, right], on: display, otherScreens: [other]))
+        XCTAssertEqual(across.seam.moved(by: -100).second.maxX, right.maxX)
+        let shifted = across.seam.moved(by: 400)
+        let again = try XCTUnwrap(SplitSeam.locate(
+            at: shifted.handle.center, in: shifted.frames, on: display, otherScreens: [other]))
+        XCTAssertEqual(again.seam.moved(by: -150).second.maxX, right.maxX)
+        XCTAssertNil(SplitSeam.locate(
+            at: CGPoint(x: -5, y: 600), in: [left.offsetBy(dx: 490, dy: 0), right.offsetBy(dx: 490, dy: 0)],
+            on: display, otherScreens: [other]))
+        XCTAssertNil(SplitSeam.locate(at: CGPoint(x: -495, y: 1100), in: [left, right], on: display))
+    }
+
+    func testOffscreenGridSharesTravelAndLeavesThirdColumnAlone() throws {
+        let display = CGRect(x: 0, y: 0, width: 1000, height: 1000)
+        let top = CGRect(x: 10, y: 10, width: 480, height: 480)
+        let bottom = CGRect(x: 10, y: 500, width: 480, height: 620)
+        let upper = CGRect(x: 500, y: 10, width: 580, height: 480)
+        let lower = CGRect(x: 500, y: 500, width: 680, height: 700)
+        let grid = [top, bottom, upper, lower]
+        for y: CGFloat in [250, 495, 750] {
+            let seam = try XCTUnwrap(SplitSeam.locate(at: CGPoint(x: 495, y: y), in: grid, on: display)).seam
+            XCTAssertEqual(seam.frames, grid)
+            let moved = seam.moved(by: -100)
+            XCTAssertEqual(moved.frames.map(\.width), [380, 380, 590, 680])
+            XCTAssertEqual(moved.frames.map(\.minX), [10, 10, 400, 400])
+        }
+        let row = try XCTUnwrap(SplitSeam.locate(at: CGPoint(x: 750, y: 495), in: grid, on: display)).seam
+        XCTAssertEqual(row.handle.midX, 750)
+        XCTAssertEqual(row.moved(by: -150).frames.map(\.maxY), [340, 340, 990, 1050])
+        let point = CGPoint(x: 495, y: 250)
+        let incomplete = try XCTUnwrap(SplitSeam.locate(at: point, in: [top, bottom, upper], on: display))
+        XCTAssertEqual(incomplete.indices, [0, 2])
+        let third = CGRect(x: 10, y: 10, width: 220, height: 480)
+        let middle = CGRect(x: 240, y: 10, width: 250, height: 480)
+        let pair = try XCTUnwrap(SplitSeam.locate(at: point, in: [third, middle, upper], on: display))
+        XCTAssertEqual(pair.indices, [1, 2])
+        let above = CGRect(x: 10, y: -90, width: 480, height: 580)
+        let horizontal = try XCTUnwrap(SplitSeam.locate(at: CGPoint(x: 250, y: 495), in: [above, bottom], on: display))
+        XCTAssertEqual(horizontal.seam.moved(by: 80).first, above.offsetBy(dx: 0, dy: 80))
+        XCTAssertEqual(horizontal.seam.moved(by: 80).second.height, bottom.height - 80)
+    }
+
+    @MainActor
+    func testNativeTitleBarHintKeepsNeighborsAndUpdatesOnlyTheVerifiedWindow() throws {
+        let start = CGRect(x: 1100, y: 25, width: 500, height: 700)
+        let neighbor = CGRect(x: 100, y: 100, width: 500, height: 700)
+        let stack: [WindowSwap.Surface] = [(second, neighbor), (origin, start)]
+        let hint = try XCTUnwrap(NativeHintSnapshot(source: origin, in: stack))
+        let paired = CGRect(x: 610, y: 100, width: 500, height: 700)
+        for frame in [start, paired, start, paired] {
+            let windows = hint.updating(frame)
+            XCTAssertEqual(windows.map(\.frame), [neighbor, frame])
+            let split = VisibleSplit.live(for: 1, windows: windows, screen: main, options: Preferences())
+            XCTAssertEqual(split?.region.midX, frame == paired ? 605 : nil)
+        }
+        XCTAssertTrue(hint.updating(nil).isEmpty)
+        XCTAssertEqual(stack[1].frame, start)
+        let wrongOwner = WindowTarget(pid: origin.pid + 1, number: origin.number)
+        XCTAssertNil(NativeHintSnapshot(source: wrongOwner, in: stack))
+    }
+
+    func testOutsideEdgeHintFollowsTheFrontWindowWithoutReadingTheDesktop() throws {
+        let left = CGRect(x: 30, y: 40, width: 470, height: 680)
+        let right = CGRect(x: 510, y: 40, width: 640, height: 680)
+        let background = CGRect(x: 10, y: 34, width: 1520, height: 960)
+        let press = CGPoint(x: 507, y: 320)
+        let hint = try XCTUnwrap(NativeHintSnapshot(
+            press: press, in: [(origin, right), (second, left), (third, background)]))
+        XCTAssertEqual(hint.source.target, origin)
+        XCTAssertFalse(hint.changed(third, frame: background))
+        XCTAssertFalse(hint.changed(origin, frame: nil))
+        XCTAssertFalse(hint.changed(origin, frame: right))
+        let apart = hint.preview(from: press, to: CGPoint(x: 615, y: 325))
+        XCTAssertTrue(hint.changed(origin, frame: apart[0].frame))
+        XCTAssertEqual(apart[0].frame, CGRect(x: 618, y: 40, width: 532, height: 680))
+        XCTAssertEqual(apart[1].frame, left)
+        XCTAssertEqual(hint.preview(from: press, to: press)[0].frame, right)
+        let title = CGPoint(x: 790, y: 55)
+        XCTAssertEqual(hint.preview(from: title, to: CGPoint(x: 800, y: 100))[0].frame,
+                       right.offsetBy(dx: 10, dy: 45))
+    }
+
+    @MainActor
+    func testNativeResizeHintUsesTranslatedEdgeAndFrozenNeighbor() throws {
+        let start = CGRect(x: 100, y: 100, width: 470, height: 700)
+        let neighbor = CGRect(x: 610, y: 100, width: 500, height: 700)
+        for press in [CGPoint(x: 520, y: 450), CGPoint(x: 520, y: 730)] {
+            let mapping = try XCTUnwrap(NativeResize(
+                target: .from(point: press, frame: start), frame: start, press: press, displays: [main]))
+            var stack: [WindowSwap.Surface] = [(origin, start), (second, neighbor)]
+            for delta in [30, 0] {
+                let edge = mapping.translate(CGPoint(x: press.x + CGFloat(delta), y: press.y))
+                stack[0].frame = mapping.previewFrame(start, edge: edge)
+                let split = VisibleSplit.live(for: 0, windows: stack, screen: main, options: Preferences())
+                XCTAssertEqual(split?.region.midX, delta == 30 ? 605 : nil)
+                XCTAssertEqual(stack[1].frame, neighbor)
+            }
+        }
+    }
+
     func testDuplicateCaptionsUseOrdinalsAfterAddingApplicationName() {
         let raw = [origin: "文档", second: "编辑器 · 文档"]
         XCTAssertTrue(CandidateLabels.distinct(raw, app: "编辑器", total: 2).isEmpty)
@@ -72,13 +260,165 @@ final class FusionTests: XCTestCase {
             [origin: "编辑器 2", second: "编辑器 · 首页"])
     }
 
-    func testManualSwapUsesSharedEdgeAndCentralThirtyPercent() {
-        let a = CGRect(x: 80, y: 100, width: 720, height: 640)
-        let b = CGRect(x: 818, y: 115, width: 1000, height: 600)
-        XCTAssertTrue(a.canSwap(with: b, in: main))
-        XCTAssertEqual(b.swapZone, CGRect(x: 1168, y: 325, width: 300, height: 180))
-        XCTAssertFalse(a.canSwap(with: b.offsetBy(dx: -30, dy: 0), in: main))
-        XCTAssertFalse(a.canSwap(with: b.offsetBy(dx: 10, dy: 0), in: main))
+    @MainActor
+    func testSwapThroughVerifiedFixedHelperInEitherDirection() throws {
+        let helper = WindowTarget(pid: 1570, number: 129)
+        let standard = WindowTarget(pid: 1570, number: 115)
+        let chat = WindowTarget(pid: 2346, number: 253)
+        let left = CGRect(x: 10, y: 40, width: 950, height: 1390)
+        let right = CGRect(x: 976, y: 43, width: 1567, height: 1390)
+        let area = CGRect(x: 0, y: 30, width: 2560, height: 1410)
+        let stack: [WindowSwap.Surface] = [(helper, left), (standard, left), (chat, right)]
+        var swap = WindowSwap(source: stack[2], down: CGPoint(x: 1500, y: 55), area: area, windows: stack)
+        let box = try XCTUnwrap(swap.invitations.first)
+        XCTAssertEqual(swap.behind[helper], standard)
+        XCTAssertNil(swap.accepted(box, replies: [helper: false]))
+        let actual = try XCTUnwrap(swap.accepted(box, replies: [helper: false, standard: true]))
+        XCTAssertEqual(actual.item.target, standard)
+        let hit = try XCTUnwrap(swap.destination(at: left.center))
+        XCTAssertEqual(hit.target, standard)
+        let moved = right.offsetBy(dx: -1000, dy: 25)
+        func release(_ windows: [WindowSwap.Surface], floating: [CGRect] = []) -> CGRect? {
+            swap.releasedSource(for: hit, at: left.center, zone: box.zone, live: (windows, floating, [:]))
+        }
+        let live: [WindowSwap.Surface] = [(chat, moved), (helper, left), (standard, left)]
+        XCTAssertEqual(release(live), moved)
+        XCTAssertNil(release(live, floating: [left.swapZone]))
+        XCTAssertNil(release([(chat, moved), (standard, left)]))
+        XCTAssertNil(release([(chat, moved), (helper, left.offsetBy(dx: 1, dy: 0)), (standard, left)]))
+        XCTAssertNil(release([(chat, moved), (helper, left), (origin, left), (standard, left)]))
+        XCTAssertNil(release([(origin, left)] + live))
+        XCTAssertNil(release([(chat, moved), (WindowTarget(pid: 1570, number: 130), left), (standard, left)]))
+
+        var reverse = WindowSwap(source: stack[1], down: left.center, area: area, windows: stack, sourceHelper: helper)
+        let destination = try XCTUnwrap(reverse.destination(at: right.center))
+        let over = left.offsetBy(dx: 1200, dy: 0)
+        XCTAssertEqual(reverse.releasedSource(for: destination, at: right.center, zone: right.swapZone,
+            live: ([(helper, over), (standard, over), (chat, right)], [], [:])), over)
+        XCTAssertNil(reverse.releasedSource(for: destination, at: right.center, zone: right.swapZone,
+            live: ([(helper, left), (standard, over), (chat, right)], [], [:])))
+
+        let down = CGPoint(x: right.midX - 45, y: right.midY)
+        XCTAssertTrue(right.swapZone.swapContains(down))
+        var covered = WindowSwap(source: (chat, over), down: down, area: area,
+            windows: [(chat, over), (helper, right), (standard, right)])
+        let hidden = try XCTUnwrap(covered.invitations.first)
+        _ = covered.accepted(hidden, replies: [helper: false, standard: true])
+        XCTAssertNil(covered.destination(at: right.center))
+        XCTAssertEqual(covered.reveal(afterMovingSourceTo: left).first?.item.target, standard)
+        XCTAssertNil(covered.destination(at: right.center), "A press inside the badge must leave it first")
+        XCTAssertNil(covered.destination(at: left.center))
+        XCTAssertEqual(covered.destination(at: right.center)?.target, standard)
+    }
+
+    @MainActor
+    func testSwapBothDirectionsAtRecordedPointsWithoutTiling() throws {
+        let chat = CGRect(x: 650, y: 1444, width: 1673, height: 1043)
+        let finder = CGRect(x: 0, y: 30, width: 2124, height: 1347)
+        let browser = CGRect(x: 2141, y: 42, width: 1183, height: 1347)
+        let stack: [WindowSwap.Surface] = [(origin, chat), (second, finder), (third, browser)]
+        for item in stack.dropFirst() {
+            var drag = WindowSwap(source: item, down: item.frame.center, area: main, windows: stack,
+                                  otherAreas: [builtIn])
+            let badge = try XCTUnwrap(drag.invitations.first { $0.item.target == origin })
+            XCTAssertEqual(badge.zone.width, 127.68, accuracy: 0.001)
+            XCTAssertEqual(badge.zone.height, 50.4, accuracy: 0.001)
+            // The smaller capsule excludes these former edge hits.
+            for point in [CGPoint(x: 1558, y: 1946), CGPoint(x: 1495, y: 1992), CGPoint(x: 1558, y: 1966)] {
+                XCTAssertNil(drag.destination(at: point))
+            }
+            for point in [CGPoint(x: 1546, y: 1966), CGPoint(x: 1541, y: 1946), chat.center] {
+                let hit = try XCTUnwrap(drag.destination(at: point))
+                XCTAssertEqual(hit.frame, chat)
+                XCTAssertTrue(drag.stillFits(hit, in: [builtIn, main]))
+                XCTAssertFalse(drag.stillFits(hit, in: [main]))
+                XCTAssertNil(drag.destination(at: CGPoint(x: badge.zone.maxX + 1, y: point.y)))
+            }
+            var reverse = WindowSwap(source: stack[0], down: chat.center, area: builtIn, windows: stack,
+                                     otherAreas: [main])
+            XCTAssertEqual(reverse.destination(at: item.frame.center)?.frame, item.frame)
+        }
+    }
+
+    @MainActor
+    func testSwapWaitsForFullExposureOncePerTarget() {
+        let left = CGRect(x: 10, y: 40, width: 1653, height: 1347)
+        let right = left.offsetBy(dx: 1663, dy: 0)
+        var swap = WindowSwap(source: (origin, main), down: CGPoint(x: 200, y: 50), area: main,
+                              windows: [(origin, main), (second, left), (third, right)])
+        XCTAssertNil(swap.destination(at: left.center))
+        XCTAssertTrue(swap.reveal(afterMovingSourceTo: main.offsetBy(dx: 0, dy: 700)).isEmpty)
+        XCTAssertEqual(swap.reveal(afterMovingSourceTo: main.offsetBy(dx: 1100, dy: 0)).first?.item.target, second)
+        XCTAssertEqual(swap.destination(at: left.center)?.target, second)
+        XCTAssertNil(swap.destination(at: right.center))
+        XCTAssertEqual(swap.reveal(afterMovingSourceTo: main.offsetBy(dx: 0, dy: 780)).count, 1)
+        XCTAssertTrue(swap.reveal(afterMovingSourceTo: main).isEmpty)
+        XCTAssertEqual(swap.destination(at: right.center)?.target, third)
+    }
+
+    @MainActor
+    func testSwapDisarmsUnderPressAndRearmsOnlyAfterExit() {
+        let a = CGRect(x: 90, y: 200, width: 720, height: 480)
+        let b = a.offsetBy(dx: 110, dy: 35)
+        func begin(_ point: CGPoint) -> WindowSwap {
+            WindowSwap(source: (origin, a), down: point, area: main, windows: [(origin, a), (second, b)])
+        }
+        var drag = begin(b.center)
+        XCTAssertNil(drag.destination(at: CGPoint(x: b.midX + 60, y: b.midY)))
+        XCTAssertNil(drag.destination(at: a.center))
+        XCTAssertNil(drag.destination(at: b.center))
+        XCTAssertTrue(drag.reveal(afterMovingSourceTo: a).isEmpty)
+        XCTAssertEqual(drag.reveal(afterMovingSourceTo: a.offsetBy(dx: 900, dy: 0)).count, 1)
+        XCTAssertEqual(drag.destination(at: b.center)?.target, second)
+        var nudge = begin(CGPoint(x: b.swapZone.minX - 1, y: b.midY))
+        XCTAssertNil(nudge.destination(at: CGPoint(x: b.swapZone.minX + 3, y: b.midY)))
+        _ = nudge.reveal(afterMovingSourceTo: a.offsetBy(dx: 900, dy: 0))
+        XCTAssertEqual(nudge.destination(at: b.center)?.frame, b)
+        XCTAssertNil(nudge.destination(at: a.center))
+    }
+
+    @MainActor
+    func testSwapExposedBadgeUsesCompleteFramesAndIgnoresOtherSpaceTail() throws {
+        let source = CGRect(x: -50, y: 120, width: 520, height: 510)
+        let peer = CGRect(x: 1500, y: 1400, width: 325, height: 170)
+        let cover = CGRect(x: 1250, y: 103, width: 840, height: 1370)
+        let stack: [WindowSwap.Surface] = [(origin, source), (third, cover), (second, peer)]
+        func drag(clipped: [WindowTarget: CGRect] = [:], floating: [CGRect] = []) -> WindowSwap {
+            WindowSwap(source: (origin, source), down: source.center, area: main, windows: stack,
+                       otherAreas: [builtIn], floating: floating, clipped: clipped, excluded: { $0 == self.third.pid })
+        }
+        let clipped = [third: cover.intersection(main)]
+        var allowed = drag(clipped: clipped)
+        XCTAssertEqual(allowed.destination(at: peer.center)?.frame, peer)
+        XCTAssertTrue(drag().invitations.isEmpty)
+        XCTAssertTrue(drag(clipped: clipped, floating: [peer.swapZone]).invitations.isEmpty)
+        XCTAssertEqual(Placement.swapSource(origin, hit: stack[2], at: peer.center, in: stack, clipped: clipped), source)
+        XCTAssertNil(Placement.swapSource(origin, hit: stack[2], at: peer.center, in: stack))
+        let overhang = CGRect(x: 1557, y: 103, width: 1770, height: 1348)
+        var reverse = WindowSwap(source: (second, peer), down: peer.center, area: builtIn,
+                                 windows: [(origin, overhang)], otherAreas: [main])
+        XCTAssertEqual(reverse.destination(at: overhang.center)?.frame, overhang)
+        let distant = CGRect(x: 1850, y: 200, width: 520, height: 510)
+        var detached = WindowSwap(source: (origin, source), down: source.center, area: main, windows: [(second, distant)])
+        XCTAssertEqual(detached.destination(at: distant.center)?.frame, distant)
+        let small = CGRect(x: 1000, y: 250, width: 108, height: 80)
+        XCTAssertTrue(small.contains(small.swapZone))
+        XCTAssertLessThan(small.swapZone.width, 166)
+        XCTAssertTrue(CGRect(x: 0, y: 0, width: 40, height: 15).swapZone.isNull)
+    }
+
+    func testStageStripRespectsDisplayEdgesAndExistingInsets() {
+        let display = CGRect(x: -1600, y: -100, width: 1600, height: 1000)
+        let visible = CGRect(x: -1600, y: -70, width: 1600, height: 900)
+        for right in [false, true] {
+            let area = Preferences.reservingStageStrip(in: visible, display: display, onRight: right)
+            XCTAssertEqual(area, CGRect(x: right ? -1600 : -1424, y: -70, width: 1424, height: 900))
+            XCTAssertEqual(Preferences.reservingStageStrip(in: area, display: display, onRight: right), area)
+            let leftTile = Tile.left.frame(area)
+            let rightTile = Tile.right.frame(area)
+            XCTAssertEqual(leftTile.union(rightTile), Tile.full.frame(area))
+            XCTAssertEqual(rightTile.minX - leftTile.maxX, 10)
+        }
     }
 
     func testAlternateGapsPreserveEveryTileAndSeam() {
@@ -89,13 +429,15 @@ final class FusionTests: XCTestCase {
                     let frames = group.map { $0.frame(display, gap: gap) }
                     for a in frames {
                         XCTAssertTrue(display.contains(a))
-                        XCTAssertTrue(a.isSplitSlot(in: display, gap: gap))
                         for b in frames where a != b {
                             XCTAssertFalse(a.intersects(b))
-                            XCTAssertTrue(a.canSwap(with: b, in: display, gap: gap))
                         }
                     }
                     let first = frames[0]
+                    if group == [.full] {
+                        XCTAssertEqual(first, display.insetBy(dx: gap, dy: gap))
+                        continue
+                    }
                     let p =
                         group == [.top, .bottom]
                         ? CGPoint(x: first.midX, y: first.maxY + gap / 2)
@@ -122,12 +464,12 @@ final class FusionTests: XCTestCase {
                     ? CGPoint(x: gap.midX, y: gap.minY + offset)
                     : CGPoint(x: gap.minX + offset, y: gap.midY)
             }
-            for offset: CGFloat in [249, 751] {
+            for offset: CGFloat in [299, 701] {
                 XCTAssertNil(split.hoverHandle(at: point(offset)))
                 XCTAssertFalse(split.hoverFrame.contains(point(offset)))
             }
             for (offset, expected): (CGFloat, CGFloat) in [
-                (250, 350), (300, 350), (350, 350), (435, 435), (650, 650), (700, 650), (750, 650),
+                (300, 380), (340, 380), (380, 380), (435, 435), (620, 620), (660, 620), (700, 620),
             ] {
                 let handle = try XCTUnwrap(split.hoverHandle(at: point(offset)))
                 XCTAssertEqual(handle.center, point(expected))
@@ -144,11 +486,11 @@ final class FusionTests: XCTestCase {
         let right = CGRect(x: 927, y: 68, width: 900, height: 1040)
         let seam = try XCTUnwrap(SplitSeam(left, right))
         let obstacle = CGRect(x: 880, y: 330, width: 180, height: 120)
-        let point = CGPoint(x: 917, y: 145)
+        let point = CGPoint(x: 917, y: 150)
         let clipped = try XCTUnwrap(seam.exposedStrip(at: point, covers: [obstacle]))
         XCTAssertEqual(clipped.maxY, 330)
         let split = VisibleSplit(seam: seam, targets: [origin, second], region: clipped)
-        XCTAssertEqual(try XCTUnwrap(split.hoverHandle(at: point)).midY, 159.7, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(split.hoverHandle(at: point)).midY, 167.56, accuracy: 0.001)
         XCTAssertNil(split.hoverHandle(at: CGPoint(x: 917, y: 300)))
         XCTAssertNil(seam.exposedStrip(at: CGPoint(x: 920, y: 380), covers: [obstacle]))
         XCTAssertEqual(seam.exposedStrip(at: CGPoint(x: 917, y: 1107), covers: [obstacle])?.minY, 450)
@@ -185,7 +527,7 @@ final class FusionTests: XCTestCase {
         XCTAssertNil(SplitSeam.locate(at: hover, in: [cover, right, left], on: main))
     }
 
-    func testNearbyShakeDoesNotSelectUntilPointerEntersCell() {
+    func testNearbyPickerDoesNotSelectUntilPointerEntersCell() {
         for area in [main, builtIn, CGRect(x: -510, y: 200, width: 510, height: 620)] {
             for p in [
                 area.center, CGPoint(x: area.minX + 5, y: area.minY + 6),
@@ -307,7 +649,7 @@ final class FusionTests: XCTestCase {
             [.maskShift, .maskCommand])
     }
 
-    func testDepthOnlyJoinsNativeOverviewWithoutRestoringOldNavigation() throws {
+    func testDisablingSwitchingLeavesSystemOverviewUntouched() throws {
         let suite = "local.windowisle.test." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -320,25 +662,19 @@ final class FusionTests: XCTestCase {
         saved["depthStrength"] = 1.0
         defaults.set(saved, forKey: Settings.key)
         let depthOnly = Preferences.load(defaults)
-        XCTAssertTrue(depthOnly.hasOverview)
-        XCTAssertTrue(depthOnly.overviewNavigation)
-        XCTAssertFalse(depthOnly.overviewKeyNavigation)
+        XCTAssertFalse(depthOnly.hasOverview)
+        XCTAssertEqual(depthOnly.depthStrength, 1)
+        XCTAssertTrue(depthOnly.smartFocus)
     }
 
     func testSystemOverviewNavigationRequiresExplicitConfirmation() {
-        var options = Preferences()
-        options.commandTab = false
-        options.closeControls = false
-        options.appIcons = false
-        XCTAssertTrue(options.overviewNavigation)
         var gesture = SwitchGesture(at: 1, delay: 0, reverse: false, external: true)
         func input(_ code: UInt16, _ flags: CGEventFlags = []) -> SwitchGesture.Input? {
-            gesture.input(code, flags: flags, reverseKey: options.reverseKeyCode)
+            gesture.input(code, flags: flags, reverseKey: Preferences().reverseKeyCode)
         }
         XCTAssertEqual(input(48), .navigate(reverse: false))
         XCTAssertEqual(input(48, .maskShift), .navigate(reverse: true))
-        XCTAssertEqual(input(123, [.maskNumericPad, .maskSecondaryFn]), .pair(.left))
-        gesture.pair(.left)
+        XCTAssertNil(input(123, [.maskNumericPad, .maskSecondaryFn]))
         XCTAssertFalse(gesture.releaseCommand([], at: 2))
         XCTAssertFalse(gesture.released)
         XCTAssertEqual(input(36), .confirm)
@@ -354,7 +690,7 @@ final class FusionTests: XCTestCase {
         var gesture = SwitchGesture(at: 1, delay: 0.18, reverse: false)
         XCTAssertNil(gesture.input(48, flags: [], reverseKey: 50))
         XCTAssertNil(gesture.input(36, flags: [], reverseKey: 50))
-        XCTAssertEqual(gesture.input(123, flags: .maskCommand, reverseKey: 50), .pair(.left))
+        XCTAssertNil(gesture.input(123, flags: .maskCommand, reverseKey: 50))
         XCTAssertFalse(gesture.releaseCommand(.maskCommand, at: 2))
         XCTAssertTrue(gesture.releaseCommand([], at: 3))
         XCTAssertTrue(gesture.released)
@@ -374,22 +710,14 @@ final class FusionTests: XCTestCase {
         XCTAssertTrue(SwitchGesture(at: 1, delay: 0, reverse: false).isLong(1))
     }
 
-    func testNavigationReverseAndPreviewCancellation() {
+    func testNavigationReverseAndCancellation() {
         var hold = SwitchGesture(at: 1, delay: 0.18, reverse: true)
         XCTAssertEqual(hold.offset, 0)
         hold.navigate(reverse: true)
         XCTAssertEqual(SwitchGesture.index(base: 0, offset: hold.offset, count: 4), 3)
-        hold.pair(.left)
-        XCTAssertEqual(hold.pair, .left)
-        hold.pair(.right)
-        XCTAssertEqual(hold.pair, .right)
-        hold.pair(.right)
-        XCTAssertNil(hold.pair)
         hold.cancel()
-        hold.pair(.left)
         hold.navigate(reverse: false)
         XCTAssertEqual(hold.steps, -2)
-        XCTAssertNil(hold.pair)
         XCTAssertNil(SwitchGesture.index(base: 1, offset: -2, count: 0))
     }
 
@@ -413,25 +741,6 @@ final class FusionTests: XCTestCase {
         XCTAssertFalse(SwitchGesture.accepts([.maskControl, .maskCommand]))
     }
 
-    @MainActor
-    func testPartnerHintOnlyOnceOnNewInstall() throws {
-        let suite = "local.windowisle.test." + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let fresh = Settings(defaults: defaults)
-        XCTAssertFalse(fresh.partnerHintDone)
-        fresh.options.gap = 12
-        let resumed = Settings(defaults: defaults)
-        XCTAssertFalse(resumed.partnerHintDone)
-        resumed.finishPartnerHint()
-        XCTAssertTrue(Settings(defaults: defaults).partnerHintDone)
-
-        defaults.removePersistentDomain(forName: suite)
-        defaults.set(["edge": true], forKey: Settings.key)
-        XCTAssertTrue(Settings(defaults: defaults).partnerHintDone)
-        XCTAssertTrue(Settings(defaults: nil).partnerHintDone)
-    }
-
     func testSettingsLoadMissingKeysAndClampOutOfRange() throws {
         let suite = "local.windowisle.test." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -452,7 +761,7 @@ final class FusionTests: XCTestCase {
         defaults.set(["island": false, "quickIsland": true], forKey: Settings.key)
         XCTAssertFalse(Preferences.load(defaults).quickIsland)
         XCTAssertEqual(result.gap, 24)
-        XCTAssertEqual(result.holdDelay, 0)
+        XCTAssertEqual(result.holdDelay, 0.18)
         XCTAssertEqual(result.centerFraction, 0.50)
     }
 
@@ -460,32 +769,60 @@ final class FusionTests: XCTestCase {
     func testMouseThresholdAndPureModifier() {
         XCTAssertFalse(DragGesture.moved(from: .zero, to: CGPoint(x: 2.99, y: 0)))
         XCTAssertTrue(DragGesture.moved(from: .zero, to: CGPoint(x: 3, y: 0)))
-        XCTAssertTrue(DragGesture.controlOnly([.maskControl, .maskAlphaShift]))
-        XCTAssertFalse(DragGesture.controlOnly([.maskControl, .maskAlternate]))
-        XCTAssertFalse(DragGesture.controlOnly([]))
-    }
-    func testPartnerTabCycleKeepsOrderAndHonorsResizing() {
-        var cycle = PartnerCycle()
-        XCTAssertEqual(
-            cycle.step(visible: [third, second, origin], recents: [second, third], reverse: false), second)
-        XCTAssertEqual(cycle.step(visible: [origin, third, second], recents: [origin], reverse: false), third)
-        XCTAssertEqual(cycle.step(visible: [second, origin, third], recents: [], reverse: true), second)
-        XCTAssertEqual(cycle.step(visible: [origin], recents: [], reverse: false), origin)
-        XCTAssertNil(cycle.step(visible: [], recents: [origin], reverse: false))
-        for tile in Tile.allCases {
-            if let other = tile.partner {
-                XCTAssertFalse(tile.frame(main).intersects(other.frame(main)))
-                XCTAssertEqual(other.partner, tile)
-                XCTAssertEqual(tile.frame(main).union(other.frame(main)), Tile.full.frame(main))
-            }
-        }
+        XCTAssertTrue(Preferences().matchesDrag([.maskControl, .maskAlphaShift]))
+        XCTAssertFalse(Preferences().matchesDrag([.maskControl, .maskAlternate]))
+        XCTAssertFalse(Preferences().matchesDrag([]))
     }
 
-    func testArrowModifiersTolerateHardwareFunctionFlag() {
-        XCTAssertEqual(SwitchGesture.arrow(123, flags: [.maskCommand, .maskSecondaryFn, .maskNumericPad]), .left)
-        XCTAssertNil(SwitchGesture.arrow(124, flags: [.maskCommand, .maskControl]))
-        XCTAssertNil(SwitchGesture.arrow(125, flags: []))
+    func testSelectableDragChordsAndOptionBypass() {
+        var options = Preferences()
+        XCTAssertTrue(options.bypassesTiling([.maskAlternate, .maskControl]))
+        for bits in 0..<16 {
+            let keys = Set(DragModifier.allCases.enumerated().compactMap { i, key in
+                bits & (1 << i) == 0 ? nil : key
+            })
+            options.dragModifiers = keys
+            XCTAssertEqual(options.matchesDrag(options.dragFlags), !keys.isEmpty)
+            XCTAssertFalse(options.matchesDrag(options.dragFlags.union(.maskShift)))
+            XCTAssertEqual(options.bypassesTiling(.maskAlternate), !keys.contains(.option))
+        }
+        options.dragModifiers = [.option, .control]
+        XCTAssertEqual(options.dragModifierSymbols, "⌃⌥")
+        XCTAssertTrue(options.matchesDrag([.maskControl, .maskAlternate]))
+        XCTAssertFalse(options.matchesDrag(.maskControl))
+        XCTAssertFalse(options.matchesDrag(.maskAlternate))
+        XCTAssertFalse(options.bypassesTiling([.maskControl, .maskAlternate]))
         XCTAssertFalse(SwitchGesture.accepts([.maskCommand, .maskSecondaryFn]))
+    }
+
+    func testRetiredOptionsAndHiddenShortcutsAreInertOnUpgrade() throws {
+        let suite = "local.windowisle.test." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let shortcut = Shortcut(code: 124, flags: [.maskControl, .maskAlternate])
+        let shortcutObject = try JSONSerialization.jsonObject(with: JSONEncoder().encode(shortcut))
+        defaults.set([
+            "dragModifiers": ["unknown"], "controlDrag": false, "controlSnap": false, "swap": false,
+            "restoreOnDrag": false, "thumbnails": false, "autoFill": false, "sensitivity": 24, "closeControls": false,
+            "reverseKeyCode": 11, "holdDelay": 0.5, "hotkeys": ["left": shortcutObject],
+            "ignored": ["org.example"]
+        ] as [String: Any], forKey: Settings.key)
+        let prefs = Preferences.load(defaults)
+        XCTAssertEqual(prefs.dragModifiers, [.control])
+        XCTAssertEqual(prefs.islandMode, .automatic)
+        XCTAssertTrue(prefs.canSnapFromCenter && prefs.swap && prefs.restoreOnDrag && prefs.usesThumbnails)
+        XCTAssertEqual(prefs.holdDelay, 0.18)
+        XCTAssertEqual(prefs.reverseKeyCode, 50)
+        XCTAssertEqual(prefs.ignored, ["org.example"])
+        XCTAssertFalse(prefs.closeControls || prefs.closeShortcut)
+        XCTAssertEqual(prefs.hotkeys["left"], shortcut)
+        XCTAssertTrue(prefs.activeHotkeys.isEmpty)
+        defaults.set(["dragModifiers": ["fn", "command"], "closeControls": false, "closeShortcut": true] as [String: Any],
+                     forKey: Settings.key)
+        let changed = Preferences.load(defaults)
+        XCTAssertTrue(changed.matchesDrag([.maskSecondaryFn, .maskCommand]))
+        XCTAssertFalse(changed.closeControls)
+        XCTAssertTrue(changed.closeShortcut)
     }
 
     func testFailedCompanionRetractsOnlyItsOwnHistory() {

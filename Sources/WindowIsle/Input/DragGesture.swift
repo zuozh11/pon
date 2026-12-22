@@ -12,12 +12,6 @@ enum DragGesture {
         return true
     }
 
-    private static let modifiers: CGEventFlags = [.maskControl, .maskCommand, .maskAlternate, .maskShift, .maskSecondaryFn]
-
-    static func controlOnly(_ flags: CGEventFlags) -> Bool {
-        flags.intersection(modifiers) == .maskControl
-    }
-
     static func moved(from down: CGPoint, to point: CGPoint) -> Bool {
         hypot(point.x - down.x, point.y - down.y) >= 3
     }

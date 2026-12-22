@@ -22,8 +22,8 @@ func verify(_ directory: URL) throws {
           key.isValidSignature(signature, for: feed[..<marker.lowerBound]) else { reject("appcast signature") }
 
     let xml = try XMLDocument(data: feed, options: .nodeLoadExternalEntitiesNever)
-    let name = "Pull-\(version)-arm64.zip"
-    let expected = "https://github.com/zuozh11/pull/releases/download/v\(version)/\(name)"
+    let name = "Pon-\(version)-arm64.zip"
+    let expected = "https://github.com/zuozh11/pon/releases/download/v\(version)/\(name)"
     func field(_ path: String) throws -> String? {
         let nodes = try xml.nodes(forXPath: "/rss/channel/" + path)
         return nodes.count == 1 ? nodes.first?.stringValue : nil
