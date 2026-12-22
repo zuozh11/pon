@@ -278,25 +278,22 @@ final class FusionTests: XCTestCase {
         let hit = try XCTUnwrap(swap.destination(at: left.center))
         XCTAssertEqual(hit.target, standard)
         let moved = right.offsetBy(dx: -1000, dy: 25)
-        func release(_ windows: [WindowSwap.Surface], floating: [CGRect] = []) -> CGRect? {
-            swap.releasedSource(for: hit, at: left.center, zone: box.zone, live: (windows, floating, [:]))
+        func release(_ windows: [WindowSwap.Surface]) -> CGRect? {
+            swap.releasedSource(for: hit, in: windows)
         }
         let live: [WindowSwap.Surface] = [(chat, moved), (helper, left), (standard, left)]
         XCTAssertEqual(release(live), moved)
-        XCTAssertNil(release(live, floating: [left.swapZone]))
         XCTAssertNil(release([(chat, moved), (standard, left)]))
         XCTAssertNil(release([(chat, moved), (helper, left.offsetBy(dx: 1, dy: 0)), (standard, left)]))
-        XCTAssertNil(release([(chat, moved), (helper, left), (origin, left), (standard, left)]))
-        XCTAssertNil(release([(origin, left)] + live))
+        XCTAssertEqual(release([(chat, moved), (helper, left), (origin, left), (standard, left)]), moved)
+        XCTAssertEqual(release([(origin, left)] + live), moved)
         XCTAssertNil(release([(chat, moved), (WindowTarget(pid: 1570, number: 130), left), (standard, left)]))
 
         var reverse = WindowSwap(source: stack[1], down: left.center, area: area, windows: stack, sourceHelper: helper)
         let destination = try XCTUnwrap(reverse.destination(at: right.center))
         let over = left.offsetBy(dx: 1200, dy: 0)
-        XCTAssertEqual(reverse.releasedSource(for: destination, at: right.center, zone: right.swapZone,
-            live: ([(helper, over), (standard, over), (chat, right)], [], [:])), over)
-        XCTAssertNil(reverse.releasedSource(for: destination, at: right.center, zone: right.swapZone,
-            live: ([(helper, left), (standard, over), (chat, right)], [], [:])))
+        XCTAssertEqual(reverse.releasedSource(for: destination, in: [(helper, over), (standard, over), (chat, right)]), over)
+        XCTAssertNil(reverse.releasedSource(for: destination, in: [(helper, left), (standard, over), (chat, right)]))
 
         let down = CGPoint(x: right.midX - 45, y: right.midY)
         XCTAssertTrue(right.swapZone.swapContains(down))
@@ -392,8 +389,7 @@ final class FusionTests: XCTestCase {
         XCTAssertEqual(allowed.destination(at: peer.center)?.frame, peer)
         XCTAssertTrue(drag().invitations.isEmpty)
         XCTAssertTrue(drag(clipped: clipped, floating: [peer.swapZone]).invitations.isEmpty)
-        XCTAssertEqual(Placement.swapSource(origin, hit: stack[2], at: peer.center, in: stack, clipped: clipped), source)
-        XCTAssertNil(Placement.swapSource(origin, hit: stack[2], at: peer.center, in: stack))
+        XCTAssertEqual(allowed.releasedSource(for: stack[2], in: stack), source)
         let overhang = CGRect(x: 1557, y: 103, width: 1770, height: 1348)
         var reverse = WindowSwap(source: (second, peer), down: peer.center, area: builtIn,
                                  windows: [(origin, overhang)], otherAreas: [main])

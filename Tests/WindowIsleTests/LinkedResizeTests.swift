@@ -7,8 +7,6 @@ private final class Peer: LinkedWindow {
     var delay = 1
     var remaining = 0
     var externalShift: CGFloat = 0
-    var afterPositionShift: CGFloat = 0
-    var canConfirm = true
     var confirmations = 0
     var presentedOnce: CGRect?
     var moveBeforeRecheck = false
@@ -26,14 +24,12 @@ private final class Peer: LinkedWindow {
             if moveBeforeRecheck { bounds.origin.y += 20 }
             return presentedOnce
         }
-        return canConfirm ? bounds : nil
+        return bounds
     }
     var minimum: CGFloat = 0
     var writes = 0
-    var reads = 0
     init(_ rect: CGRect) { bounds = rect }
     var frame: CGRect? {
-        reads += 1
         guard remaining > 0 else { return bounds }
         remaining -= 1
         return stale
@@ -59,8 +55,6 @@ private final class Peer: LinkedWindow {
             stale = bounds
         }
         bounds.origin = point
-        bounds.origin.y += afterPositionShift
-        afterPositionShift = 0
         edges.append(bounds.maxX)
         positionHook?()
     }
@@ -115,7 +109,7 @@ final class LinkedResizeTests: XCTestCase {
 
     func testFinderOuterEdgeDoesNotWaitForOtherRow() throws {
         // Recording at 127.433 and 127.733, in the original pixel coordinates.
-        for (x, delta, known) in [(CGFloat(1820), 334, true), (2507, -410, true), (2507, -410, false)] {
+        for (x, delta) in [(CGFloat(1820), 334), (2507, -410)] {
             let frames = [
                 CGRect(x: 12, y: 46, width: x - 23, height: 1550),
                 CGRect(x: x, y: 46, width: 3829 - x, height: 769),
@@ -129,18 +123,13 @@ final class LinkedResizeTests: XCTestCase {
             let completed = DispatchSemaphore(value: 0)
             var waited = false
             let slow = { waited = completed.wait(timeout: .now() + .milliseconds(150)) == .timedOut }
-            if delta > 0 {
-                peers[1].sizeHook = slow
-                peers[2].positionHook = { completed.signal() }
-            } else {
-                peers[1].positionHook = slow
-                peers[2].sizeHook = { completed.signal() }
-            }
-            let range = known ? CGFloat(0)...3840 : start.position...start.position
-            let result = LinkedResize.applyResize(peers, start: start, from: start, verified: range) { next }
+            peers[1].positionHook = slow
+            if delta > 0 { peers[2].positionHook = { completed.signal() } }
+            else { peers[2].sizeHook = { completed.signal() } }
+            let result = LinkedResize.applyResize(peers, from: start) { next }
             XCTAssertEqual(result, next)
             XCTAssertEqual(peers[2].edges, [3829 - CGFloat(abs(delta)), 3829])
-            XCTAssertFalse(waited, "Other row blocked the second write at delta \(delta), known \(known)")
+            XCTAssertFalse(waited, "Other row blocked the second write at delta \(delta)")
             XCTAssertEqual(peers.map(\.bounds), next.frames)
         }
     }
@@ -154,7 +143,7 @@ final class LinkedResizeTests: XCTestCase {
             peers[1].bottomLimit = 980
             peers[1].minimumHeight = minimum
             peers[1].positionDelay = 3
-            let result = LinkedResize.applyResize(peers, start: seam, from: seam, verified: 400...600) {
+            let result = LinkedResize.applyResize(peers, from: seam) {
                 seam.moved(by: 60)
             }
             let expected = seam.moved(by: min(60, 480 - minimum))
@@ -180,8 +169,7 @@ final class LinkedResizeTests: XCTestCase {
             } else {
                 row.positionHook = { [weak row] in row?.refusePosition = true }
             }
-            let result = LinkedResize.applyResize(peers, start: seam, from: seam,
-                verified: seam.position...seam.position) { next }
+            let result = LinkedResize.applyResize(peers, from: seam) { next }
             if external {
                 XCTAssertNil(result)
                 XCTAssertEqual(row.writes, 1)
@@ -192,35 +180,6 @@ final class LinkedResizeTests: XCTestCase {
                 XCTAssertEqual(peers.map(\.bounds), seam.moved(by: 30).frames)
                 XCTAssertTrue(row.edges.allSatisfy { $0 <= 980 })
             }
-        }
-
-        // A minimum may change even on a return trip. If the other row
-        // refuses to move back, neither correction nor rollback may widen it.
-        let stuck = frames.map(Peer.init)
-        stuck.forEach { $0.delay = 0 }
-        stuck[2].minimum = 450
-        stuck[1].positionHook = { [weak row = stuck[1]] in row?.refusePosition = true }
-        XCTAssertNil(LinkedResize.applyResize(stuck, start: seam, from: seam,
-            verified: seam.position...(seam.position + 90)) { next })
-        XCTAssertEqual(stuck[1].edges, [920, 980])
-
-        for delay in 3...5 {
-            let peers = frames.map(Peer.init)
-            peers.forEach { $0.delay = 0 }
-            var current = seam
-            for delta: CGFloat in [90, 0] {
-                current = try XCTUnwrap(LinkedResize.applyResize(peers, start: seam, from: current,
-                    verified: seam.position...current.position) { seam.moved(by: delta) })
-            }
-            let row = peers[1], writes = row.writes
-            row.minimum = 450
-            row.afterPositionShift = 20
-            row.positionDelay = delay
-            row.presentedOnce = CGRect(x: 500, y: 10, width: 450, height: 480)
-            XCTAssertNil(LinkedResize.applyResize(peers, start: seam, from: current,
-                verified: seam.position...(seam.position + 90)) { next })
-            XCTAssertEqual(row.bounds.origin, CGPoint(x: 560, y: 30))
-            XCTAssertEqual(row.writes - writes, 2)
         }
     }
 
@@ -234,19 +193,19 @@ final class LinkedResizeTests: XCTestCase {
         let peers = frames.map(Peer.init)
         peers[2].minimum = 420
         let actual = LinkedResize.applyResize(
-            peers, start: seam, from: seam, verified: seam.position...seam.position
+            peers, from: seam
         ) { seam.moved(by: 120) }
         XCTAssertEqual(actual, seam.moved(by: 60))
         let clamped = try XCTUnwrap(actual)
         XCTAssertEqual(peers.map(\.bounds), clamped.frames)
         let reversed = LinkedResize.applyResize(
-            peers, start: seam, from: clamped, verified: seam.position...clamped.position
-        ) { seam.moved(by: -90) }
+            peers, from: clamped
+        ) { clamped.moved(by: -150) }
         XCTAssertEqual(reversed, seam.moved(by: -90))
         XCTAssertEqual(peers.map(\.bounds), seam.moved(by: -90).frames)
     }
 
-    func testSameAppReturnTripAndChangedMinimum() throws {
+    func testSeparateDragsRespectChangedMinimum() throws {
         let frames = [CGRect(x: 10, y: 10, width: 480, height: 970),
                       CGRect(x: 500, y: 10, width: 480, height: 480),
                       CGRect(x: 500, y: 500, width: 380, height: 480)]
@@ -255,64 +214,17 @@ final class LinkedResizeTests: XCTestCase {
         XCTAssertEqual(start.frames, frames)
         let peers = frames.map(Peer.init)
         peers.forEach { $0.delay = 0 }
-        let range = (start.position - 90)...(start.position + 90)
         var seam = start
         for delta: CGFloat in [60, -60, 0] {
-            peers.forEach { $0.reads = 0 }
-            let next = start.moved(by: delta)
-            seam = try XCTUnwrap(LinkedResize.applyResize(peers, start: start, from: seam, verified: range) { next })
+            let next = seam.moved(by: start.position + delta - seam.position)
+            seam = try XCTUnwrap(LinkedResize.applyResize(peers, from: seam) { next })
             XCTAssertEqual(peers.map(\.bounds), next.frames)
-            XCTAssertEqual(peers.map(\.reads), [2, 2, 2])
             XCTAssertEqual(peers.map(\.confirmations), [0, 0, 0])
         }
         peers[2].minimum = 350
-        let result = LinkedResize.applyResize(peers, start: start, from: seam, verified: range) { start.moved(by: 60) }
+        let result = LinkedResize.applyResize(peers, from: seam) { start.moved(by: 60) }
         XCTAssertEqual(result, start.moved(by: 30))
         XCTAssertEqual(peers.map(\.bounds), start.moved(by: 30).frames)
-    }
-
-    func testReturnTripWithDelayedRowAndNewMinimum() throws {
-        let frames = [CGRect(x: 10, y: 10, width: 480, height: 970),
-                      CGRect(x: 500, y: 10, width: 480, height: 480),
-                      CGRect(x: 500, y: 500, width: 380, height: 480)]
-        let start = try XCTUnwrap(SplitSeam.locate(at: CGPoint(x: 495, y: 250), in: frames,
-            on: CGRect(x: 0, y: 0, width: 990, height: 990))).seam
-        for (delay, minimum, shift, canConfirm) in [
-            (3, 0, 0, true), (2, 350, 0, true), (3, 350, 0, true), (12, 0, 0, true),
-            (3, 0, 20, true), (12, 0, 20, true), (12, 0, 0, false),
-        ] {
-            let peers = frames.map(Peer.init)
-            peers.forEach { $0.delay = 0 }
-            var seam = start
-            var range = start.position...start.position
-            for delta: CGFloat in [90, 0] {
-                seam = try XCTUnwrap(LinkedResize.applyResize(peers, start: start, from: seam, verified: range) {
-                    start.moved(by: delta)
-                })
-                range = start.position...max(range.upperBound, seam.position)
-            }
-            let writes = peers[2].writes
-            peers[2].delay = delay
-            peers[2].minimum = CGFloat(minimum)
-            peers[2].afterPositionShift = CGFloat(shift)
-            peers[2].canConfirm = canConfirm
-            let result = LinkedResize.applyResize(peers, start: start, from: seam, verified: range) {
-                start.moved(by: 60)
-            }
-            if delay == 12 && shift == 0 && canConfirm {
-                XCTAssertNil(result)
-                XCTAssertEqual(peers.map(\.bounds), frames)
-            } else if shift == 0 && canConfirm {
-                let expected = start.moved(by: minimum == 0 ? 60 : 30)
-                XCTAssertEqual(result, expected)
-                XCTAssertEqual(peers.map(\.bounds), expected.frames)
-            } else {
-                XCTAssertNil(result)
-                XCTAssertEqual(peers.prefix(2).map(\.bounds), Array(frames.prefix(2)))
-                XCTAssertEqual(peers[2].bounds, start.moved(by: 60).frames[2].offsetBy(dx: 0, dy: CGFloat(shift)))
-                XCTAssertEqual(peers[2].writes, writes + 2)
-            }
-        }
     }
 
     func testRollbackConfirmsReturnBeforeRegrowingRow() throws {
@@ -336,8 +248,7 @@ final class LinkedResizeTests: XCTestCase {
                 if mode == .refusedOnce || mode == .refused { row.bounds.origin.x = 560 }
                 if mode == .refused { row.refusePosition = true }
             }
-            XCTAssertNil(LinkedResize.applyResize(peers, start: seam, from: seam,
-                verified: seam.position...seam.position) { next })
+            XCTAssertNil(LinkedResize.applyResize(peers, from: seam) { next })
             XCTAssertTrue(row.edges.allSatisfy { $0 <= 980 })
             switch mode {
             case .stale, .refusedOnce:
@@ -365,7 +276,7 @@ final class LinkedResizeTests: XCTestCase {
             peers[1].refusePosition = true
             let next = seam.moved(by: 60)
             let result = LinkedResize.applyResize(
-                peers, start: seam, from: seam, verified: seam.position...seam.position
+                peers, from: seam
             ) { next }
             XCTAssertNil(result)
             XCTAssertEqual(peers[1].bounds, seam.frames[1])
@@ -379,9 +290,9 @@ final class LinkedResizeTests: XCTestCase {
             CGRect(x: 0, y: 0, width: 480, height: 480),
             CGRect(x: 0, y: 490, width: 480, height: 480)))
         let peers = seam.frames.map(Peer.init)
-        XCTAssertNil(LinkedResize.applyResize(peers, start: seam, from: seam) { nil })
+        XCTAssertNil(LinkedResize.applyResize(peers, from: seam) { nil })
         peers[1].bounds.origin.y += 1
-        XCTAssertNil(LinkedResize.applyResize(peers, start: seam, from: seam) { seam.moved(by: -60) })
+        XCTAssertNil(LinkedResize.applyResize(peers, from: seam) { seam.moved(by: -60) })
         XCTAssertEqual(peers.map(\.writes), [0, 0])
     }
 
@@ -392,7 +303,7 @@ final class LinkedResizeTests: XCTestCase {
         for delay in [2, 3, 5] {
             let peers = seam.frames.map(Peer.init)
             peers[1].delay = delay
-            let result = LinkedResize.applyResize(peers, start: seam, from: seam) { seam.moved(by: 60) }
+            let result = LinkedResize.applyResize(peers, from: seam) { seam.moved(by: 60) }
             if delay == 2 { XCTAssertEqual(result, seam.moved(by: 60)) }
             XCTAssertEqual(peers.map(\.bounds), (result ?? seam).frames)
             XCTAssertEqual(peers[1].bounds.maxX, 980)
@@ -400,7 +311,7 @@ final class LinkedResizeTests: XCTestCase {
         let peers = seam.frames.map(Peer.init)
         peers[1].delay = 3
         peers[1].externalShift = 20
-        XCTAssertNil(LinkedResize.applyResize(peers, start: seam, from: seam) { seam.moved(by: 60) })
+        XCTAssertNil(LinkedResize.applyResize(peers, from: seam) { seam.moved(by: 60) })
         XCTAssertEqual(peers[0].bounds, seam.frames[0])
         XCTAssertEqual(peers[1].bounds, CGRect(x: 500, y: 30, width: 420, height: 480))
         XCTAssertEqual(peers[1].writes, 1)
@@ -458,8 +369,7 @@ final class LinkedResizeTests: XCTestCase {
             XCTAssertFalse(plan.recheck(stack.filter { $0.target != control }, resolved: group.targets))
             XCTAssertFalse(plan.recheck([stack[0], stack[3], stack[1], stack[2]], resolved: group.targets))
             XCTAssertTrue(plan.recheck([(other, screen)] + stack, resolved: group.targets))
-            let accepted = try XCTUnwrap(LinkedResize.applyResize(group.windows, start: split.seam,
-                                                                  from: split.seam, latest: { moved }))
+            let accepted = try XCTUnwrap(LinkedResize.applyResize(group.windows, from: split.seam, latest: { moved }))
             XCTAssertEqual(accepted.frames, moved.frames)
             let placement = Placement(Settings(defaults: nil))
             placement.linkedRecorder()(group.targets, split.seam.frames, accepted.frames)
@@ -488,8 +398,7 @@ final class LinkedResizeTests: XCTestCase {
             let moved = split.seam.moved(by: delta)
             let group = try XCTUnwrap(plan.resolve(
                 lookup: lookup, overlay: { $0 == helper && $1.frame == frame }))
-            let accepted = try XCTUnwrap(LinkedResize.applyResize(group.windows, start: split.seam,
-                from: split.seam, latest: { moved }))
+            let accepted = try XCTUnwrap(LinkedResize.applyResize(group.windows, from: split.seam, latest: { moved }))
             XCTAssertEqual(accepted.frames, moved.frames)
             let placement = Placement(Settings(defaults: nil))
             placement.linkedRecorder()(group.targets, split.seam.frames, accepted.frames)

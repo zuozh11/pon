@@ -73,8 +73,8 @@ final class SettingsAccessTests: XCTestCase {
         for delta: CGFloat in [-620, 620] {
             let a = LinkedResize.SettingsParticipant(left)
             let b = LinkedResize.SettingsParticipant(right)
-            let end = try XCTUnwrap(LinkedResize.applyResize([a, b], start: seam, from: seam,
-                verified: seam.position...seam.position, latest: { seam.moved(by: delta) }))
+            let end = try XCTUnwrap(LinkedResize.applyResize([a, b], from: seam,
+                latest: { seam.moved(by: delta) }))
             XCTAssertEqual([a.frame, b.frame], end.frames.map(Optional.some))
             XCTAssertEqual(end.frames[0].minX, left.minX)
             XCTAssertEqual(end.frames[1].maxX, right.maxX)

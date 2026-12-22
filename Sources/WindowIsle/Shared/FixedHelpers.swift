@@ -84,9 +84,17 @@ struct FixedHelpers {
             return current.verify()
         }
 
+        // Once selected, only the original helper, controls and owner matter.
+        func selectedLayers(in windows: [WindowStack.Surface]) -> Pair? {
+            let members = Set([front, back] + controls.map(\.target))
+            guard let current = Pair.candidate(front, in: windows.filter { members.contains($0.target) }),
+                  sameMembers(as: current) else { return nil }
+            return current
+        }
+
         func verify(window: Window, at released: CGRect) -> Bool {
-            guard let current = Pair.candidate(front, in: WindowTarget.visible()),
-                  current.frame == released, sameMembers(as: current) else { return false }
+            guard let current = selectedLayers(in: WindowTarget.visible()),
+                  current.frame == released else { return false }
             return current.verify(window: window)
         }
 

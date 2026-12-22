@@ -1980,15 +1980,14 @@ final class Divider {
               let handle = hoverHandle else { return }
         cursorSession = nil
         stopRetiring()
-        let windows = WindowTarget.visible(including: SettingsWindow.visibleTarget)
-        guard let v = visible, v.hoverFrame.contains(p), v.contains(probe(p)),
-            VisibleSplit.at(probe(p), options: options, snapshot: windows) == v,
+        // AppKit delivered the press on the drawn grip. A change elsewhere
+        // along the seam must not invalidate these same windows.
+        guard let v = visible, options.divider, !v.targets.contains(where: { options.excludes($0) }),
             !options.matchesDrag(CGEventFlags(rawValue: UInt64(NSEvent.modifierFlags.rawValue))), AXIsProcessTrusted()
-        else {
-            hide()
-            return
-        }
+        else { return hide() }
+        let windows = WindowTarget.visible(including: SettingsWindow.visibleTarget)
         let pressed = LinkedParticipants(v, in: windows)
+        guard pressed.recheck(windows, resolved: v.targets) else { return hide() }
         let seam = v.seam
         timer?.invalidate()
         timer = nil
