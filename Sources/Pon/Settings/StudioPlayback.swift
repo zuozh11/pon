@@ -1,4 +1,5 @@
 import Foundation
+import PonLayout
 
 extension StudioScene {
     // Both players show the same two candidates. Only a click expands a choice into the open tile.

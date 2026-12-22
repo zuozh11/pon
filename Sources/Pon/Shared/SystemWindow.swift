@@ -108,10 +108,3 @@ extension Window {
         return owner
     }
 }
-
-extension CGRect {
-    var center: CGPoint { .init(x: midX, y: midY) }
-    var isUsable: Bool {
-        minX.isFinite && minY.isFinite && width.isFinite && height.isFinite && width > 0 && height > 0
-    }
-}

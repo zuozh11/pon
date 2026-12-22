@@ -1,4 +1,5 @@
 import AppKit
+import PonLayout
 
 extension VisibleSplit {
     /// One exposed seam per side of the moving window. Two probes on a T can

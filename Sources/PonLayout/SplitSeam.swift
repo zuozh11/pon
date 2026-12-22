@@ -1,240 +1,23 @@
 import CoreGraphics
 import Foundation
 
-// The highlighted destination should clear as the real window reaches it.
-enum SnapMotion {
-    static let steps: [Double] = [0.12, 0.46, 0.79, 0.96, 1]
-    static let interval = 1.0 / 60
-    static let duration = Double(steps.count - 1) * interval
-}
-
-// The compositor can trail a fast pointer by several events. Match only
-// real positions from this press, not a wider rectangle around the cursor.
-struct DragTrail {
-    private var samples: [(CGPoint, TimeInterval)] = []
-
-    mutating func note(_ point: CGPoint, at time: TimeInterval) {
-        if samples.count == 32 { samples.removeFirst() }
-        samples.append((point, time))
-    }
-
-    func matches(_ live: CGRect, from initial: CGRect, down: CGPoint, latest: CGPoint,
-                 visibleTop: CGFloat?, at time: TimeInterval) -> Bool {
-        if live.followsDrag(from: initial, down: down, to: latest, visibleTop: visibleTop) { return true }
-        return samples.reversed().contains { point, stamp in
-            time - stamp <= 0.08 && live.followsDrag(from: initial, down: down, to: point, visibleTop: nil)
-        }
-    }
-}
-
-extension CGRect {
-    // AppKit can pin a title bar below the menu bar while the pointer continues upward.
-    func followsDrag(from initial: CGRect, down: CGPoint, to point: CGPoint, visibleTop: CGFloat?) -> Bool {
-        let dx = minX - initial.minX
-        let dy = minY - initial.minY
-        guard size == initial.size, hypot(dx, dy) > 2, abs(dx - (point.x - down.x)) < 3 else { return false }
-        let expectedY = initial.minY + point.y - down.y
-        if abs(minY - expectedY) < 3 { return true }
-        guard let visibleTop, expectedY < visibleTop, point.y < down.y else { return false }
-        return abs(minY - visibleTop) < 3
-    }
-
-    // Matching sizes alone can leave the dragged window under the companion picker.
-    func matchesPlacement(_ target: CGRect, tolerance: CGFloat = 3) -> Bool {
-        abs(minX - target.minX) < tolerance && abs(minY - target.minY) < tolerance
-            && abs(width - target.width) < tolerance && abs(height - target.height) < tolerance
-    }
-
-    // Only the capsule accepts a drop. The larger panel is transparent
-    // around it so that icon arcs and the shadow have room to draw.
-    var swapZone: CGRect {
-        guard !isNull, isUsable, width >= 64, height >= 48 else { return .null }
-        let rect = capsule(at: 0.84 * min(1, width / 166, height / 96))
-        return CGRect(x: rect.minX.rounded(), y: rect.minY.rounded(), width: rect.width, height: rect.height)
-    }
-
-    var exchangeScale: CGFloat { min(0.84, width / 166, height / 96) }
-    var exchangeCapsule: CGRect { capsule(at: exchangeScale) }
-
-    private func capsule(at scale: CGFloat) -> CGRect {
-        return CGRect(x: midX - 76 * scale, y: midY - 30 * scale, width: 152 * scale, height: 60 * scale)
-    }
-
-    var swapCanvas: CGRect {
-        let scale = height / 60
-        return insetBy(dx: -7 * scale, dy: -18 * scale)
-    }
-
-    private func capsuleDistanceSquared(to rect: CGRect) -> CGFloat {
-        let r = height / 2
-        let dx = max(0, minX + r - rect.maxX, rect.minX - (maxX - r))
-        let dy = max(0, midY - rect.maxY, rect.minY - midY)
-        return dx * dx + dy * dy
-    }
-
-    func swapContains(_ point: CGPoint) -> Bool {
-        contains(point) && capsuleDistanceSquared(to: CGRect(origin: point, size: .zero)) <= height * height / 4
-    }
-
-    func swapIntersects(_ cover: CGRect) -> Bool {
-        intersects(cover) && capsuleDistanceSquared(to: cover) < height * height / 4
-    }
-}
-
-enum Tile: CaseIterable {
-    case left, right, top, bottom, tl, tr, bl, br, full, first, middle, last, leading, trailing
-
-    static let halves: [Tile] = [.left, .right]
-    static let wideLeft: [Tile] = [.leading, .last]
-    static let quarters: [Tile] = [.tl, .bl, .tr, .br]
-
-    func frame(_ area: CGRect, preview: Bool = false, gap: CGFloat = 10) -> CGRect {
-        let w = area.width
-        let h = area.height
-        let a = floor(w / 3)
-        let b = floor(2 * w / 3)
-        var l: CGFloat = 0
-        var t: CGFloat = 0
-        var r = w
-        var d = h
-        switch self {
-        case .left, .tl, .bl: r = floor(w / 2)
-        case .right, .tr, .br: l = floor(w / 2)
-        case .first: r = a
-        case .last: l = w - a
-        case .middle:
-            l = a
-            r = preview ? w - a : b
-        case .leading: r = b
-        case .trailing: l = w - b
-        default: break
-        }
-        switch self {
-        case .top, .tl, .tr: d = floor(h / 2)
-        case .bottom, .bl, .br: t = floor(h / 2)
-        default: break
-        }
-        let inner: CGFloat = preview ? gap : gap / 2
-        l += l == 0 ? gap : (preview && self == .right ? 0 : inner)
-        r -= r == w ? gap : inner
-        t += t == 0 ? gap : (preview && self == .bottom ? 0 : inner)
-        d -= d == h ? gap : (preview && self == .top ? 0 : inner)
-        return CGRect(x: area.minX + l, y: area.minY + t, width: r - l, height: d - t)
-    }
-}
-struct Island: Equatable {
-    // The same tile can belong to different layouts, e.g. the two left halves.
-    static let layouts = [[Tile.full], Tile.halves, Tile.wideLeft, [.left, .tr, .br], Tile.quarters]
-    let screen: CGRect
-    let frame: CGRect
-    let scale: CGFloat
-    let cells: [Cell]
-    var width: CGFloat { 800 }
-    var height: CGFloat { cells[0].rect.minY + 118 }
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.screen == rhs.screen && lhs.frame == rhs.frame
-    }
-
-    static func top(in area: CGRect, inset: CGFloat) -> Island {
-        let scale = min(1, area.width / 800, (area.height - inset) / 154)
-        let y = ceil(inset / scale) + 12
-        let frame = CGRect(x: area.midX - 400 * scale, y: area.minY, width: 800 * scale, height: (y + 118) * scale)
-        return Island(screen: area, frame: frame, scale: scale, cells: buildCells(x: 33, width: 114, y: y))
-    }
-
-    func index(at point: CGPoint) -> Int? {
-        let q = CGPoint(x: (point.x - frame.minX) / scale, y: (point.y - frame.minY) / scale)
-        return cells.firstIndex { $0.rect.contains(q) }
-    }
-    typealias Cell = (tile: Tile, rect: CGRect, layout: [Tile])
-    private static func buildCells(x start: CGFloat, width: CGFloat, y: CGFloat) -> [Cell] {
-        return Self.layouts.enumerated().flatMap { index, layout in
-            let x = start + (width + 10) * CGFloat(index)
-            let half = width / 2, wide = (width * 2 / 3).rounded()
-            return layout.map { tile in
-                let right = tile == .right || tile == .tr || tile == .br
-                let lower = tile == .bl || tile == .br
-                let halfHeight = lower || tile == .tl || tile == .tr
-                let rect = CGRect(
-                    x: x + (right ? half : tile == .last ? wide : 0), y: y + (lower ? 42 : 0),
-                    width: tile == .full ? width : tile == .leading ? wide : tile == .last ? width - wide : half,
-                    height: halfHeight ? 42 : 84)
-                return (tile, rect, layout)
-            }
-        }
-    }
-}
-struct Hover {
-    var expanded = false
-    var index: Int?
-    var tile: Tile?
-    var fitted: CGRect?
-    private(set) var remaining: [Tile] = []
-    var previewsEdge: Bool { tile != nil && !expanded }
-    var allowsSwap: Bool { tile == nil && !expanded }
-    // DragShelf owns entry and exit. A cell changes the selection immediately.
-    mutating func select(_ p: CGPoint, in island: Island) {
-        self = Hover()
-        expanded = true
-        guard let i = island.index(at: p) else { return }
-        let cell = island.cells[i]
-        index = i
-        tile = cell.tile
-        remaining = cell.layout.filter { $0 != cell.tile }
-    }
-
-    mutating func updateEdge(_ p: CGPoint, screen s: CGRect, enabled: Bool, threshold: CGFloat = 16) {
-        let prior = tile
-        self = Hover()
-        guard enabled else { return }
-        let x = p.x - s.minX
-        let y = p.y - s.minY
-        let w = s.width
-        let h = s.height
-        let left = x < w / 2
-        let side = min(x, w - x)
-        let end = min(y, h - y)
-        let upper = y < h / 2
-        if side <= 40 && end <= 40 {
-            tile = upper ? (left ? .tl : .tr) : (left ? .bl : .br)
-        } else if side <= threshold {
-            tile = end <= 160 ? (upper ? .top : .bottom) : (left ? .left : .right)
-        } else if y <= threshold {
-            tile = .full
-        } else if h - y <= threshold {
-            if x < w / 3 {
-                tile = .first
-            } else if x >= 2 * w / 3 {
-                tile = .last
-            } else if prior == .first || prior == .leading {
-                tile = .leading
-            } else if prior == .last || prior == .trailing {
-                tile = .trailing
-            } else {
-                tile = .middle
-            }
-        }
-    }
-}
-
 /// Frames use the same top-left coordinates as AX and the WindowServer.
-struct SplitSeam: Equatable {
+package struct SplitSeam: Equatable, Sendable {
     // Left then right (or top then bottom), ordered along the seam on each side.
-    private(set) var frames: [CGRect]
-    private(set) var split = 1
-    let vertical: Bool
+    package private(set) var frames: [CGRect]
+    package private(set) var split = 1
+    package let vertical: Bool
     private var screen: CGRect = .infinite
     private var recovery: [Int: CGFloat] = [:]
     private var gripColumn: Int?
     private var column: CGRect? { gripColumn.map { frames[$0].intersection(screen) } }
-    var first: CGRect { frames.prefix(split).reduce(CGRect.null) { $0.union($1) } }
-    var second: CGRect { frames.dropFirst(split).reduce(CGRect.null) { $0.union($1) } }
+    package var first: CGRect { frames.prefix(split).reduce(CGRect.null) { $0.union($1) } }
+    package var second: CGRect { frames.dropFirst(split).reduce(CGRect.null) { $0.union($1) } }
 
     // A hand-arranged pair can have a different gap from the snap preset.
-    static func maximumGap(_ spacing: CGFloat) -> CGFloat { max(24, spacing + 8) }
+    package static func maximumGap(_ spacing: CGFloat) -> CGFloat { max(24, spacing + 8) }
 
-    init?(
+    package init?(
         _ a: CGRect, _ b: CGRect, spacing: CGFloat = 10, allowUnequal: Bool = false,
         previewLimit: CGFloat? = nil
     ) {
@@ -260,7 +43,7 @@ struct SplitSeam: Equatable {
 
     // Probe the shared part of adjacent edges. locate still decides whether
     // these are exposed peers, including a column made up of several rows.
-    static func probe(
+    package static func probe(
         for frame: CGRect, beside other: CGRect, spacing: CGFloat, previewLimit: CGFloat? = nil
     ) -> CGPoint? {
         let limit = previewLimit ?? maximumGap(spacing)
@@ -276,7 +59,7 @@ struct SplitSeam: Equatable {
 
     // WindowServer returns windows front to back. Walk the exposed edges from the
     // pointer, so both a manually arranged desktop and an island layout work.
-    static func locate(
+    package static func locate(
         at point: CGPoint, in frames: [CGRect], on screen: CGRect, spacing expected: CGFloat = 10,
         workArea: CGRect? = nil, otherScreens: [CGRect] = [], previewLimit: CGFloat? = nil,
         horizontalOnly: Bool = false
@@ -437,8 +220,8 @@ struct SplitSeam: Equatable {
         }
         return nil
     }
-    var gap: CGFloat { vertical ? second.minX - first.maxX : second.minY - first.maxY }
-    var strip: CGRect {
+    package var gap: CGFloat { vertical ? second.minX - first.maxX : second.minY - first.maxY }
+    package var strip: CGRect {
         let a = first.intersection(screen), b = second.intersection(screen)
         // macOS can align two edges with no gap. Give only the hit test a
         // one-point strip; resizing must preserve the real zero spacing.
@@ -452,7 +235,7 @@ struct SplitSeam: Equatable {
     }
     // An uneven T has one continuous strip and a wider opening along
     // one arm, including the junction but stopping at the other window.
-    var widerStrip: CGRect {
+    package var widerStrip: CGRect {
         guard frames.count == 3 else { return .null }
         let leading = split == 2
         let a = frames[leading ? 0 : 1], b = frames[leading ? 1 : 2]
@@ -478,7 +261,7 @@ struct SplitSeam: Equatable {
 
     // Clip the hit surface to the contiguous exposed section containing the
     // pointer. A floating window across the seam must still receive its clicks.
-    func exposedStrip(at point: CGPoint, covers: [CGRect]) -> CGRect? {
+    package func exposedStrip(at point: CGPoint, covers: [CGRect]) -> CGRect? {
         var region = strip
         if let column {
             region.origin.x = column.minX
@@ -503,11 +286,11 @@ struct SplitSeam: Equatable {
         return region
     }
 
-    var handle: CGRect {
+    package var handle: CGRect {
         handle(at: CGPoint(x: floor(column?.midX ?? strip.midX), y: floor(strip.midY)), in: strip)
     }
 
-    func handle(at point: CGPoint, in region: CGRect) -> CGRect {
+    package func handle(at point: CGPoint, in region: CGRect) -> CGRect {
         let length = min(84, vertical ? region.height : region.width)
         if vertical {
             let y = min(max(point.y - length / 2, region.minY), region.maxY - length)
@@ -517,20 +300,20 @@ struct SplitSeam: Equatable {
         return CGRect(x: x, y: floor(strip.midY - 14), width: length, height: 28)
     }
 
-    var dragTrack: CGRect { dragTrack(for: handle) }
+    package var dragTrack: CGRect { dragTrack(for: handle) }
 
-    func dragTrack(for grip: CGRect) -> CGRect {
+    package func dragTrack(for grip: CGRect) -> CGRect {
         let span = first.union(second).intersection(screen)
         return vertical
             ? CGRect(x: span.minX, y: grip.minY, width: span.width, height: grip.height)
             : CGRect(x: grip.minX, y: span.minY, width: grip.width, height: span.height)
     }
-    var position: CGFloat { coordinate(strip.origin) + (gap == 0 ? 0.5 : 0) }
-    func coordinate(_ p: CGPoint) -> CGFloat { vertical ? p.x : p.y }
-    func length(_ rect: CGRect) -> CGFloat { vertical ? rect.width : rect.height }
+    package var position: CGFloat { coordinate(strip.origin) + (gap == 0 ? 0.5 : 0) }
+    package func coordinate(_ p: CGPoint) -> CGFloat { vertical ? p.x : p.y }
+    package func length(_ rect: CGRect) -> CGFloat { vertical ? rect.width : rect.height }
     // Recompute from mouse-down. Reversing from a proposed frame would
     // turn part of an unaccepted translation into a resize.
-    func adjusted(_ proposed: SplitSeam, forExcess excess: CGFloat, growingFirst: Bool) -> SplitSeam {
+    package func adjusted(_ proposed: SplitSeam, forExcess excess: CGFloat, growingFirst: Bool) -> SplitSeam {
         guard excess > 0 else { return proposed }
         let delta = proposed.position - position
         return moved(by: delta + (growingFirst ? -excess : excess))
@@ -538,7 +321,7 @@ struct SplitSeam: Equatable {
 
     // AX and WindowServer can round adjacent edges differently. Apply the
     // user's travel to the measured frames and keep those for exact rollback.
-    func measured(_ actual: [CGRect?]) -> SplitSeam? {
+    package func measured(_ actual: [CGRect?]) -> SplitSeam? {
         guard actual.count == frames.count else { return nil }
         var result = self
         for i in frames.indices {
@@ -548,7 +331,7 @@ struct SplitSeam: Equatable {
         return result
     }
 
-    func moved(by delta: CGFloat) -> SplitSeam {
+    package func moved(by delta: CGFloat) -> SplitSeam {
         var result = self
         let visible = frames.map { length($0.intersection(screen)) }
         let lower = 64 - visible.prefix(split).min()!

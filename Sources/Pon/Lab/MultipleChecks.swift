@@ -1,5 +1,6 @@
 #if DEBUG || PON_LAB
     import AppKit
+    import PonLayout
 
     extension LiveChecks {
         func verifyMultiple(_ first: Window, _ second: Window) async {

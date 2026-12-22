@@ -1,5 +1,6 @@
 #if DEBUG || PON_LAB
     import AppKit
+    import PonLayout
 
     extension LiveChecks {
         /// This mode saves only Pon! NSViews. Both candidate sets are limited

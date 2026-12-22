@@ -1,5 +1,6 @@
 #if DEBUG || PON_LAB
     import AppKit
+    import PonLayout
 
     /// Interact only with our process's own controls. The app has no access to user
     /// preferences in this mode. Window actions are also restricted to the fixtures.

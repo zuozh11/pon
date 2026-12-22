@@ -1,10 +1,11 @@
 import CoreGraphics
+import Foundation
 
 extension Tile {
     // Mirror the workspace so the requested corner is always bottom right.
     // Corners can follow either neighbor independently. Half-screen snaps
     // require a neighbor spanning the entire opposite edge.
-    func smartFill(in area: CGRect, gap: CGFloat, neighbors: [CGRect]) -> CGRect? {
+    package func smartFill(in area: CGRect, gap: CGFloat, neighbors: [CGRect]) -> CGRect? {
         let horizontal = self == .left || self == .right || Self.quarters.contains(self)
         let vertical = self == .top || self == .bottom || Self.quarters.contains(self)
         guard horizontal || vertical else { return nil }

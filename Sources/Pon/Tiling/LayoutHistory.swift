@@ -1,4 +1,5 @@
 import CoreGraphics
+import PonLayout
 import Foundation
 
 /// Windows are identified by the owning PID and WindowServer ID. Records never
@@ -107,38 +108,5 @@ struct LayoutHistory {
         }
         step.changes.removeAll { !retry.contains($0.target) }
         if !step.changes.isEmpty { steps.append(step) }
-    }
-}
-
-extension CGRect {
-    /// Keep the same relative grab point when pulling a snapped window free.
-    func restored(size: CGSize, press: CGPoint, location: CGPoint, titleBar: Bool) -> CGRect {
-        let dx = (press.x - minX) * size.width / width
-        let dy = (press.y - minY) * (titleBar ? 1 : size.height / height)
-        return CGRect(
-            x: (location.x - dx).rounded(), y: (location.y - dy).rounded(),
-            width: size.width, height: size.height)
-    }
-
-    func centered(in area: CGRect) -> CGRect {
-        let width = min(width, area.width)
-        let height = min(height, area.height)
-        return CGRect(
-            x: (area.midX - width / 2).rounded(), y: (area.midY - height / 2).rounded(),
-            width: width, height: height)
-    }
-
-    func transferred(from area: CGRect, to other: CGRect, gap: CGFloat) -> CGRect {
-        for tile in Tile.allCases where matchesPlacement(tile.frame(area, gap: gap)) {
-            return tile.frame(other, gap: gap)
-        }
-        let size = CGSize(width: min(width, other.width), height: min(height, other.height))
-        func offset(_ position: CGFloat, _ from: CGFloat, _ to: CGFloat) -> CGFloat {
-            guard from > 0 else { return (to / 2).rounded() }
-            return (min(1, max(0, position / from)) * to).rounded()
-        }
-        let x = offset(minX - area.minX, area.width - width, other.width - size.width)
-        let y = offset(minY - area.minY, area.height - height, other.height - size.height)
-        return CGRect(origin: CGPoint(x: other.minX + x, y: other.minY + y), size: size)
     }
 }

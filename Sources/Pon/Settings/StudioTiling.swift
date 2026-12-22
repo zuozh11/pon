@@ -1,4 +1,5 @@
 import SwiftUI
+import PonLayout
 
 extension StudioScene {
     /// The guide uses the user's spacing and the same burst as the live seam.

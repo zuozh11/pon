@@ -1,5 +1,6 @@
 #if DEBUG || PON_LAB
     import AppKit
+    import PonLayout
 
     /// In-process button presses on unpresented native windows. The explicit
     /// --live-guide check also opens System Settings, but never acts on its controls.

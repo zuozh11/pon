@@ -1,19 +1,20 @@
-import AppKit
+import CoreGraphics
+import Foundation
 
 /// The app owns its size limits. Request the layout size, then anchor the
 /// actual size to the chosen side. Coordinates here are top-left screen points.
-struct WindowDestination: Sendable {
-    let rect: CGRect
-    let area: CGRect
-    let gap: CGFloat
+package struct WindowDestination: Sendable {
+    package let rect: CGRect
+    package let area: CGRect
+    package let gap: CGFloat
 
-    @MainActor init(_ rect: CGRect, options: Preferences) {
+    package init(_ rect: CGRect, area: CGRect, gap: CGFloat) {
         self.rect = rect
-        area = NSScreen.owning(rect).map { options.tilingArea(on: $0) } ?? rect
-        gap = options.spacing
+        self.area = area
+        self.gap = gap
     }
 
-    func fitting(_ size: CGSize) -> CGRect {
+    package func fitting(_ size: CGSize) -> CGRect {
         guard size != rect.size else { return rect }
         func pin(_ start: CGFloat, _ length: CGFloat, _ actual: CGFloat,
                  _ low: CGFloat, _ high: CGFloat) -> CGFloat {
@@ -34,28 +35,15 @@ struct WindowDestination: Sendable {
                       width: size.width, height: size.height)
     }
 
-    func accepts(_ actual: CGRect) -> Bool {
+    package func accepts(_ actual: CGRect) -> Bool {
         actual.isUsable && actual.matchesPlacement(fitting(actual.size))
-    }
-
-    // Only correct a position we just requested, or a size-only write at the
-    // starting origin. A different position belongs to another interaction.
-    func align(_ window: Window, observed: CGRect?, from start: CGRect, active: () -> Bool) -> CGRect? {
-        guard let actual = observed, actual.isUsable, actual.size != rect.size, !accepts(actual),
-              actual.origin == rect.origin || actual.origin == start.origin,
-              active() else { return observed }
-        window.withImmediateFrameChanges {
-            guard window.frame == actual, active() else { return }
-            window.setPosition(fitting(actual.size).origin)
-        }
-        return window.frame
     }
 }
 
 extension CGRect {
     // Keep the opposite outer edge. If neither minimum fits, let the windows
     // overlap instead of moving either of them off the display.
-    func makingRoom(for actual: CGRect, insteadOf planned: CGRect, gap: CGFloat) -> CGRect {
+    package func makingRoom(for actual: CGRect, insteadOf planned: CGRect, gap: CGFloat) -> CGRect {
         var result = self
         if actual.width > planned.width, min(maxY, planned.maxY) > max(minY, planned.minY) {
             if abs(planned.maxX + gap - minX) < 2 {
