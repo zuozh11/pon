@@ -17,9 +17,11 @@ struct NativeHintSnapshot: Sendable {
     // Native resize handles extend beyond the visible window. An AX hit
     // inside the next window must not redirect the hint to that window.
     init?(press: CGPoint, in stack: [WindowSwap.Surface]) {
-        guard let index = stack.firstIndex(where: {
-            $0.frame.insetBy(dx: -8, dy: -8).contains(press)
-        }) else { return nil }
+        guard
+            let index = stack.firstIndex(where: {
+                $0.frame.insetBy(dx: -8, dy: -8).contains(press)
+            })
+        else { return nil }
         self.stack = stack
         self.index = index
     }
@@ -55,15 +57,18 @@ struct NativeHintSnapshot: Sendable {
         // window. Keep the original edge hit but rebase travel after a read.
         let start = measured?.frame ?? source.frame
         let origin = measured?.point ?? press
-        let dx = point.x - origin.x, dy = point.y - origin.y
+        let dx = point.x - origin.x
+        let dy = point.y - origin.y
         func edge(_ value: CGFloat, _ lower: CGFloat, _ upper: CGFloat) -> ResizeTarget.Band {
             abs(value - lower) <= 8 ? .start : abs(value - upper) <= 8 ? .end : .middle
         }
-        let target = ResizeTarget(column: edge(press.x, source.frame.minX, source.frame.maxX),
-                                  row: edge(press.y, source.frame.minY, source.frame.maxY))
+        let target = ResizeTarget(
+            column: edge(press.x, source.frame.minX, source.frame.maxX),
+            row: edge(press.y, source.frame.minY, source.frame.maxY))
         if moving || target == .move { return start.offsetBy(dx: dx, dy: dy) }
-        let size = CGSize(width: max(1, start.width + dx * CGFloat(target.column.rawValue)),
-                          height: max(1, start.height + dy * CGFloat(target.row.rawValue)))
+        let size = CGSize(
+            width: max(1, start.width + dx * CGFloat(target.column.rawValue)),
+            height: max(1, start.height + dy * CGFloat(target.row.rawValue)))
         return target.anchored(size: size, in: start)
     }
 
@@ -82,17 +87,19 @@ struct NativeHintSnapshot: Sendable {
             abs(actual - to) <= 2 && (from == to || (actual - from) * (to - from) > 0)
         }
         guard prior != current,
-              tracks(prior.minX, frame.minX, current.minX), tracks(prior.maxX, frame.maxX, current.maxX),
-              tracks(prior.minY, frame.minY, current.minY), tracks(prior.maxY, frame.maxY, current.maxY)
+            tracks(prior.minX, frame.minX, current.minX), tracks(prior.maxX, frame.maxX, current.maxX),
+            tracks(prior.minY, frame.minY, current.minY), tracks(prior.maxY, frame.maxY, current.maxY)
         else { return false }
         // Reuse the same stack and visibility rules. The extra match is
         // confined to short, overlapping reads near an actual contact.
         let expected = matches(updating(current))
-        return observed.count == expected.count && observed.allSatisfy { split in
-            !split.previewOnly && expected.contains {
-                !$0.previewOnly && SeamArrival.Pair($0) == SeamArrival.Pair(split)
+        return observed.count == expected.count
+            && observed.allSatisfy { split in
+                !split.previewOnly
+                    && expected.contains {
+                        !$0.previewOnly && SeamArrival.Pair($0) == SeamArrival.Pair(split)
+                    }
             }
-        }
     }
 
     // Quartz takes raw window IDs. Validate the one requested window before
@@ -101,10 +108,10 @@ struct NativeHintSnapshot: Sendable {
         let target = source.target
         var id = UnsafeRawPointer(bitPattern: UInt(target.number))
         guard id != nil, let ids = CFArrayCreate(nil, &id, 1, nil),
-              let rows = describe(ids) as? [[String: Any]], rows.count == 1,
-              let row = rows.first, row["kCGWindowIsOnscreen"] as? Bool == true,
-              row["kCGWindowLayer"] as? Int == 0,
-              let frame = target.presentedFrame(in: row), frame.size == source.frame.size
+            let rows = describe(ids) as? [[String: Any]], rows.count == 1,
+            let row = rows.first, row["kCGWindowIsOnscreen"] as? Bool == true,
+            row["kCGWindowLayer"] as? Int == 0,
+            let frame = target.presentedFrame(in: row), frame.size == source.frame.size
         else { return nil }
         return frame
     }
@@ -143,8 +150,10 @@ struct NativeHintClock {
         }
         return .present
     }
-    func contactUse(request: Self, elapsed: TimeInterval, interval: TimeInterval,
-                    matchesLatest: @autoclosure () -> Bool) -> Use {
+    func contactUse(
+        request: Self, elapsed: TimeInterval, interval: TimeInterval,
+        matchesLatest: @autoclosure () -> Bool
+    ) -> Use {
         let result = use(request: request, elapsed: elapsed, interval: interval)
         if result == .present, request.generation != generation, !matchesLatest() { return .anchor }
         return result
@@ -174,14 +183,18 @@ struct NativeHintClock {
     mutating func completed(at now: TimeInterval, elapsed: TimeInterval, interval: TimeInterval, empty: Bool) {
         // Avoid back-to-back slow calls. The pointer continues to animate.
         slow = elapsed >= interval || empty
-        if empty { resumeAt = now + 0.08 }
-        else if elapsed > interval / 2 { resumeAt = now + min(0.05, elapsed * 2) }
+        if empty {
+            resumeAt = now + 0.08
+        } else if elapsed > interval / 2 {
+            resumeAt = now + min(0.05, elapsed * 2)
+        }
     }
 
     mutating func move(to current: CGPoint) {
         guard point != current else { return }
         if generation > 0 {
-            let dx = current.x - point.x, dy = current.y - point.y
+            let dx = current.x - point.x
+            let dy = current.y - point.y
             if dx * travel.dx < 0 || dy * travel.dy < 0 {
                 reversal &+= 1
                 resumeAt = 0

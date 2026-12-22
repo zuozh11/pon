@@ -13,25 +13,31 @@ struct LinkedParticipants: Sendable {
         frames = split.seam.frames
         for target in split.targets {
             if let pair = FixedHelpers.Pair.candidate(target, in: windows),
-               !split.targets.contains(pair.back) {
+                !split.targets.contains(pair.back)
+            {
                 pairs[target] = pair
             }
         }
     }
 
     func recheck(_ windows: [WindowStack.Surface], resolved: [WindowTarget]) -> Bool {
-        guard resolved.count == frames.count, zip(resolved, frames).allSatisfy({ target, frame in
-            windows.first(where: { $0.target == target })?.frame.matchesPlacement(frame, tolerance: 2) == true
-        }) else { return false }
+        guard resolved.count == frames.count,
+            zip(resolved, frames).allSatisfy({ target, frame in
+                windows.first(where: { $0.target == target })?.frame.matchesPlacement(frame, tolerance: 2) == true
+            })
+        else { return false }
         for pair in pairs.values where resolved.contains(pair.back) {
             guard let live = pair.selectedLayers(in: windows),
-                  live.frame.matchesPlacement(pair.frame, tolerance: 2) else { return false }
+                live.frame.matchesPlacement(pair.frame, tolerance: 2)
+            else { return false }
         }
         return true
     }
 
-    func resolve<Handle>(lookup: (WindowTarget, CGRect) -> Handle?,
-                         overlay: (WindowTarget, Handle) -> Bool) -> (targets: [WindowTarget], windows: [Handle])? {
+    func resolve<Handle>(
+        lookup: (WindowTarget, CGRect) -> Handle?,
+        overlay: (WindowTarget, Handle) -> Bool
+    ) -> (targets: [WindowTarget], windows: [Handle])? {
         var ids: [WindowTarget] = []
         var windows: [Handle] = []
         for (front, frame) in zip(targets, frames) {
@@ -40,7 +46,8 @@ struct LinkedParticipants: Sendable {
                 windows.append(direct)
             } else {
                 guard let back = pairs[front]?.back, let window = lookup(back, frame),
-                    overlay(front, window) else { return nil }
+                    overlay(front, window)
+                else { return nil }
                 ids.append(back)
                 windows.append(window)
             }
@@ -60,8 +67,9 @@ struct SeamPreviewLayout {
     }
 
     func local(_ rect: CGRect) -> CGRect {
-        CGRect(x: rect.minX - canvas.minX, y: canvas.maxY - rect.maxY,
-               width: rect.width, height: rect.height)
+        CGRect(
+            x: rect.minX - canvas.minX, y: canvas.maxY - rect.maxY,
+            width: rect.width, height: rect.height)
     }
 }
 

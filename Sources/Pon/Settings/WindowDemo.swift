@@ -1,5 +1,5 @@
-import SwiftUI
 import PonLayout
+import SwiftUI
 
 struct DemoPresentation: PreferenceKey {
     static let defaultValue = false
@@ -13,7 +13,9 @@ struct DemoButton: View {
     @State private var hovering = false
 
     var body: some View {
-        Button { showing = true } label: {
+        Button {
+            showing = true
+        } label: {
             Image(systemName: "play.circle.fill")
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(hovering ? .primary : .secondary)
@@ -53,9 +55,14 @@ private struct DemoPlayer: View {
                 Text(title).font(.headline)
                 Spacer()
                 Button {
-                    if progress >= 1 { progress = 0; playing = true }
-                    else if manual { progress = min(1, progress + 0.125) }
-                    else { playing.toggle() }
+                    if progress >= 1 {
+                        progress = 0
+                        playing = true
+                    } else if manual {
+                        progress = min(1, progress + 0.125)
+                    } else {
+                        playing.toggle()
+                    }
                 } label: {
                     Image(systemName: control.icon)
                 }.buttonStyle(PlainIcon()).help(control.title).accessibilityLabel(control.title)
@@ -75,14 +82,19 @@ private struct DemoPlayer: View {
                 .frame(width: 416, height: 156)
                 .overlay(alignment: .top) {
                     if demo.topic == .quick {
-                        Text(demo.showCovered(at: progress) ? L10n.text("gestures.mission.covered") : L10n.text("gestures.mission.recent"))
-                            .font(.system(size: 11, weight: .semibold))
-                            .padding(.horizontal, 9).padding(.vertical, 4)
-                            .foregroundStyle(.white).background(.black.opacity(0.84), in: Capsule())
-                            .padding(.top, 6)
+                        Text(
+                            demo.showCovered(at: progress)
+                                ? L10n.text("gestures.mission.covered") : L10n.text("gestures.mission.recent")
+                        )
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .foregroundStyle(.white).background(.black.opacity(0.84), in: Capsule())
+                        .padding(.top, 6)
                     }
                 }
-                .overlay(alignment: .bottom) { StudioKeystrokes(keys: demo.keys(at: progress, scene: sample.scene)) }
+                .overlay(alignment: .bottom) {
+                    StudioKeystrokes(keys: demo.keys(at: progress, scene: sample.scene))
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityHidden(true)
             Text(demo.hint).font(.callout).foregroundStyle(.secondary)
@@ -107,7 +119,8 @@ private struct DemoPlayer: View {
 struct WindowDemo {
     enum Topic: Equatable {
         case keys, grid, center
-        case handle, gap, edges, island, fill(Preferences.IslandMode)
+        case handle, gap, edges, island
+        case fill(Preferences.IslandMode)
         case commandTab, quick, focus, icons, corners, highlight, depth, cross, close, quit
 
         var seconds: TimeInterval {
@@ -172,7 +185,8 @@ struct WindowDemo {
         }
     }
 
-    func frame(_ t: Double, heightScale: CGFloat = 1) -> (scene: StudioScene, options: Preferences, cross: CGPoint?) {
+    func frame(_ t: Double, heightScale: CGFloat = 1) -> (scene: StudioScene, options: Preferences, cross: CGPoint?)
+    {
         var state = StudioScene()
         var sample = options
         var cross: CGPoint?

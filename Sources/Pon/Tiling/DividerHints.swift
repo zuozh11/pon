@@ -151,8 +151,10 @@ final class DividerHints {
             let now = CACurrentMediaTime()
             if nativeHint != nil { grab.move(to: point, now: now) }
             if let sampling, !clock.hasPendingMove, let snapshot = nativeHint,
-               (hintTracking.freeMove && grab.follows(at: now))
-                || hintTracking.canDrawGrab(snapshot.source.frame, press: grab.adjustedPress(hintPress), point: point, now: now) {
+                (hintTracking.freeMove && grab.follows(at: now))
+                    || hintTracking.canDrawGrab(
+                        snapshot.source.frame, press: grab.adjustedPress(hintPress), point: point, now: now)
+            {
                 let delay = max(0, nextMotionTick - now)
                 if sampling.fireDate.timeIntervalSinceNow > delay {
                     sampling.fireDate = Date(timeIntervalSinceNow: delay)
@@ -163,7 +165,8 @@ final class DividerHints {
             if clock.reversal != direction { grab.invalidatePreview(at: now) }
         }
         guard options.divider, let snapshot = nativeHint, sampling == nil, !handleState().dragging,
-            let tracked = readTrackedHint else { return }
+            let tracked = readTrackedHint
+        else { return }
         nextMotionTick = -Double.infinity
         var nextProbe = -Double.infinity
         let screen = NSScreen.screens.first { flip($0.frame).contains(point) }
@@ -175,7 +178,8 @@ final class DividerHints {
             guard CGEventSource.buttonState(.combinedSessionState, button: .left) else { return self.finish() }
             let current = self.hintPoint
             if !self.reading, !bounds.contains(current),
-               let display = NSScreen.screens.first(where: { flip($0.frame).contains(current) }) {
+                let display = NSScreen.screens.first(where: { flip($0.frame).contains(current) })
+            {
                 bounds = flip(display.frame)
                 if min(120, max(60, display.maximumFramesPerSecond)) != frequency {
                     timer.invalidate()
@@ -193,28 +197,37 @@ final class DividerHints {
                 self.nextMotionTick = now + interval
                 if !self.hintConfirmed {
                     guard now >= nextProbe, available,
-                        hypot(current.x - self.hintPress.x, current.y - self.hintPress.y) > 2 else { return }
+                        hypot(current.x - self.hintPress.x, current.y - self.hintPress.y) > 2
+                    else { return }
                 }
                 if !available { return self.predict(snapshot) }
                 let press = self.grab.adjustedPress(self.hintPress)
-                canPredict = self.hintTracking.followsGrab(snapshot.source.frame, press: press, point: current, now: now)
+                canPredict = self.hintTracking.followsGrab(
+                    snapshot.source.frame, press: press, point: current, now: now)
             case .check: break
             }
-            let eligible = self.hintConfirmed && self.hintTracking.freeMove && self.contacts.isEmpty
+            let eligible =
+                self.hintConfirmed && self.hintTracking.freeMove && self.contacts.isEmpty
                 && !self.clock.sampledEntry && self.options.motion
-            let entering = (canPredict || eligible) && snapshot.entersRange(
-                from: self.hintTracking.sample?.frame ?? snapshot.source.frame,
-                press: self.grab.adjustedPress(self.hintPress), point: current, spacing: self.options.spacing)
+            let entering =
+                (canPredict || eligible)
+                && snapshot.entersRange(
+                    from: self.hintTracking.sample?.frame ?? snapshot.source.frame,
+                    press: self.grab.adjustedPress(self.hintPress), point: current, spacing: self.options.spacing)
             let checkEntry = self.clock.sampleEntry(entering: eligible && entering)
             if canPredict && !entering { return self.predict(snapshot) }
             nextProbe = now + 0.08
             let request = self.clock
             // Draw the crossing now. Only the asynchronous result can start
             // the separation clock; it must not move the overlay backwards.
-            let predicted = step == .follow && self.hintConfirmed
-                && self.hintTracking.previewPoint(current) == current && (request.slow
-                || (self.hintTracking.freeMove && self.grab.previewInput(at: now) != nil)
-                || self.hintTracking.canDrawGrab(snapshot.source.frame, press: self.grab.adjustedPress(self.hintPress), point: current, now: now))
+            let predicted =
+                step == .follow && self.hintConfirmed
+                && self.hintTracking.previewPoint(current) == current
+                && (request.slow
+                    || (self.hintTracking.freeMove && self.grab.previewInput(at: now) != nil)
+                    || self.hintTracking.canDrawGrab(
+                        snapshot.source.frame, press: self.grab.adjustedPress(self.hintPress), point: current,
+                        now: now))
             if predicted { self.predict(snapshot) }
             self.reading = true
             Task { @MainActor [weak self] in
@@ -227,7 +240,8 @@ final class DividerHints {
                 let elapsed = end - now
                 if request.reversal == self.clock.reversal {
                     // A missing description says nothing about AX availability.
-                    self.clock.completed(at: end, elapsed: elapsed, interval: interval, empty: !checkEntry && windows.isEmpty)
+                    self.clock.completed(
+                        at: end, elapsed: elapsed, interval: interval, empty: !checkEntry && windows.isEmpty)
                 }
                 guard !windows.isEmpty else {
                     // A later tick already predicted if this read missed its frame.
@@ -244,20 +258,27 @@ final class DividerHints {
                     matchesLatest: snapshot.confirmsContact(
                         frame: frame, from: self.grab.adjustedPress(self.hintPress),
                         request: request.point, latest: self.hintPoint, moving: self.hintTracking.moving,
-                        observed: seams ?? [], matches: { self.matches($0, at: snapshot.index, projectHeld: false) }))
+                        observed: seams ?? [], matches: { self.matches($0, at: snapshot.index, projectHeld: false) }
+                    ))
                 let validRead = use != .evidence
                 let free = validRead && self.hintTracking.freeMove && self.options.motion
                 let limit = SplitSeam.maximumGap(self.options.spacing)
                 var arrivals: [VisibleSplit] = []
-                if self.hintTracking.moving, self.grab.isEarlier(
-                    frame, original: snapshot.source.frame, press: self.hintPress, now: end, freeMove: free,
-                    allowTravel: free && seams?.allSatisfy { split in
-                        guard let i = split.targets.firstIndex(of: snapshot.source.target) else { return false }
-                        return split.seam.contactGap(at: i) > limit
-                    } == true
-                ) {
+                if self.hintTracking.moving,
+                    self.grab.isEarlier(
+                        frame, original: snapshot.source.frame, press: self.hintPress, now: end, freeMove: free,
+                        allowTravel: free
+                            && seams?.allSatisfy { split in
+                                guard let i = split.targets.firstIndex(of: snapshot.source.target) else {
+                                    return false
+                                }
+                                return split.seam.contactGap(at: i) > limit
+                            } == true
+                    )
+                {
                     if use == .present, let seams {
-                        arrivals = self.grab.arrivingContacts(frame, snapshot: snapshot, press: self.hintPress,
+                        arrivals = self.grab.arrivingContacts(
+                            frame, snapshot: snapshot, press: self.hintPress,
                             now: end, observed: seams, limit: limit,
                             matches: { self.matches($0, at: snapshot.index, projectHeld: false) })
                     }
@@ -266,12 +287,15 @@ final class DividerHints {
                 if !validRead { self.grab.invalidatePreview(at: end) }
                 // A later pointer doesn't invalidate the fact of separation.
                 // One match pass drives both axes and the contact state.
-                let paired = self.hintTracking.freeMove && self.grab.follows(at: end) && use != .evidence
+                let paired =
+                    self.hintTracking.freeMove && self.grab.follows(at: end) && use != .evidence
                     ? self.hintPoint : request.point
-                self.refresh(windows, samplePoint: paired, use: use, validRead: validRead,
-                                 resolved: seams, arrivals: arrivals)
+                self.refresh(
+                    windows, samplePoint: paired, use: use, validRead: validRead,
+                    resolved: seams, arrivals: arrivals)
                 if step == .follow, !predicted, use == .evidence, elapsed < interval,
-                   !self.clock.hasPendingMove, self.grab.previewInput(at: end) != nil {
+                    !self.clock.hasPendingMove, self.grab.previewInput(at: end) != nil
+                {
                     self.predict(snapshot)
                 }
             }
@@ -299,7 +323,8 @@ final class DividerHints {
         for screen in screens where flip(screen.frame).intersects(windows[i].frame) {
             let splits = VisibleSplit.liveAll(
                 for: i, windows: windows, screen: flip(screen.frame), options: options,
-                workArea: options.tilingArea(on: screen), otherScreens: screens.filter { $0 != screen }.map { flip($0.frame) },
+                workArea: options.tilingArea(on: screen),
+                otherScreens: screens.filter { $0 != screen }.map { flip($0.frame) },
                 held: projectHeld ? contacts.values.compactMap { $0.connected } : [])
             if !splits.isEmpty { return splits }
         }
@@ -347,19 +372,22 @@ final class DividerHints {
                 originalsRead = true
             }
             if measured, nativeHint != nil, validRead, !released {
-                grab.recordContact(windows[i].frame, source: source.target, seams: nearby,
-                                   limit: SplitSeam.maximumGap(options.spacing))
+                grab.recordContact(
+                    windows[i].frame, source: source.target, seams: nearby,
+                    limit: SplitSeam.maximumGap(options.spacing))
                 if use == .evidence, grab.previewInput(at: CACurrentMediaTime()) != nil {
                     let down = grab.adjustedPress(hintPress)
-                    let p = CGPoint(x: down.x + windows[i].frame.minX - source.frame.minX,
-                                    y: down.y + windows[i].frame.minY - source.frame.minY)
+                    let p = CGPoint(
+                        x: down.x + windows[i].frame.minX - source.frame.minX,
+                        y: down.y + windows[i].frame.minY - source.frame.minY)
                     hintTracking.recordBoundary(at: p, source: source.target, seams: nearby)
                 }
             }
             if measured, nativeHint != nil, use != .evidence {
                 hintTracking.classify(start: source.frame, frame: windows[i].frame)
-                hintTracking.accept(windows[i].frame, at: samplePoint ?? hintPoint, source: source.target,
-                                    seams: nearby, limit: SplitSeam.maximumGap(options.spacing), flushAnchor: grab.flushAnchor)
+                hintTracking.accept(
+                    windows[i].frame, at: samplePoint ?? hintPoint, source: source.target,
+                    seams: nearby, limit: SplitSeam.maximumGap(options.spacing), flushAnchor: grab.flushAnchor)
             }
             break
         }
@@ -376,7 +404,8 @@ final class DividerHints {
             let limit = SplitSeam.maximumGap(options.spacing)
             let split = near.flatMap { !$0.previewOnly && $0.seam.gap <= limit ? $0 : nil }
             if use != .present {
-                guard let split, arrivals.contains(where: { SeamArrival.Pair($0) == SeamArrival.Pair(split) }) else {
+                guard let split, arrivals.contains(where: { SeamArrival.Pair($0) == SeamArrival.Pair(split) })
+                else {
                     if options.motion { _ = channel.arrival.observe(split, use: use, now: now) }
                     continue
                 }
@@ -437,10 +466,12 @@ final class DividerHints {
 
     private func noteSeparation(_ windows: [WindowSwap.Surface]) {
         guard let target = candidates.first?.target,
-              let index = windows.firstIndex(where: { $0.target == target }) else { return }
-        let held = Set(matches(windows, at: index)
-            .filter { !$0.previewOnly && $0.seam.gap <= SplitSeam.maximumGap(options.spacing) }
-            .map { SeamArrival.Edge($0, source: target) })
+            let index = windows.firstIndex(where: { $0.target == target })
+        else { return }
+        let held = Set(
+            matches(windows, at: index)
+                .filter { !$0.previewOnly && $0.seam.gap <= SplitSeam.maximumGap(options.spacing) }
+                .map { SeamArrival.Edge($0, source: target) })
         for (edge, channel) in contacts where !held.contains(edge) {
             channel.arrival.confirmDeparture()
         }
@@ -467,7 +498,8 @@ final class DividerHints {
             Task { @MainActor [weak self] in
                 let windows = await Task.detached(priority: .userInitiated) { tracked() }.value
                 guard let self, self.releaseTimer === timer else { return }
-                guard !self.handleState().dragging, self.handleState().split == nil, self.options.divider, self.options.motion,
+                guard !self.handleState().dragging, self.handleState().split == nil, self.options.divider,
+                    self.options.motion,
                     !CGEventSource.buttonState(.hidSystemState, button: .left)
                 else { return self.stop() }
                 self.refresh(windows, released: true)
@@ -510,7 +542,8 @@ final class DividerHints {
 extension DividerHints {
     func landed(_ target: WindowTarget, at frame: CGRect, token: Int, reserved: @escaping () -> [CGRect]) {
         guard options.divider, options.motion, placement.token == token,
-            layout.landed(target, at: frame, token: token) else { return }
+            layout.landed(target, at: frame, token: token)
+        else { return }
         landingCheck?.cancel()
         landingCheck = Task { @MainActor [weak self] in
             // Pair and exchange report both windows synchronously. Share a
@@ -519,7 +552,8 @@ extension DividerHints {
                 try? await Task.sleep(for: .milliseconds(delay))
                 guard !Task.isCancelled, let self, self.placement.token == token,
                     self.placement.settings.running, !self.handleState().dragging,
-                    self.options.divider, self.options.motion else { return }
+                    self.options.divider, self.options.motion
+                else { return }
                 let own = SettingsWindow.visibleTarget
                 let (windows, raw, layers) = await Task.detached(priority: .userInitiated) {
                     var layers: [WindowTarget.Floating] = []
@@ -527,12 +561,16 @@ extension DividerHints {
                     return (WindowTarget.withoutFixedHelpers(raw), raw, layers)
                 }.value
                 guard !Task.isCancelled, self.placement.token == token, self.placement.settings.running,
-                    self.options.divider, self.options.motion, !self.handleState().dragging else { return }
+                    self.options.divider, self.options.motion, !self.handleState().dragging
+                else { return }
                 if delay == 32, !self.layout.presented(in: windows) { continue }
-                let displays = NSScreen.screens.map { DragDisplay(frame: flip($0.frame), workArea: self.options.tilingArea(on: $0)) }
+                let displays = NSScreen.screens.map {
+                    DragDisplay(frame: flip($0.frame), workArea: self.options.tilingArea(on: $0))
+                }
                 let covers = WindowStack.blockingFrames(layers, windows: raw)
-                let matches = self.layout.consume(token: token, windows: windows, screens: displays,
-                                                  options: self.options, covers: covers, reserved: reserved())
+                let matches = self.layout.consume(
+                    token: token, windows: windows, screens: displays,
+                    options: self.options, covers: covers, reserved: reserved())
                 for split in matches { self.celebrateLanding(split) }
                 self.landingCheck = nil
                 return

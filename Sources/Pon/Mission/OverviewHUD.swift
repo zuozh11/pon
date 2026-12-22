@@ -33,7 +33,9 @@ final class OverviewHUD {
 
     private func appName(for target: WindowTarget) -> (text: String, width: CGFloat)? {
         if let caption, caption.target == target { return (caption.text, caption.width) }
-        guard let text = target.pid == getpid() ? L10n.brand : target.owner?.localizedName, !text.isEmpty else { return nil }
+        guard let text = target.pid == getpid() ? L10n.brand : target.owner?.localizedName, !text.isEmpty else {
+            return nil
+        }
         let width = ceil((text as NSString).size(withAttributes: [.font: MarkView.font]).width)
         caption = (target, text, width)
         return (text, width)
@@ -50,8 +52,7 @@ final class OverviewHUD {
         layout = nil
         if !fadeWallpaper { stopExit() }
         for panel in panels.values {
-            if fadeWallpaper && panel.beginExit() { exiting.append(panel) }
-            else { panel.orderOut(nil) }
+            if fadeWallpaper && panel.beginExit() { exiting.append(panel) } else { panel.orderOut(nil) }
         }
         panels.removeAll()
         icons.removeAll()
@@ -159,7 +160,9 @@ final class OverviewHUD {
                     }
                     let progress = motion ? backdrop.progress(for: item) : 1
                     marks[.wallpaper(item.target)] = Mark(
-                        frame: rect, art: .wallpaper(desktop.image, desktop.crop(rect), clear ? 0 : weight * options.depthStrength, cuts),
+                        frame: rect,
+                        art: .wallpaper(
+                            desktop.image, desktop.crop(rect), clear ? 0 : weight * options.depthStrength, cuts),
                         progress: progress)
                 }
             }
@@ -187,8 +190,10 @@ final class OverviewHUD {
                         on: rect, width: min(320, app.width + (badges ? 48 : 26)),
                         in: screenBounds, avoiding: covers)
                 {
-                    marks[.caption] = Mark(frame: frame, art: .caption(
-                        badges ? icon(selected.target) : nil, app.text))
+                    marks[.caption] = Mark(
+                        frame: frame,
+                        art: .caption(
+                            badges ? icon(selected.target) : nil, app.text))
                 }
             }
             if !wallpaperOnly, badges {
@@ -212,8 +217,10 @@ final class OverviewHUD {
                     hint = (navigation.external, ShortcutHint(external: navigation.external, dark: dark))
                 }
                 if let view = hint?.view,
-                   let frame = MissionMarks.hint(size: view.frame.size, in: screenBounds,
-                                                 avoiding: items.map(local) + marks.values.map(\.frame)) {
+                    let frame = MissionMarks.hint(
+                        size: view.frame.size, in: screenBounds,
+                        avoiding: items.map(local) + marks.values.map(\.frame))
+                {
                     marks[.hint] = Mark(frame: frame, art: .hint(view))
                 }
             }
@@ -249,7 +256,9 @@ enum MissionMarks {
             let end = CGPoint(x: x, y: top ? box.maxY : box.minY)
             let path = CGMutablePath()
             path.move(to: CGPoint(x: left ? box.maxX : box.minX, y: y))
-            path.addArc(tangent1End: CGPoint(x: x, y: y), tangent2End: end, radius: min(Self.outerRadius - Self.stroke / 2, box.width / 2))
+            path.addArc(
+                tangent1End: CGPoint(x: x, y: y), tangent2End: end,
+                radius: min(Self.outerRadius - Self.stroke / 2, box.width / 2))
             path.addLine(to: end)
             return path
         }
@@ -273,10 +282,12 @@ enum MissionMarks {
     }
 
     static func hint(size: CGSize, in screen: CGRect, avoiding covers: [CGRect]) -> CGRect? {
-        let frame = CGRect(x: floor(screen.midX - size.width / 2), y: screen.maxY - size.height - 10,
-                           width: size.width, height: size.height)
+        let frame = CGRect(
+            x: floor(screen.midX - size.width / 2), y: screen.maxY - size.height - 10,
+            width: size.width, height: size.height)
         guard screen.insetBy(dx: 10, dy: 0).contains(frame),
-              !covers.contains(where: { $0.intersects(frame.insetBy(dx: -4, dy: -4)) }) else { return nil }
+            !covers.contains(where: { $0.intersects(frame.insetBy(dx: -4, dy: -4)) })
+        else { return nil }
         return frame
     }
 
@@ -293,8 +304,10 @@ enum MissionMarks {
 }
 
 private enum Slot: Hashable {
-    case corner(WindowTarget, MissionMarks.Corner), selection
-    case wallpaper(WindowTarget), badge(WindowTarget)
+    case corner(WindowTarget, MissionMarks.Corner)
+    case selection
+    case wallpaper(WindowTarget)
+    case badge(WindowTarget)
     case caption, cross, hint
 
     var depth: CGFloat {
@@ -371,7 +384,10 @@ private final class OverviewPanel: NSPanel {
                 continue
             }
             let visible = layer.presentation()?.opacity ?? layer.opacity
-            guard visible > 0 else { view.removeFromSuperview(); continue }
+            guard visible > 0 else {
+                view.removeFromSuperview()
+                continue
+            }
             layer.removeAnimation(forKey: "appear")
             layer.opacity = visible
             exitFrames[target] = view.frame.offsetBy(dx: area.minX, dy: area.minY)
@@ -549,8 +565,8 @@ private final class MarkView: NSView {
         guard let mark, let context = NSGraphicsContext.current?.cgContext else { return }
         context.clear(dirtyRect)
         switch mark.art {
-        case .hint: break // Shared keyboard guide, hosted as a subview.
-        case .wallpaper: break // Composited by updateLayer().
+        case .hint: break  // Shared keyboard guide, hosted as a subview.
+        case .wallpaper: break  // Composited by updateLayer().
         case .corner(let corner, let color):
             context.setStrokeColor(color.cgColor)
             context.setLineWidth(MissionMarks.Corner.stroke)
@@ -568,9 +584,11 @@ private final class MarkView: NSView {
             let style = NSMutableParagraphStyle()
             style.lineBreakMode = .byTruncatingTail
             let rect = CGRect(x: start, y: 8, width: bounds.width - start - 13, height: 17)
-            (text as NSString).draw(in: rect, withAttributes: [
-                .font: Self.font, .foregroundColor: NSColor.white, .paragraphStyle: style,
-            ])
+            (text as NSString).draw(
+                in: rect,
+                withAttributes: [
+                    .font: Self.font, .foregroundColor: NSColor.white, .paragraphStyle: style,
+                ])
         case .badge(let image):
             context.setShadow(
                 offset: CGSize(width: 0, height: -1), blur: 3,

@@ -32,8 +32,8 @@ private struct UndoPlan: Sendable {
     }
 }
 
-private extension LayoutHistory.Change {
-    @MainActor func destination(from frame: CGRect, options: Preferences) -> CGRect? {
+extension LayoutHistory.Change {
+    @MainActor fileprivate func destination(from frame: CGRect, options: Preferences) -> CGRect? {
         if let screen = NSScreen.owning(before), display == nil || display?.id == screen.displayID {
             return before
         }
@@ -48,24 +48,28 @@ extension Placement {
     func undoDrag(_ step: LayoutHistory.Step, window: Window, start: CGRect) {
         guard history.last == step, settings.running, !settings.secure, let source = window.target else { return }
         let ticket = token
-        pendingLookup = PlacementLookup.run(attempts: 2, frame: { source.presentedFrame }) {
-            released -> (CGRect, UndoPlan)? in
-            var plan = UndoPlan(changes: step.undoingDrag(source, start: start, released: released))
-            let frames = await plan.visibleFrames()
-            guard !Task.isCancelled else { return nil }
-            plan.resolve(in: frames)
-            // A missing peer never delays windows that are ready to restore.
-            guard !plan.hits.isEmpty || plan.changes.isEmpty else { return nil }
-            return (released, plan)
-        } completion: { [weak self] result in
-            guard let self, self.token == ticket else { return }
-            self.pendingLookup = nil
-            guard self.history.last == step, self.settings.running, !self.settings.secure,
-                  NSEvent.pressedMouseButtons == 0, let (released, plan) = result else { return }
-            self.advance()
-            let returning = Change(window, source, before: released, after: start)
-            self.restore(step, plan: plan, returning: returning)
-        }
+        pendingLookup = PlacementLookup.run(
+            attempts: 2, frame: { source.presentedFrame },
+            read: {
+                released -> (CGRect, UndoPlan)? in
+                var plan = UndoPlan(changes: step.undoingDrag(source, start: start, released: released))
+                let frames = await plan.visibleFrames()
+                guard !Task.isCancelled else { return nil }
+                plan.resolve(in: frames)
+                // A missing peer never delays windows that are ready to restore.
+                guard !plan.hits.isEmpty || plan.changes.isEmpty else { return nil }
+                return (released, plan)
+            },
+            completion: { [weak self] result in
+                guard let self, self.token == ticket else { return }
+                self.pendingLookup = nil
+                guard self.history.last == step, self.settings.running, !self.settings.secure,
+                    NSEvent.pressedMouseButtons == 0, let (released, plan) = result
+                else { return }
+                self.advance()
+                let returning = Change(window, source, before: released, after: start)
+                self.restore(step, plan: plan, returning: returning)
+            })
     }
 
     func undo() {
@@ -98,8 +102,8 @@ extension Placement {
             let id = item.target
             guard let frame = live[id], !options.excludes(id), item.stillPlaced(at: frame) else { continue }
             guard let window = plan.window(for: id, at: frame, returning: returning),
-                  let dest = item.destination(from: frame, options: options),
-                  let actual = applyTogether([Change(window, id, before: frame, after: dest)])?.first
+                let dest = item.destination(from: frame, options: options),
+                let actual = applyTogether([Change(window, id, before: frame, after: dest)])?.first
             else {
                 retry.insert(id)
                 continue
@@ -109,12 +113,17 @@ extension Placement {
         // Return an unrelated window used to reach the island only after
         // a member of the actual layout has been restored.
         if let returning, !restored.isEmpty, !plan.changes.contains(where: { $0.target == returning.target }),
-            returning.target.currentFrame == returning.before {
+            returning.target.currentFrame == returning.before
+        {
             _ = applyTogether([returning])
         }
         finishUndo(restored: restored, retry: retry)
-        if restored.count == step.changes.count { notify(L10n.text("app.history.undone", step.title)) }
-        else if !restored.isEmpty { notify(L10n.text("app.history.partial")) }
-        else if retry.isEmpty { notify(L10n.text("app.history.skipped")) }
+        if restored.count == step.changes.count {
+            notify(L10n.text("app.history.undone", step.title))
+        } else if !restored.isEmpty {
+            notify(L10n.text("app.history.partial"))
+        } else if retry.isEmpty {
+            notify(L10n.text("app.history.skipped"))
+        }
     }
 }

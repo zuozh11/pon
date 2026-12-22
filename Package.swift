@@ -15,10 +15,12 @@ let package = Package(
         .target(name: "PonLayout"),
         .executableTarget(
             name: "Pon",
-            dependencies: [.target(name: "PonLayout")] + (updates ? [.product(name: "Sparkle", package: "Sparkle")] : []),
+            dependencies: [.target(name: "PonLayout")]
+                + (updates ? [.product(name: "Sparkle", package: "Sparkle")] : []),
             resources: [.process("Localization")],
             swiftSettings: updates ? [.define("PON_UPDATES")] : [],
-            linkerSettings: updates ? [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])] : []
-        )
+            linkerSettings: updates
+                ? [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])] : []
+        ),
     ]
 )

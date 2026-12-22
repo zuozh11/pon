@@ -109,13 +109,15 @@ struct AXWindow {
         guard status == .notImplemented else { return nil }
         let stack = visible()
         guard let i = stack.firstIndex(where: { $0.frame.contains(point) }),
-            DispatchTime.now() < deadline else { return nil }
+            DispatchTime.now() < deadline
+        else { return nil }
         // This fallback can authorize input. Demand fresh proof for the hit
         // pair only, never a cached role or a scan of unrelated owners.
         let front = stack[i]
         var target = front.target
         if let pair = FixedHelpers.Pair.candidate(in: stack, at: i),
-           pair.accepts(point), pair.verify(press: point, deadline: deadline) {
+            pair.accepts(point), pair.verify(press: point, deadline: deadline)
+        {
             target = pair.back
         }
         guard DispatchTime.now() < deadline,
@@ -174,21 +176,30 @@ extension AXWindow {
             return AXUIElementSetMessagingTimeout(item, remaining) == .success
         }
         func control(_ item: AXUIElement) -> GripControl? {
-            guard budget(item), let values = item.attributes([
-                kAXPositionAttribute, kAXSizeAttribute, kAXRoleAttribute, kAXWindowAttribute, kAXOrientationAttribute,
-            ]), let role = values[2] as? String, DispatchTime.now() < deadline else { return nil }
-            let owner: AXUIElement
-            if role == kAXWindowRole { owner = item }
-            else if CFGetTypeID(values[3]) == AXUIElementGetTypeID() { owner = values[3] as! AXUIElement }
+            guard budget(item),
+                let values = item.attributes([
+                    kAXPositionAttribute, kAXSizeAttribute, kAXRoleAttribute, kAXWindowAttribute,
+                    kAXOrientationAttribute,
+                ]), let role = values[2] as? String, DispatchTime.now() < deadline
             else { return nil }
-            return GripControl(role: role, window: WindowTarget(owner),
-                               orientation: values[4] as? String, frame: AXUIElement.rect(values))
+            let owner: AXUIElement
+            if role == kAXWindowRole {
+                owner = item
+            } else if CFGetTypeID(values[3]) == AXUIElementGetTypeID() {
+                owner = values[3] as! AXUIElement
+            } else {
+                return nil
+            }
+            return GripControl(
+                role: role, window: WindowTarget(owner),
+                orientation: values[4] as? String, frame: AXUIElement.rect(values))
         }
         guard DispatchTime.now() < deadline, let target = WindowTarget(element) else { return false }
         let app = AXUIElementCreateApplication(target.pid)
         var hit: AXUIElement?
         guard budget(app), AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &hit) == .success,
-            let hit, let child = control(hit) else { return false }
+            let hit, let child = control(hit)
+        else { return false }
         return child.allowsRightGrip(of: target) {
             guard budget(hit), let parent = hit.element(kAXParentAttribute) else { return nil }
             return control(parent)

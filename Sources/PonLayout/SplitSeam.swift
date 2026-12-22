@@ -33,7 +33,8 @@ package struct SplitSeam: Equatable, Sendable {
         }
         // Require substantial common edge, so a short window beside a full
         // column doesn't accidentally replace a missing member of a grid.
-        let overlap = vertical
+        let overlap =
+            vertical
             ? min(a.maxY, b.maxY) - max(a.minY, b.minY)
             : min(a.maxX, b.maxX) - max(a.minX, b.minX)
         let lengths = vertical ? (a.height, b.height) : (a.width, b.width)
@@ -47,8 +48,10 @@ package struct SplitSeam: Equatable, Sendable {
         for frame: CGRect, beside other: CGRect, spacing: CGFloat, previewLimit: CGFloat? = nil
     ) -> CGPoint? {
         let limit = previewLimit ?? maximumGap(spacing)
-        let top = max(frame.minY, other.minY), bottom = min(frame.maxY, other.maxY)
-        let left = max(frame.minX, other.minX), right = min(frame.maxX, other.maxX)
+        let top = max(frame.minY, other.minY)
+        let bottom = min(frame.maxY, other.maxY)
+        let left = max(frame.minX, other.minX)
+        let right = min(frame.maxX, other.maxX)
         if (bottom > top && left >= right && left - right <= limit)
             || (right > left && top >= bottom && top - bottom <= limit)
         {
@@ -123,9 +126,9 @@ package struct SplitSeam: Equatable, Sendable {
                     rects[b].minX - rects[a].maxX <= limit,
                     rects[a].maxX == rects[b].minX
                         ? abs(p.x - rects[a].maxX) <= 0.5
-                        // A flush sibling on a mirrored T can put the common
-                        // center on this boundary. The final strip still
-                        // excludes the trailing edge of ordinary open gaps.
+                            // A flush sibling on a mirrored T can put the common
+                            // center on this boundary. The final strip still
+                            // excludes the trailing edge of ordinary open gaps.
                         : (rects[a].maxX <= p.x && p.x <= rects[b].minX)
                 else { continue }
                 var left = chain(a, leading: true, opposite: b)
@@ -135,9 +138,11 @@ package struct SplitSeam: Equatable, Sendable {
                 }
                 // Only relax the overlap test when clipping shortened the shared
                 // edge itself. An incomplete grid must keep its unpaired tile.
-                let shortened = left.count == 1 && right.count == 1 && [a, b].contains {
-                    vertical ? visible[$0].height < frames[$0].height : visible[$0].width < frames[$0].width
-                }
+                let shortened =
+                    left.count == 1 && right.count == 1
+                    && [a, b].contains {
+                        vertical ? visible[$0].height < frames[$0].height : visible[$0].width < frames[$0].width
+                    }
                 // A preview may see just one arm of a T before the second
                 // column aligns. Keep the stricter rule for actual handles.
                 var joined = SplitSeam(
@@ -146,7 +151,8 @@ package struct SplitSeam: Equatable, Sendable {
                 // A much narrower arm still has a local perpendicular grip,
                 // but only when the third window actually spans both arms.
                 if joined == nil, left.count == 1, right.count == 1 {
-                    let u = rects[a], v = rects[b]
+                    let u = rects[a]
+                    let v = rects[b]
                     for before in [true, false] {
                         let start = before ? min(u.minY, v.minY) : max(u.maxY, v.maxY)
                         let offset = before ? abs(u.minY - v.minY) : abs(u.maxY - v.maxY)
@@ -222,7 +228,8 @@ package struct SplitSeam: Equatable, Sendable {
     }
     package var gap: CGFloat { vertical ? second.minX - first.maxX : second.minY - first.maxY }
     package var strip: CGRect {
-        let a = first.intersection(screen), b = second.intersection(screen)
+        let a = first.intersection(screen)
+        let b = second.intersection(screen)
         // macOS can align two edges with no gap. Give only the hit test a
         // one-point strip; resizing must preserve the real zero spacing.
         let inset: CGFloat = gap == 0 ? 0.5 : 0
@@ -238,14 +245,16 @@ package struct SplitSeam: Equatable, Sendable {
     package var widerStrip: CGRect {
         guard frames.count == 3 else { return .null }
         let leading = split == 2
-        let a = frames[leading ? 0 : 1], b = frames[leading ? 1 : 2]
+        let a = frames[leading ? 0 : 1]
+        let b = frames[leading ? 1 : 2]
         func edge(_ r: CGRect) -> CGFloat {
             if vertical { return leading ? r.maxX : r.minX }
             return leading ? r.maxY : r.minY
         }
         guard edge(a) != edge(b) else { return .null }
         let firstWider = leading ? edge(a) < edge(b) : edge(a) > edge(b)
-        let start = min(edge(a), edge(b)), width = abs(edge(a) - edge(b))
+        let start = min(edge(a), edge(b))
+        let width = abs(edge(a) - edge(b))
         let common = strip
         if vertical {
             let top = firstWider ? common.minY : a.maxY
@@ -273,13 +282,17 @@ package struct SplitSeam: Equatable, Sendable {
                     region = region.divided(atDistance: cover.maxY - region.minY, from: .minYEdge).remainder
                 } else if cover.minY > point.y {
                     region.size.height = cover.minY - region.minY
-                } else { return nil }
+                } else {
+                    return nil
+                }
             } else {
                 if cover.maxX <= point.x {
                     region = region.divided(atDistance: cover.maxX - region.minX, from: .minXEdge).remainder
                 } else if cover.minX > point.x {
                     region.size.width = cover.minX - region.minX
-                } else { return nil }
+                } else {
+                    return nil
+                }
             }
         }
         guard region.contains(point), (vertical ? region.height : region.width) >= 50 else { return nil }

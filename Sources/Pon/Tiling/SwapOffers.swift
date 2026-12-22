@@ -19,7 +19,7 @@ final class SwapOffers {
     var exposure: Task<Void, Never>?
 
     func cancel() {
-        checks?.forEach { $0.cancel() }
+        for task in checks ?? [] { task.cancel() }
         exposure?.cancel()
     }
 
@@ -40,9 +40,12 @@ final class SwapOffers {
         let pairs = swap.pairs
         let owners = Dictionary(grouping: swap.invitations, by: { $0.item.target.pid })
         checks = owners.values.map { group in
-            SwapProbe.run(Set(group.map { $0.item.target }), probe: {
-                SwapProbe.read($0, pairs: pairs)
-            }) { [weak self] replies in
+            SwapProbe.run(
+                Set(group.map { $0.item.target }),
+                probe: {
+                    SwapProbe.read($0, pairs: pairs)
+                }
+            ) { [weak self] replies in
                 guard let self else { return }
                 let count = ready.count
                 for invitation in group where replies[invitation.item.target] != nil {

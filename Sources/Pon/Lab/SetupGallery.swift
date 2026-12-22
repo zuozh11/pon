@@ -89,7 +89,9 @@
                     ("detached", .detached, candidate),
                 ] {
                     let model = SetupModel(SetupFlow(snapshot: snapshot), purpose: purpose)
-                    let view = SetupGuide(model: model, settings: settings, still: snapshot.trusted ? 1 : 0.74) { _ in }
+                    let view = SetupGuide(model: model, settings: settings, still: snapshot.trusted ? 1 : 0.74) {
+                        _ in
+                    }
                     try await render(view, size: SetupGuide.size, name: name, scheme: scheme)
                 }
                 for (name, flow) in [

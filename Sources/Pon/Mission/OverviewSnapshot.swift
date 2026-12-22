@@ -106,7 +106,8 @@ struct OverviewSnapshot {
         guard let (pid, root, groups) = displays(in: bundles) else { return nil }
         let visible = WindowTarget.visible(including: SettingsWindow.visibleTarget)
         let checked = FixedHelpers.inspect(visible)
-        let lookup = Dictionary(checked.windows.map { ($0.target.number, $0) }, uniquingKeysWith: { first, _ in first })
+        let lookup = Dictionary(
+            checked.windows.map { ($0.target.number, $0) }, uniquingKeysWith: { first, _ in first })
         var items: [OverviewItem] = []
         for display in groups {
             let id = (attribute(display, "AXDisplayID") as? NSNumber)?.uint32Value

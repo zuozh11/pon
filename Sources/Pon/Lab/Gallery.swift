@@ -42,7 +42,10 @@
         private static func extras(settings: Settings, folder: URL) async throws {
             guard let screen = NSScreen.main else { return }
             let inset = max(screen.safeAreaInsets.top, screen.frame.maxY - screen.visibleFrame.maxY)
-            guard var shelf = DragShelf(in: flip(screen.frame), topInset: inset, notch: screen.safeAreaInsets.top > 0, canUndo: true) else { return }
+            guard
+                var shelf = DragShelf(
+                    in: flip(screen.frame), topInset: inset, notch: screen.safeAreaInsets.top > 0, canUndo: true)
+            else { return }
             shelf.update(shelf.entrance.center, blocked: false)
             let model = shelf.island
             let picker = PickerView()
@@ -83,7 +86,8 @@
             settings.capture = true
             let nav = SettingsNavigation()
             let args = CommandLine.arguments
-            let size = args.contains("--compact") ? CGSize(width: 834, height: 640) : CGSize(width: 936, height: 720)
+            let size =
+                args.contains("--compact") ? CGSize(width: 834, height: 640) : CGSize(width: 936, height: 720)
             let homeOnly = args.contains("--home-only")
             let setupOnly = args.contains("--setup-pages")
             let window = NSWindow(
@@ -95,7 +99,9 @@
             defer { window.close() }
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             func render<V: View>(_ view: V, _ file: String, _ dimensions: CGSize) async throws {
-                let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
+                let host = NSHostingView(
+                    rootView: view.background(Color(nsColor: .windowBackgroundColor)).environment(
+                        \.controlActiveState, .key))
                 host.sizingOptions = []
                 window.setContentSize(dimensions)
                 window.contentView = host

@@ -37,12 +37,14 @@ struct MiniWindow: View {
                 let pitch = width / 7
                 for day in 0..<35 {
                     let column = day % 7
-                    let center = CGPoint(x: x + pitch * (CGFloat(column) + 0.5),
-                                         y: 49 + CGFloat(day / 7) * (h - 65) / 4)
+                    let center = CGPoint(
+                        x: x + pitch * (CGFloat(column) + 0.5),
+                        y: 49 + CGFloat(day / 7) * (h - 65) / 4)
                     if day == 17 {
                         box(center.x - 7, center.y - 7, 14, 14, 7, .pink)
                     }
-                    box(center.x - 2, center.y - 2, 4, 4, 2,
+                    box(
+                        center.x - 2, center.y - 2, 4, 4, 2,
                         day == 17 ? .white : ink.opacity(column < 5 ? 0.5 : 0.2))
                 }
             } else if kind == .writing {
@@ -74,7 +76,7 @@ struct MiniWindow: View {
                     context.drawLayer { layer in
                         layer.clip(to: tile)
                         let diameter = min(tileHeight * 0.29, tileWidth * 0.28)
-                    let sun = CGRect(
+                        let sun = CGRect(
                             x: rect.minX + tileWidth * 0.64, y: y + tileHeight * 0.21,
                             width: diameter, height: diameter)
                         layer.fill(Path(ellipseIn: sun), with: .color(.white.opacity(0.75)))

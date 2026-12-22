@@ -31,13 +31,18 @@ extension VisibleSplit {
     /// A T shares one grip, but contact starts on the moving row.
     func approachPair(for source: WindowTarget) -> VisibleSplit {
         guard targets.count == 3, seam.frames.count == 3,
-            let i = targets.firstIndex(of: source) else { return self }
+            let i = targets.firstIndex(of: source)
+        else { return self }
         let peer = seam.split == 1 ? 0 : 2
         guard i != peer else { return self }
-        let a = min(i, peer), b = max(i, peer)
-        guard let pair = SplitSeam(seam.frames[a], seam.frames[b], allowUnequal: true,
-                                   previewLimit: PonApproach.range),
-            pair.vertical == seam.vertical else { return self }
+        let a = min(i, peer)
+        let b = max(i, peer)
+        guard
+            let pair = SplitSeam(
+                seam.frames[a], seam.frames[b], allowUnequal: true,
+                previewLimit: PonApproach.range),
+            pair.vertical == seam.vertical
+        else { return self }
         let band = widerCovers.isEmpty ? nil : pair.bandBesideCover(widerCovers)
         return VisibleSplit(seam: pair, targets: [targets[a], targets[b]], region: band ?? pair.strip)
     }

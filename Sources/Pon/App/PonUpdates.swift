@@ -1,4 +1,5 @@
 import Foundation
+
 #if PON_UPDATES
     import Sparkle
 #endif
@@ -36,8 +37,10 @@ final class PonUpdates: NSObject, ObservableObject {
             controller = driver
             enabled = true
             status = ""
-            observations = [\SPUUpdater.canCheckForUpdates, \.automaticallyChecksForUpdates,
-                            \.automaticallyDownloadsUpdates].map { path in
+            observations = [
+                \SPUUpdater.canCheckForUpdates, \.automaticallyChecksForUpdates,
+                \.automaticallyDownloadsUpdates,
+            ].map { path in
                 updater.observe(path, options: [.initial, .new]) { [weak self] _, _ in
                     Task { @MainActor in self?.refresh() }
                 }
@@ -82,8 +85,10 @@ final class PonUpdates: NSObject, ObservableObject {
             status = ""
         }
 
-        func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice,
-                     forUpdate item: SUAppcastItem, state: SPUUserUpdateState) {
+        func updater(
+            _ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice,
+            forUpdate item: SUAppcastItem, state: SPUUserUpdateState
+        ) {
             // Dismissing an installation in progress still leaves it scheduled for quit.
             if choice == .skip || (choice == .dismiss && state.stage != .installing) {
                 clearReminder()
@@ -102,13 +107,16 @@ final class PonUpdates: NSObject, ObservableObject {
             _ handleShowingUpdate: Bool, forUpdate item: SUAppcastItem, state: SPUUserUpdateState
         ) {
             hasUpdate = enabled && checks
-            status = state.stage == .installing
+            status =
+                state.stage == .installing
                 ? L10n.text("app.update.ready", item.displayVersionString)
                 : L10n.text("app.update.available", item.displayVersionString)
         }
 
-        func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
-                     immediateInstallationBlock: @escaping () -> Void) -> Bool {
+        func updater(
+            _ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
+            immediateInstallationBlock: @escaping () -> Void
+        ) -> Bool {
             hasUpdate = enabled && checks
             status = L10n.text("app.update.ready", item.displayVersionString)
             return false
@@ -119,11 +127,14 @@ final class PonUpdates: NSObject, ObservableObject {
             hasUpdate = false
             if failure.domain == SUSparkleErrorDomain && failure.code == Int(SUError.noUpdateError.rawValue) {
                 status = L10n.text("app.update.current")
-            } else if failure.domain == SUSparkleErrorDomain && failure.code == Int(SUError.installationCanceledError.rawValue) {
+            } else if failure.domain == SUSparkleErrorDomain
+                && failure.code == Int(SUError.installationCanceledError.rawValue)
+            {
                 status = ""
             } else {
                 let cause = failure.userInfo[NSUnderlyingErrorKey] as? NSError ?? failure
-                status = cause.domain == NSURLErrorDomain && cause.code == NSURLErrorNotConnectedToInternet
+                status =
+                    cause.domain == NSURLErrorDomain && cause.code == NSURLErrorNotConnectedToInternet
                     ? L10n.text("app.update.offline") : L10n.text("app.update.failed")
             }
         }

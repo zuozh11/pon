@@ -13,7 +13,9 @@ struct GripCursor {
         guard vertical != nil else { return }
         if let seed, let live = read() {
             if seed == live { restore() }
-        } else if current() { restore() }
+        } else if current() {
+            restore()
+        }
     }
 
     mutating func ensure(
@@ -25,7 +27,9 @@ struct GripCursor {
             nextCheck = now + 1.0 / 120
             if let seed, let live = read() {
                 if seed == live { return }
-            } else if current() { return }
+            } else if current() {
+                return
+            }
         }
         install()
         self.vertical = vertical
@@ -51,8 +55,9 @@ struct GripFootprint: Equatable {
     }
 
     func local(to canvas: CGRect) -> CGRect {
-        CGRect(x: frame.minX - canvas.minX, y: canvas.maxY - frame.maxY,
-               width: frame.width, height: frame.height)
+        CGRect(
+            x: frame.minX - canvas.minX, y: canvas.maxY - frame.maxY,
+            width: frame.width, height: frame.height)
     }
 }
 
@@ -63,7 +68,10 @@ final class LiveGrip {
     private let panel = NSPanel(
         contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     enum State: CGFloat {
-        case hidden = 40, preview = 50, hover = 54, pressed = 62
+        case hidden = 40
+        case preview = 50
+        case hover = 54
+        case pressed = 62
     }
 
     private static let normalColor = NSColor(white: 241.0 / 255, alpha: 1).cgColor
@@ -110,9 +118,10 @@ final class LiveGrip {
         if burst?.smokeOnly == true { hide(animated: false) }
         let next = SeamArrival.Pair(split)
         destination = split.hintCenter
-        let regroup = group.map {
-            $0.targets.count != next.targets.count && SeamArrival.continuous($0, next)
-        } ?? false
+        let regroup =
+            group.map {
+                $0.targets.count != next.targets.count && SeamArrival.continuous($0, next)
+            } ?? false
         group = next
         if animated, !pressed, regroup {
             let origin = flip(panel.frame).center
@@ -125,9 +134,11 @@ final class LiveGrip {
                     guard let self, self.landing === timer else { return timer.invalidate() }
                     let t = min(1, (CACurrentMediaTime() - began) / 0.16)
                     let k = t * t * (3 - 2 * t)
-                    let p = CGPoint(x: origin.x + (self.destination.x - origin.x) * k,
-                                    y: origin.y + (self.destination.y - origin.y) * k)
-                    self.panel.setFrameOrigin(flip(CGRect(x: p.x - 130, y: p.y - 130, width: 260, height: 260)).origin)
+                    let p = CGPoint(
+                        x: origin.x + (self.destination.x - origin.x) * k,
+                        y: origin.y + (self.destination.y - origin.y) * k)
+                    self.panel.setFrameOrigin(
+                        flip(CGRect(x: p.x - 130, y: p.y - 130, width: 260, height: 260)).origin)
                     if t >= 1 {
                         timer.invalidate()
                         self.landing = nil
@@ -136,7 +147,9 @@ final class LiveGrip {
                 return place(origin, vertical: split.seam.vertical, pressed: pressed, animated: animated)
             }
         }
-        if landing == nil { place(destination, vertical: split.seam.vertical, pressed: pressed, animated: animated) }
+        if landing == nil {
+            place(destination, vertical: split.seam.vertical, pressed: pressed, animated: animated)
+        }
     }
 
     private func place(_ center: CGPoint, vertical: Bool, pressed: Bool, animated: Bool) {
@@ -262,8 +275,9 @@ final class LiveGrip {
             width: size.width, height: size.height)
         if state == .hover, let hoverInkChanged {
             let canvas = flip(panel.frame)
-            let ink = CGRect(x: canvas.minX + frame.minX, y: canvas.maxY - frame.maxY,
-                             width: frame.width, height: frame.height)
+            let ink = CGRect(
+                x: canvas.minX + frame.minX, y: canvas.maxY - frame.maxY,
+                width: frame.width, height: frame.height)
             hoverInkChanged(panel.alphaValue > 0 && !bar.isHidden ? GripFootprint(frame: ink) : nil)
         }
         let color = state == .pressed ? Self.pressedColor : Self.normalColor

@@ -22,8 +22,10 @@ struct NativeHintTracking {
                 previous = anchor
                 return false
             }
-            guard (confirmed > 0 && inward <= confirmed)
-                || (sign * (current - previous) >= 0 && inward <= 38) else { return false }
+            guard
+                (confirmed > 0 && inward <= confirmed)
+                    || (sign * (current - previous) >= 0 && inward <= 38)
+            else { return false }
             previous = current
             return true
         }
@@ -53,8 +55,9 @@ struct NativeHintTracking {
             // drawing. Keep the physical crossing and sampling limits intact.
             return (result - value) * inset > 0 ? result + inset : result
         }
-        return CGPoint(x: bounded(point.x, flushMin.x, flushMax.x, previewInset.dx),
-                       y: bounded(point.y, flushMin.y, flushMax.y, previewInset.dy))
+        return CGPoint(
+            x: bounded(point.x, flushMin.x, flushMax.x, previewInset.dx),
+            y: bounded(point.y, flushMin.y, flushMax.y, previewInset.dy))
     }
 
     func followsGrab(_ original: CGRect, press: CGPoint, point: CGPoint, now: TimeInterval) -> Bool {
@@ -94,8 +97,11 @@ struct NativeHintTracking {
             let gap = split.seam.contactGap(at: i)
             let leading = i < split.seam.split
             if split.previewOnly && gap == 1 {
-                if split.seam.vertical { previewInset.dx = leading ? -gap : gap }
-                else { previewInset.dy = leading ? -gap : gap }
+                if split.seam.vertical {
+                    previewInset.dx = leading ? -gap : gap
+                } else {
+                    previewInset.dy = leading ? -gap : gap
+                }
             }
             if split.seam.vertical {
                 if leading { flushMax.x = point.x + gap } else { flushMin.x = point.x - gap }
@@ -108,7 +114,8 @@ struct NativeHintTracking {
     @MainActor
     mutating func accept(
         _ frame: CGRect, at point: CGPoint, source: WindowTarget, seams: [VisibleSplit],
-        limit: CGFloat = SplitSeam.maximumGap(10), flushAnchor: CGPoint? = nil, now: TimeInterval = CACurrentMediaTime()
+        limit: CGFloat = SplitSeam.maximumGap(10), flushAnchor: CGPoint? = nil,
+        now: TimeInterval = CACurrentMediaTime()
     ) {
         observedAt = now
         lower = CGPoint(x: -CGFloat.infinity, y: -CGFloat.infinity)
@@ -124,9 +131,12 @@ struct NativeHintTracking {
             let gap = split.seam.contactGap(at: index)
             // A held edge consumes pointer travel. The prediction boundary
             // must stay at the same anchor even if the next read is late.
-            let held = gap == 0 || (gap == 1 && flushAnchor.map {
-                split.holdsFlushEdge(of: source, since: $0, from: $0, to: point, tolerance: 1)
-            } == true)
+            let held =
+                gap == 0
+                || (gap == 1
+                    && flushAnchor.map {
+                        split.holdsFlushEdge(of: source, since: $0, from: $0, to: point, tolerance: 1)
+                    } == true)
             if held {
                 if split.seam.vertical {
                     x = horizontal?.sign == sign ? horizontal : Hold(anchor: flushAnchor?.x ?? point.x, sign: sign)

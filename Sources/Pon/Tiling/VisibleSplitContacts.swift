@@ -18,8 +18,9 @@ extension VisibleSplit {
         let spacing = options.spacing
         let realLimit = SplitSeam.maximumGap(spacing)
         func probe(_ point: CGPoint, limit: CGFloat? = nil) -> VisibleSplit? {
-            at(point, windows: windows, screen: screen, options: options, workArea: workArea,
-               otherScreens: otherScreens, previewLimit: limit)
+            at(
+                point, windows: windows, screen: screen, options: options, workArea: workArea,
+                otherScreens: otherScreens, previewLimit: limit)
         }
         // While approaching on two axes, a third exposed tile can
         // justify a partial preview, never a connected grip.
@@ -49,16 +50,20 @@ extension VisibleSplit {
         var edges: [(match: VisibleSplit, direct: Bool)] = []
         for (otherIndex, other) in windows.enumerated() where otherIndex != index && other.target.canParticipate {
             let neighbor = other.frame.intersection(screen)
-            guard !neighbor.isEmpty, let point = SplitSeam.probe(
-                for: source, beside: neighbor, spacing: options.spacing, previewLimit: limit)
+            guard !neighbor.isEmpty,
+                let point = SplitSeam.probe(
+                    for: source, beside: neighbor, spacing: options.spacing, previewLimit: limit)
             else { continue }
             // A resolved chain already checked every exposed member. Do not
             // probe the same joined edge once more for each adjacent tile.
             let vertical = source.maxX <= neighbor.minX || neighbor.maxX <= source.minX
             if edges.contains(where: {
                 $0.direct && $0.match.seam.vertical == vertical && $0.match.targets.contains(other.target)
-            }) { continue }
-            let distant = includeApproach
+            }) {
+                continue
+            }
+            let distant =
+                includeApproach
                 && SplitSeam.probe(for: source, beside: neighbor, spacing: spacing) == nil
             var direct = distant ? nil : probe(point)
             // Retry only a covered midpoint of a nearby row. A normal
@@ -69,7 +74,8 @@ extension VisibleSplit {
                 pair.gap > 0, let opening = pair.bandBesideCover([cover.frame]),
                 let joined = probe(opening.center), joined.seam.vertical == vertical,
                 joined.widerCovers.contains(cover.frame), !joined.contains(point),
-                pair.bandBesideCover(joined.widerCovers) != nil {
+                pair.bandBesideCover(joined.widerCovers) != nil
+            {
                 direct = joined
             }
             let bound = distant ? (limit ?? realLimit) : realLimit
@@ -78,18 +84,22 @@ extension VisibleSplit {
                 let side = match.targets.firstIndex(of: target),
                 match.targets.contains(other.target)
             else { continue }
-            if direct == nil, (!distant || SplitSeam(source, neighbor, spacing: spacing, previewLimit: bound) == nil),
-                !completesT(match, beside: neighbor, limit: limit ?? realLimit) { continue }
+            if direct == nil, !distant || SplitSeam(source, neighbor, spacing: spacing, previewLimit: bound) == nil,
+                !completesT(match, beside: neighbor, limit: limit ?? realLimit)
+            {
+                continue
+            }
             match.previewOnly = direct == nil
             let leading = side < match.seam.split
             if let i = edges.firstIndex(where: { existing in
-                existing.match.seam.vertical == match.seam.vertical &&
-                    existing.match.targets.prefix(existing.match.seam.split).contains(target) == leading
+                existing.match.seam.vertical == match.seam.vertical
+                    && existing.match.targets.prefix(existing.match.seam.split).contains(target) == leading
             }) {
                 let old = edges[i].match
                 if edges[i].direct, direct == nil { continue }
-                if (direct != nil && !edges[i].direct) || match.seam.gap < old.seam.gap ||
-                    (match.seam.gap == old.seam.gap && match.targets.count > old.targets.count) {
+                if (direct != nil && !edges[i].direct) || match.seam.gap < old.seam.gap
+                    || (match.seam.gap == old.seam.gap && match.targets.count > old.targets.count)
+                {
                     edges[i] = (match, direct != nil)
                 }
             } else {
@@ -101,13 +111,15 @@ extension VisibleSplit {
             // A finished T has one shared grip. Grids still animate
             // only the moving row or column.
             guard split.targets.count > 2, !item.direct || split.targets.count != 3 else { return split }
-            let span = split.seam.vertical
+            let span =
+                split.seam.vertical
                 ? CGRect(x: screen.minX, y: source.minY, width: screen.width, height: source.height)
                 : CGRect(x: source.minX, y: screen.minY, width: source.width, height: screen.height)
             let region = span.intersection(split.region)
             guard !region.isEmpty, (split.seam.vertical ? region.height : region.width) >= 50 else { return nil }
-            return VisibleSplit(seam: split.seam, targets: split.targets, region: region, hitPadding: split.hitPadding,
-                                previewOnly: split.previewOnly)
+            return VisibleSplit(
+                seam: split.seam, targets: split.targets, region: region, hitPadding: split.hitPadding,
+                previewOnly: split.previewOnly)
         }
     }
 
@@ -118,8 +130,8 @@ extension VisibleSplit {
         let grip = CGRect(x: hintCenter.x - 3, y: hintCenter.y - 3, width: 6, height: 6)
         for (target, frame) in zip(targets, seam.frames) {
             guard let i = windows.firstIndex(where: { $0.target == target }),
-                  windows[i].frame.matchesPlacement(frame, tolerance: 6),
-                  !windows[..<i].contains(where: { !targets.contains($0.target) && $0.frame.intersects(grip) })
+                windows[i].frame.matchesPlacement(frame, tolerance: 6),
+                !windows[..<i].contains(where: { !targets.contains($0.target) && $0.frame.intersects(grip) })
             else { return false }
         }
         return true
@@ -136,8 +148,10 @@ extension VisibleSplit {
         for previous in held {
             guard let i = previous.targets.firstIndex(of: source.target) else { continue }
             let leading = i < previous.seam.split
-            let peers = leading ? previous.targets.dropFirst(previous.seam.split)
-                                : previous.targets.prefix(previous.seam.split)
+            let peers =
+                leading
+                ? previous.targets.dropFirst(previous.seam.split)
+                : previous.targets.prefix(previous.seam.split)
             for target in peers {
                 guard let peer = windows.first(where: { $0.target == target })?.frame else { continue }
                 let overlap = rect.intersection(peer)
@@ -163,10 +177,14 @@ extension SplitSeam {
     func bandBesideCover(_ covers: [CGRect]) -> CGRect? {
         let span = strip
         guard let cover = covers.first(where: { $0.contains(span.center) }) else { return nil }
-        let before = vertical ? CGPoint(x: span.midX, y: cover.minY - 1)
-                              : CGPoint(x: cover.minX - 1, y: span.midY)
-        let after = vertical ? CGPoint(x: span.midX, y: cover.maxY + 1)
-                             : CGPoint(x: cover.maxX + 1, y: span.midY)
+        let before =
+            vertical
+            ? CGPoint(x: span.midX, y: cover.minY - 1)
+            : CGPoint(x: cover.minX - 1, y: span.midY)
+        let after =
+            vertical
+            ? CGPoint(x: span.midX, y: cover.maxY + 1)
+            : CGPoint(x: cover.maxX + 1, y: span.midY)
         return exposedStrip(at: before, covers: covers) ?? exposedStrip(at: after, covers: covers)
     }
 }

@@ -74,7 +74,8 @@ final class AXFrameApplier: @unchecked Sendable {
         } else {
             // AXWindow already verified that the standard window is movable.
             var resizable = DarwinBoolean(false)
-            guard AXUIElementIsAttributeSettable(window.element, kAXSizeAttribute as CFString, &resizable) == .success
+            guard
+                AXUIElementIsAttributeSettable(window.element, kAXSizeAttribute as CFString, &resizable) == .success
             else { return nil }
             target = resizable.boolValue ? zone : .move
         }
@@ -84,11 +85,13 @@ final class AXFrameApplier: @unchecked Sendable {
         geometry = DragGeometry(target: target, frame: window.frame, press: point, displays: displays)
     }
 
-    static func begin(at point: CGPoint, displays: [DragDisplay], center: CGFloat = 0.25,
-                      locate: @escaping @Sendable (CGPoint, DispatchTime) -> AXWindow? = {
-                          AXWindow.locate($0, deadline: $1)
-                      },
-                      onTimeout: () -> Void) -> AXFrameApplier? {
+    static func begin(
+        at point: CGPoint, displays: [DragDisplay], center: CGFloat = 0.25,
+        locate: @escaping @Sendable (CGPoint, DispatchTime) -> AXWindow? = {
+            AXWindow.locate($0, deadline: $1)
+        },
+        onTimeout: () -> Void
+    ) -> AXFrameApplier? {
         let deadline = DispatchTime.now() + .milliseconds(35)
         let result = OSAllocatedUnfairLock<AXFrameApplier?>(initialState: nil)
         let work = DispatchWorkItem {
@@ -97,14 +100,18 @@ final class AXFrameApplier: @unchecked Sendable {
             else { return }
             result.withLock { $0 = drag }
             guard drag.target == ResizeTarget(column: .end, row: .middle),
-                let mapping = NativeResize(target: drag.target, frame: drag.initial, press: point,
-                                           displays: displays.map(\.workArea)) else { return }
+                let mapping = NativeResize(
+                    target: drag.target, frame: drag.initial, press: point,
+                    displays: displays.map(\.workArea))
+            else { return }
             // Optional hit testing never extends the press wait. Use the
             // native rim only if it is clear before the first drag.
             let until = min(deadline, DispatchTime.now() + .milliseconds(6))
             queue.async {
-                guard let element = drag.window, AXWindow.clearRightGrip(on: element, at: mapping.anchor, deadline: until),
-                    DispatchTime.now() < until else { return }
+                guard let element = drag.window,
+                    AXWindow.clearRightGrip(on: element, at: mapping.anchor, deadline: until),
+                    DispatchTime.now() < until
+                else { return }
                 drag.rightGripClear.withLock { $0 = true }
             }
         }
@@ -273,7 +280,8 @@ final class AXFrameApplier: @unchecked Sendable {
         // pointer reverses or the app allows the origin to move again.
         if let blocked = rejectedAnchor, resized.origin == actual.origin,
             (blocked.x - resized.minX) * (origin.x - blocked.x) >= 0,
-            (blocked.y - resized.minY) * (origin.y - blocked.y) >= 0 {
+            (blocked.y - resized.minY) * (origin.y - blocked.y) >= 0
+        {
             rejectedAnchor = origin
             return resized
         }

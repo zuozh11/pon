@@ -97,7 +97,8 @@ struct TourPlayer: View {
             while elapsed < duration {
                 do { try await Task.sleep(for: .milliseconds(17)) } catch { return }
                 guard !Task.isCancelled, generation == state.generation, state.playing else { return }
-                ticker.position = TourPosition(generation: generation, seconds: ProcessInfo.processInfo.systemUptime - start)
+                ticker.position = TourPosition(
+                    generation: generation, seconds: ProcessInfo.processInfo.systemUptime - start)
             }
             guard !Task.isCancelled, generation == state.generation, state.playing else { return }
             lesson = state.finish(lesson)
@@ -107,13 +108,16 @@ struct TourPlayer: View {
     private func artwork(_ configuration: Preferences, fraction: Double) -> some View {
         GeometryReader { proxy in
             let viewport = StudioViewport(proxy.size)
-            let frame = lesson.frame(at: still ? lesson.stillFrame : fraction, options: configuration,
-                                     heightScale: viewport.heightScale)
-            StudioArtwork(pane: lesson.destination, scene: frame, options: configuration, grabbing: false,
-                          heightScale: viewport.heightScale)
-                .scaleEffect(viewport.scale, anchor: .topLeading)
-                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-                .overlay(alignment: .bottom) { StudioKeystrokes(keys: frame.keys) }
+            let frame = lesson.frame(
+                at: still ? lesson.stillFrame : fraction, options: configuration,
+                heightScale: viewport.heightScale)
+            StudioArtwork(
+                pane: lesson.destination, scene: frame, options: configuration, grabbing: false,
+                heightScale: viewport.heightScale
+            )
+            .scaleEffect(viewport.scale, anchor: .topLeading)
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .overlay(alignment: .bottom) { StudioKeystrokes(keys: frame.keys) }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -126,12 +130,15 @@ struct TourPlayer: View {
             }
             if !still {
                 Button(action: play) {
-                    Image(systemName: state.practicing ? "arrow.counterclockwise" : state.playing ? "pause.fill" : "play.fill")
-                        .font(.system(size: 12, weight: .bold))
-                        .frame(width: 28, height: 28)
-                        .foregroundStyle(options.tint.onFill)
-                        .background(options.tint.fill, in: Circle())
-                        .contentShape(Circle())
+                    Image(
+                        systemName: state.practicing
+                            ? "arrow.counterclockwise" : state.playing ? "pause.fill" : "play.fill"
+                    )
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 28, height: 28)
+                    .foregroundStyle(options.tint.onFill)
+                    .background(options.tint.fill, in: Circle())
+                    .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .help(controlTitle)
@@ -140,14 +147,18 @@ struct TourPlayer: View {
             tool("forward.end.fill", L10n.text("settings.tour.next")) { show(lesson.next ?? .handle) }
             HStack(spacing: 3) {
                 ForEach(OverviewLesson.allCases, id: \.self) { item in
-                    Button { show(item) } label: {
+                    Button {
+                        show(item)
+                    } label: {
                         Capsule().fill(.primary.opacity(0.13))
                             .overlay(alignment: .leading) {
                                 GeometryReader { proxy in
                                     if item == lesson && !still {
                                         TourTick(clock: ticker, state: state) { time in
                                             Capsule().fill(options.tint.fill)
-                                                .frame(width: proxy.size.width * min(1, max(0.06, time / item.seconds)))
+                                                .frame(
+                                                    width: proxy.size.width * min(1, max(0.06, time / item.seconds))
+                                                )
                                         }
                                     } else if item.rawValue <= lesson.rawValue {
                                         Capsule().fill(options.tint.fill)

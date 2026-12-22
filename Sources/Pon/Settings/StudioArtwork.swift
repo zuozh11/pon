@@ -57,7 +57,8 @@ struct StudioArtwork: View {
                 miniWindow(.init(item.id, item.frame.applying(vertical)))
             }
             if pane == .motion, scene.handle == nil || scene.zone != nil,
-               let item = scene.windows.first(where: { $0.id == scene.focused }) ?? scene.windows.first {
+                let item = scene.windows.first(where: { $0.id == scene.focused }) ?? scene.windows.first
+            {
                 grid(item.frame.applying(vertical))
             }
             if let preview = scene.preview {
@@ -68,12 +69,14 @@ struct StudioArtwork: View {
             }
             if let shelf = scene.shelf {
                 let size = shelf.visible ? shelf.frame.size : shelf.compact.size
-                ShelfExample(shelf: shelf, tint: options.tint.color, animated: options.animate && !reduced,
-                             visualSize: scene.shelfSize, selection: scene.slot)
-                    .frame(width: size.width, height: size.height)
-                    .scaleEffect(0.5)
-                    .position(x: shelf.frame.midX / 2, y: size.height / 4)
-                    .allowsHitTesting(false)
+                ShelfExample(
+                    shelf: shelf, tint: options.tint.color, animated: options.animate && !reduced,
+                    visualSize: scene.shelfSize, selection: scene.slot
+                )
+                .frame(width: size.width, height: size.height)
+                .scaleEffect(0.5)
+                .position(x: shelf.frame.midX / 2, y: size.height / 4)
+                .allowsHitTesting(false)
             }
             if options.divider, let handle = scene.handle {
                 if options.animate, !reduced, let elapsed = scene.ponElapsed {
@@ -86,8 +89,10 @@ struct StudioArtwork: View {
                         .position(handle.applying(vertical))
                 }
             } else if options.divider, options.animate, !reduced, let center = scene.smokeCenter,
-                      let elapsed = scene.ponElapsed {
-                StudioBurst(elapsed: elapsed, tint: options.tint.color, smokeOnly: true).position(center.applying(vertical))
+                let elapsed = scene.ponElapsed
+            {
+                StudioBurst(elapsed: elapsed, tint: options.tint.color, smokeOnly: true).position(
+                    center.applying(vertical))
             }
             if let point = scene.pointer { pointer(point.applying(vertical)) }
         }
@@ -149,8 +154,9 @@ struct StudioArtwork: View {
             ForEach(MissionMarks.Corner.allCases, id: \.self) { corner in
                 if let frame = frames[corner] {
                     Path(corner.path(in: frame))
-                        .stroke(current ? accent : Color(nsColor: MissionMarks.previousColor),
-                                lineWidth: MissionMarks.Corner.stroke)
+                        .stroke(
+                            current ? accent : Color(nsColor: MissionMarks.previousColor),
+                            lineWidth: MissionMarks.Corner.stroke)
                 }
             }
         }
@@ -171,8 +177,10 @@ struct StudioArtwork: View {
             .font(.system(size: size * 0.62, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background((id == .writing ? Color.orange : id == .gallery ? Color.blue : Color.pink).gradient,
-                        in: RoundedRectangle(cornerRadius: size * 0.24))
+            .background(
+                (id == .writing ? Color.orange : id == .gallery ? Color.blue : Color.pink).gradient,
+                in: RoundedRectangle(cornerRadius: size * 0.24)
+            )
             .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
     }
 
@@ -186,8 +194,11 @@ struct StudioArtwork: View {
                 if selected || options.grid {
                     Rectangle()
                         .fill(selected ? accent.opacity(0.36) : .black.opacity(0.04))
-                        .overlay(Rectangle().strokeBorder(selected ? accent : .primary.opacity(0.18),
-                                                         lineWidth: selected ? 2 : 0.5))
+                        .overlay(
+                            Rectangle().strokeBorder(
+                                selected ? accent : .primary.opacity(0.18),
+                                lineWidth: selected ? 2 : 0.5)
+                        )
                         .box(frame)
                 }
             }
@@ -223,14 +234,14 @@ struct StudioArtwork: View {
     }
 }
 
-private extension View {
-    func box(_ rect: CGRect) -> some View {
+extension View {
+    fileprivate func box(_ rect: CGRect) -> some View {
         frame(width: rect.width, height: rect.height).position(x: rect.midX, y: rect.midY)
     }
 }
 
-private extension MiniWindow.Kind {
-    var name: String {
+extension MiniWindow.Kind {
+    fileprivate var name: String {
         switch self {
         case .writing: L10n.text("gestures.film.notes")
         case .gallery: L10n.text("gestures.film.photos")
@@ -239,8 +250,8 @@ private extension MiniWindow.Kind {
     }
 }
 
-private extension ResizeTarget {
-    var symbol: String {
+extension ResizeTarget {
+    fileprivate var symbol: String {
         switch (column, row) {
         case (.middle, .middle): "arrow.up.and.down.and.arrow.left.and.right"
         case (.middle, _): "arrow.up.and.down"

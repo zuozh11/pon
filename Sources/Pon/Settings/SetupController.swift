@@ -86,7 +86,8 @@ final class SetupController: NSObject, NSWindowDelegate {
         if model.flow.phase == .confirmed { confirm() }
         if !tracking && !protected && model.flow.step == .previews && !model.flow.inspecting
             && model.flow.phase == .guide && desktop.interactive && inSystemSettings
-            && CACurrentMediaTime() >= nextAnchor {
+            && CACurrentMediaTime() >= nextAnchor
+        {
             nextAnchor = CACurrentMediaTime() + 1
             if SetupAnchor.showsRecordingPane() { beginTracking() }
         }

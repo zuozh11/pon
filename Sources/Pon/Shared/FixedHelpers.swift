@@ -60,14 +60,19 @@ struct FixedHelpers {
         // An unlisted helper needs a successful AX lookup. Only an entirely
         // identified application window list and two independent, positive
         // window hits can establish a compositor-only surface.
-        func permits(listed: Set<WindowTarget>?, fixed: (WindowTarget) -> Bool,
-                     hit: (CGPoint) -> WindowTarget?) -> Bool {
+        func permits(
+            listed: Set<WindowTarget>?, fixed: (WindowTarget) -> Bool,
+            hit: (CGPoint) -> WindowTarget?
+        ) -> Bool {
             guard let listed, listed.contains(back),
-                  controls.allSatisfy({ listed.contains($0.target) && fixed($0.target) }) else { return false }
+                controls.allSatisfy({ listed.contains($0.target) && fixed($0.target) })
+            else { return false }
             if listed.contains(front) { return fixed(front) }
-            let probes = [frame.center,
-                          CGPoint(x: frame.midX, y: frame.minY + min(22, frame.height * 0.2)),
-                          CGPoint(x: frame.maxX - min(24, frame.width * 0.2), y: frame.midY)]
+            let probes = [
+                frame.center,
+                CGPoint(x: frame.midX, y: frame.minY + min(22, frame.height * 0.2)),
+                CGPoint(x: frame.maxX - min(24, frame.width * 0.2), y: frame.midY),
+            ]
             var confirmed = 0
             for point in probes where !controls.contains(where: { $0.frame.contains(point) }) {
                 guard hit(point) == back else { return false }
@@ -81,7 +86,8 @@ struct FixedHelpers {
         // Only refresh the geometry of the original, still ordered group.
         func verifyMoving() -> Bool {
             guard let current = Pair.candidate(front, in: WindowTarget.visible()),
-                  sameMembers(as: current) else { return false }
+                sameMembers(as: current)
+            else { return false }
             return current.verify()
         }
 
@@ -89,18 +95,24 @@ struct FixedHelpers {
         func selectedLayers(in windows: [WindowStack.Surface]) -> Pair? {
             let members = Set([front, back] + controls.map(\.target))
             guard let current = Pair.candidate(front, in: windows.filter { members.contains($0.target) }),
-                  sameMembers(as: current) else { return nil }
+                sameMembers(as: current)
+            else { return nil }
             return current
         }
 
         func verify(window: Window, at released: CGRect) -> Bool {
             guard let current = selectedLayers(in: WindowTarget.visible()),
-                  current.frame == released else { return false }
+                current.frame == released
+            else { return false }
             return current.verify(window: window)
         }
 
-        func verify(window: Window? = nil, press: CGPoint? = nil, deadline: DispatchTime = .now() + .milliseconds(190)) -> Bool {
-            guard SystemWindow.supportsNumbers, front.pid != getpid(), DispatchTime.now() < deadline else { return false }
+        func verify(
+            window: Window? = nil, press: CGPoint? = nil, deadline: DispatchTime = .now() + .milliseconds(190)
+        ) -> Bool {
+            guard SystemWindow.supportsNumbers, front.pid != getpid(), DispatchTime.now() < deadline else {
+                return false
+            }
             let app = SystemWindow.application(front.pid)
             guard let list = attribute(app, kAXWindowsAttribute) as? [AXUIElement] else { return false }
             var elements: [WindowTarget: AXUIElement] = [:]
@@ -115,30 +127,38 @@ struct FixedHelpers {
                 elements[id] = item
             }
             guard complete || elements[front] != nil, let standard = elements[back],
-                  attribute(standard, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole,
-                  let resolved = window ?? Window(element: standard), resolved.target == back,
-                  CFEqual(resolved.element, standard) else { return false }
+                attribute(standard, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole,
+                let resolved = window ?? Window(element: standard), resolved.target == back,
+                CFEqual(resolved.element, standard)
+            else { return false }
             if elements[front] == nil {
-                guard resolved.frame == frame, front.presentedFrame == frame, back.presentedFrame == frame else { return false }
+                guard resolved.frame == frame, front.presentedFrame == frame, back.presentedFrame == frame else {
+                    return false
+                }
             }
             func hit(_ point: CGPoint) -> WindowTarget? {
                 var element: AXUIElement?
                 guard DispatchTime.now() < deadline,
-                      AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &element) == .success,
-                      let element else { return nil }
+                    AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &element) == .success,
+                    let element
+                else { return nil }
                 AXUIElementSetMessagingTimeout(element, 0.05)
-                let owner = element.element(kAXWindowAttribute) ?? element.element(kAXTopLevelUIElementAttribute) ?? element
+                let owner =
+                    element.element(kAXWindowAttribute) ?? element.element(kAXTopLevelUIElementAttribute) ?? element
                 guard CFEqual(owner, standard) else { return nil }
                 return WindowTarget(owner)
             }
             if elements[front] == nil, let press, hit(press) != back { return false }
-            let allowed = permits(listed: Set(elements.keys), fixed: { id in
-                guard DispatchTime.now() < deadline, let item = elements[id],
-                      attribute(item, kAXSubroleAttribute) as? String == kAXUnknownSubrole else { return false }
-                var writable = DarwinBoolean(false)
-                return AXUIElementIsAttributeSettable(item, kAXSizeAttribute as CFString, &writable) == .success
-                    && !writable.boolValue
-            }, hit: hit)
+            let allowed = permits(
+                listed: Set(elements.keys),
+                fixed: { id in
+                    guard DispatchTime.now() < deadline, let item = elements[id],
+                        attribute(item, kAXSubroleAttribute) as? String == kAXUnknownSubrole
+                    else { return false }
+                    var writable = DarwinBoolean(false)
+                    return AXUIElementIsAttributeSettable(item, kAXSizeAttribute as CFString, &writable) == .success
+                        && !writable.boolValue
+                }, hit: hit)
             return allowed && DispatchTime.now() < deadline
         }
     }

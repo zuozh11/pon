@@ -1,7 +1,7 @@
 import AppKit
-import PonLayout
 import CoreImage
 import ImageIO
+import PonLayout
 
 /// Only the decoded wallpaper survives an overview. Never sample the desktop or application windows.
 @MainActor
@@ -22,9 +22,10 @@ final class MissionBackdrop {
             let scale = max(frame.width / CGFloat(image.width), frame.height / CGFloat(image.height))
             let w = CGFloat(image.width) * scale
             let h = CGFloat(image.height) * scale
-            return CGRect(x: (tile.minX + (w - frame.width) / 2) / w,
-                          y: (tile.minY + (h - frame.height) / 2) / h,
-                          width: tile.width / w, height: tile.height / h)
+            return CGRect(
+                x: (tile.minX + (w - frame.width) / 2) / w,
+                y: (tile.minY + (h - frame.height) / 2) / h,
+                width: tile.width / w, height: tile.height / h)
         }
     }
 
@@ -60,7 +61,8 @@ final class MissionBackdrop {
             for window in windows {
                 AXUIElementSetMessagingTimeout(window, 0.035)
                 guard let target = WindowTarget(window), target.pid == pid, targets.contains(target),
-                    let frame = window.frame, frame.isUsable else { continue }
+                    let frame = window.frame, frame.isUsable
+                else { continue }
                 frames[target] = frame
             }
         }
@@ -79,7 +81,8 @@ final class MissionBackdrop {
         participants[id] = targets
         // Never query our SwiftUI hierarchy from the background AX worker.
         if let local = SettingsWindow.visibleTarget, targets.contains(local),
-            let window = SettingsWindow.window(for: local) {
+            let window = SettingsWindow.window(for: local)
+        {
             originalFrames[local] = flip(window.frame)
         }
         let missing = targets.subtracting(order)
@@ -124,8 +127,10 @@ final class MissionBackdrop {
         return (frames, weights())
     }
 
-    init(stack: [(target: WindowTarget, frame: CGRect)], liveOrder: [WindowTarget], front: WindowTarget?,
-         verifyFrames: Bool) {
+    init(
+        stack: [(target: WindowTarget, frame: CGRect)], liveOrder: [WindowTarget], front: WindowTarget?,
+        verifyFrames: Bool
+    ) {
         self.verifyFrames = verifyFrames
         originalFrames = Dictionary(stack.map { ($0.target, $0.frame) }, uniquingKeysWith: { first, _ in first })
         var seen = Set<WindowTarget>()
@@ -144,7 +149,8 @@ final class MissionBackdrop {
             let cached = Self.textures[id]
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 guard self != nil else { return }
-                let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+                let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey])
+                    .contentModificationDate
                 let image: CGImage
                 if let cached, cached.url == url, cached.size == frame.size, cached.modified == modified {
                     image = cached.image
@@ -170,12 +176,14 @@ final class MissionBackdrop {
         // Dynamic wallpaper frames and unknown scale modes cannot be aligned reliably.
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
             CGImageSourceGetCount(source) == 1,
-            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: Int(max(size.width, size.height)),
-                kCGImageSourceShouldCacheImmediately: true,
-            ] as CFDictionary)
+            let image = CGImageSourceCreateThumbnailAtIndex(
+                source, 0,
+                [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: Int(max(size.width, size.height)),
+                    kCGImageSourceShouldCacheImmediately: true,
+                ] as CFDictionary)
         else { return nil }
         // Filter the full wallpaper once, with clamped edges so adjacent crops have no seams.
         let input = CIImage(cgImage: image)

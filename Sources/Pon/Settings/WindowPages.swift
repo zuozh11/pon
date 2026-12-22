@@ -58,7 +58,8 @@ struct WindowPage: View {
     private var motion: some View {
         Surface {
             VStack(alignment: .leading, spacing: 0) {
-                LineItem(L10n.text("gestures.move.keys"), L10n.text("gestures.move.keys.detail"), demo: demo(.keys)) {
+                LineItem(L10n.text("gestures.move.keys"), L10n.text("gestures.move.keys.detail"), demo: demo(.keys))
+                {
                     ModifierButtons(selection: $settings.options.dragModifiers)
                 }
                 if let warning = modifierWarning {
@@ -70,7 +71,9 @@ struct WindowPage: View {
                     L10n.text("gestures.move.grid"), L10n.text("gestures.move.grid.detail"),
                     demo: demo(.grid), $settings.options.grid)
                 Rule()
-                LineItem(L10n.text("gestures.move.center"), L10n.text("gestures.move.center.detail"), demo: demo(.center)) {
+                LineItem(
+                    L10n.text("gestures.move.center"), L10n.text("gestures.move.center.detail"), demo: demo(.center)
+                ) {
                     ValueSlider(
                         amount: $settings.options.centerFraction, range: 0.15...0.50, step: 0.05,
                         label: L10n.text("gestures.move.center"), unit: .percent,
@@ -115,8 +118,12 @@ struct WindowPage: View {
                 if settings.options.quickIsland {
                     Rule()
                     ChoiceCards(title: L10n.text("gestures.tile.fill")) {
-                        fill(.single, "macwindow", L10n.text("gestures.tile.single"), L10n.text("gestures.tile.fill.single"))
-                        fill(.assisted, "sparkles", L10n.text("gestures.tile.auto"), L10n.text("gestures.tile.fill.detail"))
+                        fill(
+                            .single, "macwindow", L10n.text("gestures.tile.single"),
+                            L10n.text("gestures.tile.fill.single"))
+                        fill(
+                            .assisted, "sparkles", L10n.text("gestures.tile.auto"),
+                            L10n.text("gestures.tile.fill.detail"))
                     }
                 }
             }
@@ -148,8 +155,12 @@ struct WindowPage: View {
             VStack(spacing: 0) {
                 if settings.options.commandTab && !settings.desktop.stageManager {
                     ChoiceCards(title: L10n.text("gestures.mission.quick")) {
-                        quickSwitch(false, "clock", L10n.text("gestures.mission.recent"), L10n.text("gestures.mission.quick.recent"))
-                        quickSwitch(true, "rectangle.on.rectangle", L10n.text("gestures.mission.covered"), L10n.text("gestures.mission.quick.covered"))
+                        quickSwitch(
+                            false, "clock", L10n.text("gestures.mission.recent"),
+                            L10n.text("gestures.mission.quick.recent"))
+                        quickSwitch(
+                            true, "rectangle.on.rectangle", L10n.text("gestures.mission.covered"),
+                            L10n.text("gestures.mission.quick.covered"))
                     }
                     if settings.options.smartFocus && !settings.options.smartQuickSwitch {
                         Footnote(L10n.text("gestures.mission.quick.recommend"), symbol: "lightbulb")
@@ -202,9 +213,13 @@ struct WindowPage: View {
         }
     }
 
-    private func fill(_ mode: Preferences.IslandMode, _ icon: String, _ title: String, _ detail: String) -> some View {
-        ChoiceCard(title: title, detail: detail, symbol: icon, demo: demo(.fill(mode)),
-                   selected: settings.options.islandMode == mode) {
+    private func fill(_ mode: Preferences.IslandMode, _ icon: String, _ title: String, _ detail: String)
+        -> some View
+    {
+        ChoiceCard(
+            title: title, detail: detail, symbol: icon, demo: demo(.fill(mode)),
+            selected: settings.options.islandMode == mode
+        ) {
             settings.options.islandMode = mode
         }
     }
@@ -213,8 +228,10 @@ struct WindowPage: View {
         // Preview both outcomes, ending on this card without changing the user's choice.
         var sample = settings.options
         sample.smartQuickSwitch = covered
-        return ChoiceCard(title: title, detail: detail, symbol: icon, demo: WindowDemo(topic: .quick, options: sample),
-                          selected: settings.options.smartQuickSwitch == covered) {
+        return ChoiceCard(
+            title: title, detail: detail, symbol: icon, demo: WindowDemo(topic: .quick, options: sample),
+            selected: settings.options.smartQuickSwitch == covered
+        ) {
             settings.options.smartQuickSwitch = covered
         }
     }
@@ -253,8 +270,10 @@ private struct ModifierButtons: View {
                     .foregroundStyle(selected ? tint.onFill : .primary)
                     .padding(.horizontal, 9)
                     .frame(minWidth: 42, minHeight: 29)
-                    .background(selected ? tint.fill : Color.primary.opacity(0.065),
-                                in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .background(
+                        selected ? tint.fill : Color.primary.opacity(0.065),
+                        in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    )
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

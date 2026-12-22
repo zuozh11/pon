@@ -35,7 +35,8 @@ final class OverviewActions {
         let target =
             settings.options.closeControls && !SystemWindow.secureInput
             ? snapshot.cross(at: MainLoop.pointer, previous: cross) : nil
-        if let target, !snapshot.helpers.pending.contains(target.target), target.target.allowsOverview(settings.options, settings: SettingsWindow.visibleTarget),
+        if let target, !snapshot.helpers.pending.contains(target.target),
+            target.target.allowsOverview(settings.options, settings: SettingsWindow.visibleTarget),
             min(target.frame.width, target.frame.height) >= 18
         {
             cross = target
@@ -71,7 +72,9 @@ final class OverviewActions {
             closing: closing, actionable: enabled && !repeated, knownVisible: knownVisible || recent != nil,
             present: OverviewSnapshot.isPresent(), snapshot: recent ?? OverviewSnapshot.read()
         ) { snapshot in
-            if let item = snapshot.hovered(MainLoop.pointer, exact: true), !snapshot.helpers.pending.contains(item.target) {
+            if let item = snapshot.hovered(MainLoop.pointer, exact: true),
+                !snapshot.helpers.pending.contains(item.target)
+            {
                 request(item, quit: code == 12, click: false)
             }
         }
@@ -107,8 +110,10 @@ final class OverviewActions {
             self.pending = nil
             let options = self.settings.options
             let enabled = quit ? options.quitShortcut : (click ? options.closeControls : options.closeShortcut)
-            guard self.settings.running, options.hasOverview, enabled, AXIsProcessTrusted(), !SystemWindow.secureInput,
-                item.target.allowsOverview(self.settings.options, settings: SettingsWindow.visibleTarget, quit: quit)
+            guard self.settings.running, options.hasOverview, enabled, AXIsProcessTrusted(),
+                !SystemWindow.secureInput,
+                item.target.allowsOverview(
+                    self.settings.options, settings: SettingsWindow.visibleTarget, quit: quit)
             else { return }
             if item.target.pid == getpid() {
                 guard !quit, self.stillPointedAt(item, click: click),

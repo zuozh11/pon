@@ -1,6 +1,6 @@
 import AppKit
-import PonLayout
 import ColorSync
+import PonLayout
 
 // Public CG window rows include the complete frame but no managed display.
 // Resolve this read-only query optionally, only for ambiguous normal windows.
@@ -9,17 +9,21 @@ enum FocusDisplay {
     private typealias CopyDisplay = @convention(c) (Int32, CGWindowID) -> Unmanaged<CFString>?
     private static let connection = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "SLSMainConnectionID")
         .map { unsafeBitCast($0, to: Connection.self) }
-    private static let copyDisplay = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "SLSCopyManagedDisplayForWindow")
-        .map { unsafeBitCast($0, to: CopyDisplay.self) }
+    private static let copyDisplay = dlsym(
+        UnsafeMutableRawPointer(bitPattern: -2), "SLSCopyManagedDisplayForWindow"
+    )
+    .map { unsafeBitCast($0, to: CopyDisplay.self) }
 
     static func owner(of number: CGWindowID) -> CGDirectDisplayID? {
         guard number != 0, let connection, let copyDisplay,
             let name = copyDisplay(connection(), number)?.takeRetainedValue(),
             CFGetTypeID(name) == CFStringGetTypeID(), UUID(uuidString: name as String) != nil,
-            let uuid = CFUUIDCreateFromString(nil, name) else { return nil }
+            let uuid = CFUUIDCreateFromString(nil, name)
+        else { return nil }
         let id = CGDisplayGetDisplayIDFromUUID(uuid)
         guard id != 0, let actual = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue(),
-            CFEqual(uuid, actual) else { return nil }
+            CFEqual(uuid, actual)
+        else { return nil }
         return id
     }
 }
@@ -45,8 +49,10 @@ struct FocusStack: Sendable {
             content = bounds.divided(atDistance: max(0, top - bounds.minY), from: .minYEdge).remainder
         }
 
-        static func visible(_ frame: CGRect, separate: [Screen],
-                            managed: () -> CGDirectDisplayID? = { nil }) -> CGRect {
+        static func visible(
+            _ frame: CGRect, separate: [Screen],
+            managed: () -> CGDirectDisplayID? = { nil }
+        ) -> CGRect {
             guard !separate.isEmpty else { return frame }
             let candidates = separate.filter { $0.bounds.intersects(frame) }
             guard let first = candidates.first else { return .null }
@@ -57,7 +63,8 @@ struct FocusStack: Sendable {
                 return frame.intersection(owner.content)
             }
             let fallback = candidates.max {
-                let a = $0.bounds.intersection(frame), b = $1.bounds.intersection(frame)
+                let a = $0.bounds.intersection(frame)
+                let b = $1.bounds.intersection(frame)
                 return a.width * a.height < b.width * b.height
             }
             return frame.intersection((fallback ?? first).content)
@@ -110,15 +117,17 @@ struct FocusStack: Sendable {
         guard let front = entry(from: previous, to: point), front.allowsOverview(options, settings: settings)
         else { return nil }
         guard let index = windows.firstIndex(where: { $0.target == front }),
-              let next = windows.dropFirst(index + 1).first(where: { $0.area.contains(point) }),
-              next.level == 0, next.target.pid == front.pid else { return front }
+            let next = windows.dropFirst(index + 1).first(where: { $0.area.contains(point) }),
+            next.level == 0, next.target.pid == front.pid
+        else { return front }
         let stack = windows.map { ($0.target, $0.frame) }
         guard let pair = FixedHelpers.Pair.candidate(in: stack, at: index) else {
             // A third surface between same-frame windows remains a cover.
             return next.frame == windows[index].frame ? nil : front
         }
         guard pair.back == next.target, pair.accepts(point),
-              windows[(index + 1)...(index + pair.controls.count + 1)].allSatisfy({ $0.level == 0 }) else { return nil }
+            windows[(index + 1)...(index + pair.controls.count + 1)].allSatisfy({ $0.level == 0 })
+        else { return nil }
         let verified: Bool
         if let verifyOverlay {
             verified = verifyOverlay(front, next.target, point)
@@ -152,9 +161,11 @@ struct FocusStack: Sendable {
     static func read(ignoring overlays: Set<CGWindowID>, display: CGRect, separate: [Screen]) -> Self {
         let windows: [Surface] = WindowStack.read(includeFloating: true) { row in
             guard !overlays.contains(row.target.number) else { return nil }
-            let visible = row.level == 0 ? Screen.visible(row.frame, separate: separate) {
-                FocusDisplay.owner(of: row.target.number)
-            } : row.frame
+            let visible =
+                row.level == 0
+                ? Screen.visible(row.frame, separate: separate) {
+                    FocusDisplay.owner(of: row.target.number)
+                } : row.frame
             return Surface(target: row.target, frame: row.frame, level: row.level, visible: visible)
         }
         return Self(windows: windows, display: display)
@@ -165,7 +176,9 @@ struct FocusStack: Sendable {
     func checkingSystemLayer(
         at point: CGPoint, bounds: CGRect,
         systemOwner: @escaping @MainActor @Sendable (WindowTarget) -> Bool = WindowStack.systemOwner,
-        hit: @escaping @MainActor @Sendable (CGPoint) -> CGWindowID? = { CGWindowID(exactly: WindowStack.top(at: $0)) }
+        hit: @escaping @MainActor @Sendable (CGPoint) -> CGWindowID? = {
+            CGWindowID(exactly: WindowStack.top(at: $0))
+        }
     ) async -> Self {
         let dock = Int(CGWindowLevelForKey(.dockWindow))
         let layers: [WindowTarget.Floating] = windows.compactMap {
@@ -177,8 +190,9 @@ struct FocusStack: Sendable {
         let stack = ordinary.map { (target: $0.target, frame: $0.frame) }
         let clipped = Dictionary(ordinary.map { ($0.target, $0.area) }, uniquingKeysWith: { first, _ in first })
         let blocked = await MainActor.run {
-            WindowStack.blockingLayers(layers, screens: [bounds], windows: stack, clipped: clipped,
-                                       point: point, systemOwner: systemOwner, hit: hit)
+            WindowStack.blockingLayers(
+                layers, screens: [bounds], windows: stack, clipped: clipped,
+                point: point, systemOwner: systemOwner, hit: hit)
         }
         guard blocked.isEmpty else { return self }
         let ignored = Set(layers.map(\.target))
@@ -277,24 +291,29 @@ final class SmartFocus {
             guard let hub, token == input.generation, hub.canSmartFocus else { return }
             let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
             let settings = SettingsWindow.visibleTarget
-            let overlays = Set(NSApp.windows.compactMap { window -> CGWindowID? in
-                guard window.isVisible, window.ignoresMouseEvents || window === hub.tiling.divider.gripPanel else { return nil }
-                return CGWindowID(exactly: window.windowNumber)
-            })
+            let overlays = Set(
+                NSApp.windows.compactMap { window -> CGWindowID? in
+                    guard window.isVisible, window.ignoresMouseEvents || window === hub.tiling.divider.gripPanel
+                    else { return nil }
+                    return CGWindowID(exactly: window.windowNumber)
+                })
             let screens = NSScreen.screens.map {
                 FocusStack.Screen(flip($0.frame), top: flip($0.visibleFrame).minY, id: $0.displayID)
             }
             guard let screen = screens.first(where: { $0.bounds.contains(destination) }) else { return }
             let display = screen.bounds
             let separate = NSScreen.screensHaveSeparateSpaces ? screens : []
-            let result = await Self.lookup(from: previous, to: destination, display: screen.content, bounds: display,
-                                           separate: separate, ignoring: overlays,
-                                           settings: settings, options: hub.settings.options)
+            let result = await Self.lookup(
+                from: previous, to: destination, display: screen.content, bounds: display,
+                separate: separate, ignoring: overlays,
+                settings: settings, options: hub.settings.options)
             guard token == input.generation, hub.canSmartFocus else { return }
             stack = result.stack
             refreshed = CACurrentMediaTime()
-            if let origin = stack.recheckOrigin(destination: destination, latest: input.point,
-                                                crossing: result.target == nil ? pendingCrossing : nil) {
+            if let origin = stack.recheckOrigin(
+                destination: destination, latest: input.point,
+                crossing: result.target == nil ? pendingCrossing : nil)
+            {
                 input.cancel(at: input.point)
                 check(from: origin, in: hub)
                 return
@@ -315,7 +334,8 @@ final class SmartFocus {
                 target.focus(element)
             } else if let window = SettingsWindow.window(for: target) {
                 focusSettings(
-                    token: token, active: NSApp.isActive, activate: { NSRunningApplication.current.activate(options: []) }
+                    token: token, active: NSApp.isActive,
+                    activate: { NSRunningApplication.current.activate(options: []) }
                 ) {
                     guard SettingsWindow.window(for: target) === window, !window.isKeyWindow else { return }
                     window.makeKey()
@@ -339,7 +359,9 @@ final class SmartFocus {
     ) async -> Lookup {
         var snapshot = await FocusStack.read(ignoring: overlays, display: display, separate: separate)
             .checkingSystemLayer(at: destination, bounds: bounds)
-        guard let target = snapshot.resolveEntry(from: previous, to: destination, options: options, settings: settings)
+        guard
+            let target = snapshot.resolveEntry(
+                from: previous, to: destination, options: options, settings: settings)
         else { return Lookup(stack: snapshot) }
 
         var element: AXUIElement?

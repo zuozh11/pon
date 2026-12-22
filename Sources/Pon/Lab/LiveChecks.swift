@@ -911,7 +911,10 @@
             }
             pointer(.leftMouseDragged, q, .maskControl)
             await pause(60)
-            guard let model = await postPresets() else { await endDrag(q); return check(false, "missing presets") }
+            guard let model = await postPresets() else {
+                await endDrag(q)
+                return check(false, "missing presets")
+            }
             await pause(110)
             check(hub.tiling.previewing, "posted presets open the local island")
             let c = model.cells[1].rect.applying(.init(scaleX: model.scale, y: model.scale)).center

@@ -38,7 +38,9 @@ extension Tile {
         // Reject a diagonal window that ends before the proposed shared edge.
         if horizontal, vertical, let beside, let above,
             beside.minY > y + 2 || above.minX > x + 2
-        { return nil }
+        {
+            return nil
+        }
         return mirror(CGRect(x: x, y: y, width: bounds.maxX - x, height: bounds.maxY - y))
     }
 }

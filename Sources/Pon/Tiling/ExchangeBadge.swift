@@ -26,14 +26,17 @@ final class ExchangeBadge: NSView {
         let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency || contrast
         plate.frame = bounds.exchangeCapsule
         plate.cornerRadius = plate.bounds.height / 2
-        plate.colors = [NSColor(white: 0.20, alpha: solid ? 1 : 0.83).cgColor,
-                        NSColor(white: 0.08, alpha: solid ? 1 : 0.87).cgColor]
+        plate.colors = [
+            NSColor(white: 0.20, alpha: solid ? 1 : 0.83).cgColor,
+            NSColor(white: 0.08, alpha: solid ? 1 : 0.87).cgColor,
+        ]
         plate.shadowColor = NSColor.black.cgColor
         plate.shadowOpacity = 0.25
         plate.shadowOffset = CGSize(width: 0, height: -2 * scale)
         plate.shadowRadius = 5 * scale
-        plate.shadowPath = CGPath(roundedRect: plate.bounds, cornerWidth: plate.cornerRadius,
-                                  cornerHeight: plate.cornerRadius, transform: nil)
+        plate.shadowPath = CGPath(
+            roundedRect: plate.bounds, cornerWidth: plate.cornerRadius,
+            cornerHeight: plate.cornerRadius, transform: nil)
         layer?.addSublayer(plate)
         wash.frame = plate.bounds
         wash.cornerRadius = plate.cornerRadius
@@ -96,9 +99,13 @@ final class ExchangeBadge: NSView {
             item.add(transition, forKey: key)
         }
         change(wash, "opacity", to: active ? 0.16 : 0.0)
-        change(plate, "borderColor", to: (active ? tint : NSColor.white.withAlphaComponent(contrast ? 0.64 : 0.28)).cgColor)
+        change(
+            plate, "borderColor",
+            to: (active ? tint : NSColor.white.withAlphaComponent(contrast ? 0.64 : 0.28)).cgColor)
         change(plate, "borderWidth", to: max(0.75, (active ? 1.65 : 0.85) * scale))
-        change(arrow, "strokeColor", to: (active ? tint.blended(withFraction: 0.24, of: .white) ?? tint : .white).cgColor)
+        change(
+            arrow, "strokeColor",
+            to: (active ? tint.blended(withFraction: 0.24, of: .white) ?? tint : .white).cgColor)
         let opacity = arrow.presentation()?.opacity ?? arrow.opacity
         arrow.removeAnimation(forKey: "passing")
         let radius = 43 * scale
@@ -115,8 +122,11 @@ final class ExchangeBadge: NSView {
             let direction = (end.x - bounds.midX) / radius
             let path = CGMutablePath()
             path.move(to: start)
-            path.addQuadCurve(to: end, control: CGPoint(x: (start.x + end.x) / 2,
-                y: end.y + sign * 20 * scale * (1 - x * direction)))
+            path.addQuadCurve(
+                to: end,
+                control: CGPoint(
+                    x: (start.x + end.x) / 2,
+                    y: end.y + sign * 20 * scale * (1 - x * direction)))
             let flight = CAKeyframeAnimation(keyPath: "position")
             flight.path = path
             flight.duration = 0.045 + 0.095 * min(1, abs(x - direction) / 2)

@@ -99,7 +99,9 @@
             send(.leftMouseDragged, edge)
             await pause(412)
             try await save("edge") { $0 === self.hub.tiling.hud.preview && $0.ignoresMouseEvents }
-            check(SystemWindow.frontmost() == a && second.frame == other, "edge preview did not activate another window")
+            check(
+                SystemWindow.frontmost() == a && second.frame == other,
+                "edge preview did not activate another window")
             _ = hub.drag.escape()
             send(.leftMouseUp, edge)
             _ = await within { first.frame == start && a.currentFrame == start }

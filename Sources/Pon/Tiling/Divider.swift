@@ -30,9 +30,13 @@ private final class Grip: NSView {
     private var cursor = GripCursor()
 
     func releaseCursor(restore: Bool = true) {
-        guard restore else { cursor = GripCursor(); return }
-        cursor.release(read: { Self.cursorSeed?() }, current: { NSCursor.current === self.resizeCursor },
-                       restore: { NSCursor.arrow.set() })
+        guard restore else {
+            cursor = GripCursor()
+            return
+        }
+        cursor.release(
+            read: { Self.cursorSeed?() }, current: { NSCursor.current === self.resizeCursor },
+            restore: { NSCursor.arrow.set() })
     }
 
     func ensureCursor(recheck: Bool = false) {
@@ -143,8 +147,9 @@ final class Divider {
         // AppKit does not support cursorUpdate on an activeAlways area.
         // Background hovers still use the mouse-enter and seed checks.
         grip.addTrackingArea(
-            NSTrackingArea(rect: .zero, options: [.activeInActiveApp, .inVisibleRect, .cursorUpdate],
-                           owner: grip, userInfo: nil))
+            NSTrackingArea(
+                rect: .zero, options: [.activeInActiveApp, .inVisibleRect, .cursorUpdate],
+                owner: grip, userInfo: nil))
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
@@ -187,7 +192,8 @@ final class Divider {
 
     private func syncGrip(at point: CGPoint, recheck: Bool = false) {
         guard drag == nil, let split = visible else { return }
-        let onBar = footprint?.canStart(at: point, buttonsDown: NSEvent.pressedMouseButtons != 0) == true
+        let onBar =
+            footprint?.canStart(at: point, buttonsDown: NSEvent.pressedMouseButtons != 0) == true
             && split.hoverFrame.contains(point) && split.contains(probe(point))
         let changed = panel.ignoresMouseEvents == onBar
         if changed { panel.ignoresMouseEvents = !onBar }
@@ -204,10 +210,12 @@ final class Divider {
     @discardableResult
     fileprivate func renewHoverCursor() -> Bool {
         guard options.divider, drag == nil, pendingHover == nil, panel.isVisible,
-              let split = visible, NSEvent.pressedMouseButtons == 0 else { return false }
+            let split = visible, NSEvent.pressedMouseButtons == 0
+        else { return false }
         let point = MainLoop.pointer
         guard !panel.ignoresMouseEvents, footprint?.contains(point) == true,
-              split.contains(probe(point)), split.hoverHandle(at: point) != nil else { return false }
+            split.contains(probe(point)), split.hoverHandle(at: point) != nil
+        else { return false }
         grip.ensureCursor(recheck: true)
         return true
     }
@@ -221,7 +229,8 @@ final class Divider {
     private func follow(_ point: CGPoint, entering: Bool = false) {
         guard drag == nil, let split = visible else { return }
         guard NSEvent.pressedMouseButtons == 0, split.contains(probe(point)),
-              let handle = split.hoverHandle(at: point) else {
+            let handle = split.hoverHandle(at: point)
+        else {
             return hideInteractive()
         }
         showHover(handle, in: split)
@@ -232,7 +241,8 @@ final class Divider {
         hints.yieldToHandle(split)
         guard hoverHandle != handle else { return }
         hoverHandle = handle
-        let center = split.seam.vertical
+        let center =
+            split.seam.vertical
             ? CGPoint(x: split.region.midX, y: handle.midY)
             : CGPoint(x: handle.midX, y: split.region.midY)
         interactive.show(
@@ -243,7 +253,8 @@ final class Divider {
         timer = nil
         guard drag == nil else { return }
         let point = MainLoop.pointer
-        guard options.divider, NSEvent.pressedMouseButtons == 0, !options.matchesDrag(CGEventFlags(rawValue: UInt64(NSEvent.modifierFlags.rawValue))),
+        guard options.divider, NSEvent.pressedMouseButtons == 0,
+            !options.matchesDrag(CGEventFlags(rawValue: UInt64(NSEvent.modifierFlags.rawValue))),
             let split = VisibleSplit.at(probe(point), options: options),
             expected == nil || split == expected,
             let handle = split.hoverHandle(at: point)
@@ -267,7 +278,7 @@ final class Divider {
         showHover(handle, in: split)
         if !panel.isVisible { panel.orderFrontRegardless() }
         syncGrip(at: point, recheck: transition)
-        tracking = false // passive mouse moves keep following across click-through space
+        tracking = false  // passive mouse moves keep following across click-through space
         timer = MainLoop.timer(0.14, repeats: false) { [weak self] _ in
             self?.update()
         }
@@ -280,7 +291,8 @@ final class Divider {
         let hz = min(120, max(60, panel.screen?.maximumFramesPerSecond ?? 60))
         cursorSession = MainLoop.timer(1 / Double(hz), repeats: true) { [weak self] timer in
             guard let self, self.cursorSession === timer, self.visible == split,
-                  self.renewHoverCursor(), CACurrentMediaTime() < until else {
+                self.renewHoverCursor(), CACurrentMediaTime() < until
+            else {
                 timer.invalidate()
                 return
             }
@@ -338,7 +350,8 @@ final class Divider {
         // AppKit delivered the press on the drawn grip. A change elsewhere
         // along the seam must not invalidate these same windows.
         guard let v = visible, options.divider, !v.targets.contains(where: { options.excludes($0) }),
-            !options.matchesDrag(CGEventFlags(rawValue: UInt64(NSEvent.modifierFlags.rawValue))), AXIsProcessTrusted()
+            !options.matchesDrag(CGEventFlags(rawValue: UInt64(NSEvent.modifierFlags.rawValue))),
+            AXIsProcessTrusted()
         else { return hide() }
         let windows = WindowTarget.visible(including: SettingsWindow.visibleTarget)
         let pressed = LinkedParticipants(v, in: windows)
@@ -351,8 +364,9 @@ final class Divider {
         guide = nil
         handleDrag = LinkedHandleDrag(start: seam, press: p)
         began?()
-        let session = LinkedResize(seam: seam, pressed: pressed,
-                                   record: placement.linkedRecorder())
+        let session = LinkedResize(
+            seam: seam, pressed: pressed,
+            record: placement.linkedRecorder())
         drag = session
         tracking = true
         // Keep the existing hover hit region for a click. AppKit continues
@@ -361,9 +375,12 @@ final class Divider {
             grip.pressed = false
             panel.setFrame(flip(v.hoverFrame), display: false)
         }
-        let center = seam.vertical ? CGPoint(x: v.region.midX, y: handle.midY)
-                                   : CGPoint(x: handle.midX, y: v.region.midY)
-        interactive.show(.pressed, vertical: seam.vertical, frame: v.panelFrame, at: center, animated: options.motion)
+        let center =
+            seam.vertical
+            ? CGPoint(x: v.region.midX, y: handle.midY)
+            : CGPoint(x: handle.midX, y: v.region.midY)
+        interactive.show(
+            .pressed, vertical: seam.vertical, frame: v.panelFrame, at: center, animated: options.motion)
         grip.ensureCursor(recheck: true)
         // A lost mouse-up must not leave the larger tracking surface on screen.
         timer = MainLoop.timer(0.14, repeats: true) { [weak self, weak session] timer in
@@ -374,14 +391,16 @@ final class Divider {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.055) { [weak self, weak session] in
                 guard let self, let session, self.drag === session,
                     NSEvent.pressedMouseButtons & 1 == 0,
-                    !CGEventSource.buttonState(.hidSystemState, button: .left) else { return }
+                    !CGEventSource.buttonState(.hidSystemState, button: .left)
+                else { return }
                 self.hide()
             }
         }
     }
     private func drawGrip(_ seam: SplitSeam) {
         let frame = flip(panel.frame)
-        let center = seam.vertical
+        let center =
+            seam.vertical
             ? CGPoint(x: seam.strip.midX, y: frame.midY)
             : CGPoint(x: frame.midX, y: seam.strip.midY)
         interactive.show(.pressed, vertical: seam.vertical, frame: frame, at: center, animated: options.motion)
@@ -413,7 +432,8 @@ final class Divider {
     fileprivate func end(at point: CGPoint) {
         guard let drag else { return }
         guard handleDrag?.moved == true, let split = visible,
-            let seam = handleDrag?.move(to: point), seam != split.seam else {
+            let seam = handleDrag?.move(to: point), seam != split.seam
+        else {
             // A click or a drag back to the starting seam has no AX work.
             // Revalidate while we still own the panel and its cursor.
             let previous = guide
@@ -452,13 +472,18 @@ final class Divider {
         }
     }
 
-    private func waitForPresentation(_ drag: LinkedResize, targets: [WindowTarget], frames: [CGRect],
-                                     previous: LinkedPresentation? = nil) {
+    private func waitForPresentation(
+        _ drag: LinkedResize, targets: [WindowTarget], frames: [CGRect],
+        previous: LinkedPresentation? = nil
+    ) {
         guard pendingHover === drag else { return }
         let live = WindowStack.visibleFrames(Set(targets), local: SettingsWindow.visibleTarget)
         let sample: LinkedPresentation
-        if live.count != targets.count { sample = .missing }
-        else { sample = zip(targets, frames).allSatisfy { live[$0] == $1 } ? .aligned : .moving }
+        if live.count != targets.count {
+            sample = .missing
+        } else {
+            sample = zip(targets, frames).allSatisfy { live[$0] == $1 } ? .aligned : .moving
+        }
         if sample.confirmed(after: previous) {
             return resumeHover(presented: sample == .aligned)
         }

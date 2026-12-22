@@ -340,7 +340,8 @@
             try await press(L10n.text("settings.setup.back"), on: guide)
             try check(controller.model.flow.step == .ready, "Return from review")
             try await press(L10n.text("settings.setup.start"), on: guide)
-            try check(result == [true] && controller.guide == nil && controller.hint == nil, "Finish opens settings")
+            try check(
+                result == [true] && controller.guide == nil && controller.hint == nil, "Finish opens settings")
             try check(
                 defaults.bool(forKey: SetupController.welcomed) && !defaults.bool(forKey: SetupController.pending),
                 "Completion")

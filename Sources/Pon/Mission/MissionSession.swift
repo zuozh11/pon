@@ -75,8 +75,10 @@ final class MissionSession {
         moved = false
     }
 
-    func select(in snapshot: OverviewSnapshot, candidates: [OverviewItem],
-                now: CFTimeInterval, options: Preferences) -> CGPoint? {
+    func select(
+        in snapshot: OverviewSnapshot, candidates: [OverviewItem],
+        now: CFTimeInterval, options: Preferences
+    ) -> CGPoint? {
         let tiles = candidates.map(\.tile)
         let ids = Set(candidates.map(\.target))
         if !ordered.isEmpty,

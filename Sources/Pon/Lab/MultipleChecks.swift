@@ -94,7 +94,9 @@
                 }, "drag source is frontmost at its center")
             controller.interrupt()
             for window in others {
-                if let element = window.element { AXUIElementSetAttributeValue(element, "AXMinimized" as CFString, kCFBooleanTrue) }
+                if let element = window.element {
+                    AXUIElementSetAttributeValue(element, "AXMinimized" as CFString, kCFBooleanTrue)
+                }
             }
         }
     }

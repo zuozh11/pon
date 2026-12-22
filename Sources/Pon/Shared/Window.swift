@@ -38,8 +38,11 @@ struct Window {
         return element == nil && other.element == nil && identity != nil && identity == other.identity
     }
     @MainActor func raise() {
-        if let element { AXUIElementPerformAction(element, kAXRaiseAction as CFString) }
-        else if let id = identity { id.focus() }
+        if let element {
+            AXUIElementPerformAction(element, kAXRaiseAction as CFString)
+        } else if let id = identity {
+            id.focus()
+        }
     }
     // AX can lag the compositor while AppKit is in a title-bar tracking loop.
     @MainActor
@@ -109,12 +112,16 @@ struct Window {
     // confirmed positive authorizes Window construction or a swap hint.
     static func supportsPlacement(_ element: AXUIElement) -> Bool? {
         guard let values = element.attributes(["AXRole", "AXFullScreen", "AXModal", "AXMinimized", "AXSheets"]),
-            let role = values[0] as? String else { return nil }
+            let role = values[0] as? String
+        else { return nil }
         guard role == "AXWindow", values[1] as? Bool != true, values[2] as? Bool != true,
-            values[3] as? Bool != true, (values[4] as? [AnyObject] ?? []).isEmpty else { return false }
+            values[3] as? Bool != true, (values[4] as? [AnyObject] ?? []).isEmpty
+        else { return false }
         for key in [kAXPositionAttribute, kAXSizeAttribute] {
             var writable: DarwinBoolean = false
-            guard AXUIElementIsAttributeSettable(element, key as CFString, &writable) == .success else { return nil }
+            guard AXUIElementIsAttributeSettable(element, key as CFString, &writable) == .success else {
+                return nil
+            }
             if !writable.boolValue {
                 // A movable standard window can keep its fixed size. Never
                 // promote an unknown, non-resizable helper to a layout target.

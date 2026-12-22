@@ -82,7 +82,8 @@ let freshInstall = serviceLaunch && Upgrade.importIfNeeded()
 let delegate = ApplicationDelegate()
 #if PON_UPDATES && !DEBUG && !PON_LAB
     if freshInstall, Bundle.main.bundleIdentifier == "local.zuozhi.Pull",
-       Bundle.main.bundleURL.pathExtension == "app", !delegate.settings.login {
+        Bundle.main.bundleURL.pathExtension == "app", !delegate.settings.login
+    {
         delegate.settings.setLogin(true)
     }
 #endif

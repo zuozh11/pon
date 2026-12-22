@@ -1,5 +1,5 @@
-import SwiftUI
 import PonLayout
+import SwiftUI
 
 private struct StudioVisibility: EnvironmentKey {
     static let defaultValue = true
@@ -14,7 +14,8 @@ extension EnvironmentValues {
 
 extension Preferences {
     var studioDragKeys: String {
-        DragModifier.allCases.filter(dragModifiers.contains).map { $0.rawValue.capitalized }.joined(separator: " + ")
+        DragModifier.allCases.filter(dragModifiers.contains).map { $0.rawValue.capitalized }.joined(
+            separator: " + ")
     }
 }
 
@@ -50,26 +51,28 @@ struct MiniDesktop: View {
         let frame = scene
         GeometryReader { proxy in
             let viewport = StudioViewport(proxy.size)
-            StudioArtwork(pane: pane, scene: frame, options: options,
-                          grabbing: frame.floatingPair ? drag?.divider != nil : drag != nil,
-                          heightScale: viewport.heightScale)
-                .scaleEffect(viewport.scale, anchor: .topLeading)
-                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-                .contentShape(Rectangle())
-                .onContinuousHover { phase in
-                    if case let .active(point) = phase {
-                        track(viewport.point(point))
-                    } else {
-                        lastHover = nil
-                        clearZone()
-                        if pane == .snap && scene.pending != nil {
-                            var result = scene
-                            if result.hoverCandidate(at: nil) { takeOver(result) }
-                        }
+            StudioArtwork(
+                pane: pane, scene: frame, options: options,
+                grabbing: frame.floatingPair ? drag?.divider != nil : drag != nil,
+                heightScale: viewport.heightScale
+            )
+            .scaleEffect(viewport.scale, anchor: .topLeading)
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                if case .active(let point) = phase {
+                    track(viewport.point(point))
+                } else {
+                    lastHover = nil
+                    clearZone()
+                    if pane == .snap && scene.pending != nil {
+                        var result = scene
+                        if result.hoverCandidate(at: nil) { takeOver(result) }
                     }
                 }
-                .background(PracticeArea().allowsHitTesting(false))
-                .gesture(interaction(viewport: viewport))
+            }
+            .background(PracticeArea().allowsHitTesting(false))
+            .gesture(interaction(viewport: viewport))
         }
         .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
         .accessibilityElement(children: .ignore)
@@ -83,7 +86,8 @@ struct MiniDesktop: View {
             let wait = max(0, deadline - CACurrentMediaTime())
             do { try await Task.sleep(for: .seconds(wait)) } catch { return }
             guard !Task.isCancelled, interactive, drag != nil,
-                  var result = manual, result.dwellDeadline == deadline else { return }
+                var result = manual, result.dwellDeadline == deadline
+            else { return }
             drag?.update(&result, to: dragPoint, options: options, time: deadline)
             takeOver(result)
         }
@@ -181,15 +185,21 @@ struct MiniDesktop: View {
                     }.buttonStyle(.plain)
                 } else if pane == .mission {
                     let open = frame.overview > 0
-                    tool(open ? "macwindow" : "rectangle.3.group", open
-                         ? L10n.text("settings.studio.desktop") : L10n.text("settings.studio.show")) {
+                    tool(
+                        open ? "macwindow" : "rectangle.3.group",
+                        open
+                            ? L10n.text("settings.studio.desktop") : L10n.text("settings.studio.show")
+                    ) {
                         showOverview(!open)
                     }
                 }
                 if practice == nil {
                     let step = still && progress < 1 && manual == nil
-                    tool(step ? "forward.frame.fill" : "arrow.counterclockwise", step
-                         ? L10n.text("gestures.film.next") : L10n.text("gestures.film.replay")) {
+                    tool(
+                        step ? "forward.frame.fill" : "arrow.counterclockwise",
+                        step
+                            ? L10n.text("gestures.film.next") : L10n.text("gestures.film.replay")
+                    ) {
                         if step {
                             let steps = pane == .snap ? [0.1, 0.28, 0.46, 0.66, 0.76, 1] : [0.4, 0.57, 1]
                             progress = steps.first { $0 > progress } ?? 1
@@ -242,7 +252,10 @@ struct MiniDesktop: View {
         var result = scene
         switch pane {
         case .motion:
-            guard let hit = result.hit(point) else { clearZone(); return }
+            guard let hit = result.hit(point) else {
+                clearZone()
+                return
+            }
             let zone = ResizeTarget.from(point: point, frame: hit.frame, center: options.centerFraction)
             guard zone != result.zone || result.focused != hit.id else { return }
             result.focused = hit.id
@@ -266,7 +279,10 @@ struct MiniDesktop: View {
     private func interaction(viewport: StudioViewport) -> some Gesture {
         SwiftUI.DragGesture(minimumDistance: 0)
             .onChanged { value in
-                guard interactive else { ignoringPress = true; return }
+                guard interactive else {
+                    ignoringPress = true
+                    return
+                }
                 guard !ignoringPress, pane != .mission, scene.pending == nil else { return }
                 var result = scene
                 let time = CACurrentMediaTime()
@@ -276,8 +292,9 @@ struct MiniDesktop: View {
                     result.shelf = nil
                     result.island = nil
                     let flags = CGEventFlags(rawValue: UInt64(NSEvent.modifierFlags.rawValue))
-                    drag = .init(pane: pane, at: viewport.point(value.startLocation), scene: result, options: options,
-                                 time: time, modified: options.matchesDrag(flags), heightScale: viewport.heightScale)
+                    drag = .init(
+                        pane: pane, at: viewport.point(value.startLocation), scene: result, options: options,
+                        time: time, modified: options.matchesDrag(flags), heightScale: viewport.heightScale)
                 }
                 guard drag != nil else { return }
                 dragPoint = viewport.point(value.location)
@@ -290,8 +307,11 @@ struct MiniDesktop: View {
                 let point = viewport.point(value.location)
                 if pane == .mission {
                     let target = scene.hit(point)
-                    if scene.overview > 0.5 || target != nil { showOverview(false, select: target?.id) }
-                    else if practice != .quick { showOverview(true) }
+                    if scene.overview > 0.5 || target != nil {
+                        showOverview(false, select: target?.id)
+                    } else if practice != .quick {
+                        showOverview(true)
+                    }
                 } else if scene.pending != nil, drag == nil {
                     var result = scene
                     result.acceptCandidate(at: point, gap: options.spacing)
@@ -324,8 +344,9 @@ private struct StudioTabTarget: NSViewRepresentable {
         let target = Target()
         target.monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak target] event in
             guard event.keyCode == 48, event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
-                  let target, let window = target.window, event.window === window, window.isKeyWindow,
-                  window.attachedSheet == nil, !(window.firstResponder is NSText), target.bounds.width > 0 else { return event }
+                let target, let window = target.window, event.window === window, window.isKeyWindow,
+                window.attachedSheet == nil, !(window.firstResponder is NSText), target.bounds.width > 0
+            else { return event }
             let point = target.convert(window.mouseLocationOutsideOfEventStream, from: nil)
             guard target.visibleRect.contains(point) else { return event }
             return target.advance?(StudioViewport(target.bounds.size).point(point)) == true ? nil : event

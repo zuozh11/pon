@@ -49,7 +49,8 @@ struct SwitchGesture: Equatable {
         guard !cancelled, !released else { return nil }
         let plain = external && flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty
         if (code == 48 || code == reverseKey)
-            && (Self.accepts(flags) || (plain && !flags.contains(.maskSecondaryFn))) {
+            && (Self.accepts(flags) || (plain && !flags.contains(.maskSecondaryFn)))
+        {
             return .navigate(reverse: code == reverseKey || flags.contains(.maskShift))
         }
         if plain && !flags.contains(.maskShift) && (code == 36 || code == 76) { return .confirm }
@@ -152,15 +153,17 @@ struct ScreenHistory {
             let history = screens[id] ?? WindowRecents()
             let ordered = history.ordered(windows, excluding: nil)
             guard let current = ordered.first else { continue }
-            result[id] = Entry(current: current, hasHistory: history.history.contains(current), recent: WindowRecents.prioritized(
-                Array(ordered.dropFirst()), stack: stack, screen: frame, smartQuickSwitch: smartQuickSwitch))
+            result[id] = Entry(
+                current: current, hasHistory: history.history.contains(current),
+                recent: WindowRecents.prioritized(
+                    Array(ordered.dropFirst()), stack: stack, screen: frame, smartQuickSwitch: smartQuickSwitch))
         }
         return result
     }
 }
 
-private extension WindowRecents {
-    mutating func forget(_ target: WindowTarget) {
+extension WindowRecents {
+    fileprivate mutating func forget(_ target: WindowTarget) {
         history.removeAll { $0 == target }
     }
 }

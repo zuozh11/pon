@@ -56,8 +56,10 @@ enum SupportInput {
 
     static var summary: String? {
         var iterator: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOHIDDevice"), &iterator)
-                == KERN_SUCCESS else { return nil }
+        guard
+            IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOHIDDevice"), &iterator)
+                == KERN_SUCCESS
+        else { return nil }
         defer { IOObjectRelease(iterator) }
         var groups: [Connection: Set<Kind>] = [:]
         while true {
@@ -69,11 +71,12 @@ enum SupportInput {
                 IORegistryEntryCreateCFProperty(device, key as CFString, nil, 0)?.takeRetainedValue()
             }
             guard let transport = property(kIOHIDTransportKey) as? String,
-                  let source = Connection.classify(
+                let source = Connection.classify(
                     transport: transport, builtIn: property(kIOHIDBuiltInKey) as? Bool == true,
-                    virtual: property("VirtualHIDevice") as? Bool == true || property("VirtualHIDDevice") as? Bool == true,
+                    virtual: property("VirtualHIDevice") as? Bool == true
+                        || property("VirtualHIDDevice") as? Bool == true,
                     usbParent: transport == "USB" && hasUSBParent(device)),
-                  let pairs = property(kIOHIDDeviceUsagePairsKey) as? [[String: Int]]
+                let pairs = property(kIOHIDDeviceUsagePairsKey) as? [[String: Int]]
             else { continue }
             groups[source, default: []].formUnion(Kind.classify(pairs))
         }

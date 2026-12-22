@@ -47,7 +47,7 @@ SwiftPM 包、产品、目标与源码目录统一使用 `Pon`，显示名称始
 
 ## 仓库维护
 
-日常改动遵循[贡献指南](../CONTRIBUTING.md)。PR 的 `Swift tests` 保留原检查名，使用 macOS 26 托管机的默认 Xcode 构建应用并检查独立验收程序能否编译。按改动做针对性验证，不维护常驻单元测试套件。不要给外部 PR 提供签名凭据、桌面权限或自托管的个人 Mac。正式打包在确认过的提交上单独进行。
+日常改动遵循[贡献指南](../CONTRIBUTING.md)。PR 的 `Swift tests` 保留原检查名，在 macOS 26 托管机上先执行 `Scripts/format.sh --check`，再构建应用并检查独立验收程序能否编译。`Scripts/format.sh` 会按根目录的 `.swift-format` 自动整理 Swift 包、源码和脚本，使用 4 个空格、每行 116 列，保留有意义的手动换行。按改动做针对性验证，不维护常驻单元测试套件。不要给外部 PR 提供签名凭据、桌面权限或自托管的个人 Mac。正式打包在确认过的提交上单独进行。
 
 合并自己提交的 PR 时，先确认仓库的 `git config --local user.email` 是本人 GitHub 隐私邮箱。GitHub 合并时可能使用账户邮箱，可用 `gh pr merge <编号> --squash --author-email "$(git config --local user.email)" --match-head-commit <已验证的提交哈希>` 指定邮箱和已检查的版本。合并外部 PR 时保留贡献者身份。
 

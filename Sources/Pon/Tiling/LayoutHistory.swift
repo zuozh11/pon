@@ -1,6 +1,6 @@
 import CoreGraphics
-import PonLayout
 import Foundation
+import PonLayout
 
 /// Windows are identified by the owning PID and WindowServer ID. Records never
 /// include screen images, window titles or other application data.
@@ -45,9 +45,10 @@ struct LayoutHistory {
 
         func canUndo(in snapshot: [WindowSwap.Surface], excluding: (WindowTarget) -> Bool) -> Bool {
             changes.contains { change in
-                !excluding(change.target) && snapshot.contains {
-                    $0.target == change.target && change.stillPlaced(at: $0.frame)
-                }
+                !excluding(change.target)
+                    && snapshot.contains {
+                        $0.target == change.target && change.stillPlaced(at: $0.frame)
+                    }
             }
         }
     }
@@ -76,8 +77,10 @@ struct LayoutHistory {
         if let index = steps[last].changes.firstIndex(where: { $0.target == target }) {
             steps[last].changes[index].after = after
         } else {
-            steps[last].changes.append(Change(target: target, before: before, after: after,
-                                              previous: previous, display: display))
+            steps[last].changes.append(
+                Change(
+                    target: target, before: before, after: after,
+                    previous: previous, display: display))
         }
         if mark {
             if slots.count >= 128, slots[target] == nil, let first = slots.keys.first {

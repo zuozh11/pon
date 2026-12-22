@@ -458,8 +458,11 @@ func observe(folder: URL) throws {
     func gripPresent() -> Bool {
         let local = NSPoint(x: joint.x, y: main.frame.maxY - joint.y)
         let hit = NSWindow.windowNumber(at: local, belowWindowWithWindowNumber: 0)
-        guard hit > 0, let row = (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(hit))
-                as? [[String: Any]])?.first else { return false }
+        guard hit > 0,
+            let row =
+                (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(hit))
+                as? [[String: Any]])?.first
+        else { return false }
         return row[kCGWindowOwnerPID as String] as? pid_t == app.processIdentifier
             && row[kCGWindowIsOnscreen as String] as? Bool == true
     }

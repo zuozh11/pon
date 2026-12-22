@@ -26,8 +26,9 @@ final class Overlay: NSPanel {
             return
         }
         let size = Self.islandCanvas
-        let canvas = CGRect(x: rect.midX - size.width / 2, y: rect.maxY - size.height,
-                            width: size.width, height: size.height)
+        let canvas = CGRect(
+            x: rect.midX - size.width / 2, y: rect.maxY - size.height,
+            width: size.width, height: size.height)
         if frame != canvas { setFrame(canvas, display: false) }
         if islandFrame != rect {
             islandFrame = rect
@@ -92,8 +93,7 @@ final class Overlay: NSPanel {
         if reduced {
             alphaValue = opacity
             displayFrame(dest)
-            if opacity == 0 { finishHiding() }
-            else if kind == .fold { (contentView as? PickerView)?.model = nil }
+            if opacity == 0 { finishHiding() } else if kind == .fold { (contentView as? PickerView)?.model = nil }
             motion = nil
             return
         }
@@ -121,8 +121,11 @@ final class Overlay: NSPanel {
             if t >= Double(max(size.count, alpha.count) - 1) {
                 timer.invalidate()
                 self.motion = nil
-                if opacity == 0 { self.finishHiding() }
-                else if kind == .fold { (self.contentView as? PickerView)?.model = nil }
+                if opacity == 0 {
+                    self.finishHiding()
+                } else if kind == .fold {
+                    (self.contentView as? PickerView)?.model = nil
+                }
             }
         }
         motion = timer
@@ -167,7 +170,8 @@ final class Overlay: NSPanel {
     func dismissPop(exchange: Bool = false) {
         guard target != nil else { return }
         guard let layer = contentView?.layer, animateChanges,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return clear() }
+            !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        else { return clear() }
         target = nil
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = layer.presentation()?.opacity ?? 1
@@ -315,14 +319,18 @@ final class LandingSurface: NSView {
     // Coordinates in the layer tree are unflipped, local to the panel.
     // Sample the same analytical spring, including its velocity on reversal.
     // Core Animation interpolates the samples at the display's cadence.
-    func land(_ rect: CGRect, in area: CGRect, from cursor: CGPoint, continuing: Bool,
-              animated: Bool, at now: CFTimeInterval = CACurrentMediaTime()) {
-        let destination = CGRect(x: rect.minX - area.minX, y: area.maxY - rect.maxY,
-                                 width: rect.width, height: rect.height)
+    func land(
+        _ rect: CGRect, in area: CGRect, from cursor: CGPoint, continuing: Bool,
+        animated: Bool, at now: CFTimeInterval = CACurrentMediaTime()
+    ) {
+        let destination = CGRect(
+            x: rect.minX - area.minX, y: area.maxY - rect.maxY,
+            width: rect.width, height: rect.height)
         let anchor = CGRect(x: cursor.x - area.minX - 1, y: area.maxY - cursor.y - 1, width: 2, height: 2)
         let previous = continuing ? landing?.sample(now) : nil
-        let motion = PreviewSpring(from: previous?.rect ?? anchor, to: destination, at: now,
-                                   velocity: previous?.velocity ?? .init())
+        let motion = PreviewSpring(
+            from: previous?.rect ?? anchor, to: destination, at: now,
+            velocity: previous?.velocity ?? .init())
         landing = motion
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -336,7 +344,9 @@ final class LandingSurface: NSView {
             return
         }
         let count = Int(ceil(PreviewSpring.duration * 120))
-        let frames = (0...count).map { motion.sample(now + PreviewSpring.duration * Double($0) / Double(count)).rect }
+        let frames = (0...count).map {
+            motion.sample(now + PreviewSpring.duration * Double($0) / Double(count)).rect
+        }
         func track(_ key: String, _ values: [Any], on layer: CALayer) {
             let animation = CAKeyframeAnimation(keyPath: key)
             animation.values = values
@@ -349,9 +359,11 @@ final class LandingSurface: NSView {
         track("position", centers, on: fill)
         track("position", centers, on: rim)
         track("bounds.size", frames.map { NSValue(size: $0.size) }, on: fill)
-        track("bounds.size", frames.map {
-            NSValue(size: CGSize(width: max(0, $0.width - 3.6), height: max(0, $0.height - 3.6)))
-        }, on: rim)
+        track(
+            "bounds.size",
+            frames.map {
+                NSValue(size: CGSize(width: max(0, $0.width - 3.6), height: max(0, $0.height - 3.6)))
+            }, on: rim)
         if alpha < 1 {
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = alpha
@@ -402,7 +414,8 @@ final class LandingSurface: NSView {
         let yellow = tint == Tint.pon.color
         let levels: [CGFloat] = yellow ? [0.16, 0.065, 0.14] : [0.24, 0.125, 0.205]
         fill.colors = levels.map { tint.withAlphaComponent($0).cgColor }
-        rim.borderColor = (yellow ? NSColor.black.withAlphaComponent(0.22) : NSColor.white.withAlphaComponent(0.37)).cgColor
+        rim.borderColor =
+            (yellow ? NSColor.black.withAlphaComponent(0.22) : NSColor.white.withAlphaComponent(0.37)).cgColor
     }
 }
 
@@ -440,8 +453,10 @@ final class HUD {
         return result
     }
 
-    func showInvitations(_ boxes: [WindowSwap.Invitation], source: WindowTarget?,
-                         over target: WindowTarget?, armed: Bool) {
+    func showInvitations(
+        _ boxes: [WindowSwap.Invitation], source: WindowTarget?,
+        over target: WindowTarget?, armed: Bool
+    ) {
         if boxes.isEmpty || source == nil {
             guard visibleCount != 0 else { return }
             if let highlighted, let badge = invitations[highlighted]?.contentView as? ExchangeBadge {
@@ -464,8 +479,9 @@ final class HUD {
             if let existing = invitations[key] {
                 panel = existing
             } else {
-                let badge = ExchangeBadge(size: box.zone.swapCanvas.size, source: icon(source), destination: icon(key),
-                                          tint: options.tint.color)
+                let badge = ExchangeBadge(
+                    size: box.zone.swapCanvas.size, source: icon(source), destination: icon(key),
+                    tint: options.tint.color)
                 panel = Overlay(badge, level: NSWindow.Level.floating.rawValue + 1)
                 invitations[key] = panel
             }
@@ -527,8 +543,11 @@ final class HUD {
             let opening = shelf.visible && picker.shelf?.visible != true
             picker.shelf = shelf
             if shelf.visible {
-                if picker.model == nil { picker.model = shelf.island }
-                else if opening && island.displayedFrame.width <= 210 { picker.beginPresentation() }
+                if picker.model == nil {
+                    picker.model = shelf.island
+                } else if opening && island.displayedFrame.width <= 210 {
+                    picker.beginPresentation()
+                }
             }
             picker.selection = h.index
             island.showIsland(shelf.visible ? shelf.frame : shelf.compact)

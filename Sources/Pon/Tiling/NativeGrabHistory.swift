@@ -77,8 +77,9 @@ struct NativeGrabHistory {
         }
         latest = point
         lastMove = now
-        if history.count < 32 { history.append((point, now)) }
-        else {
+        if history.count < 32 {
+            history.append((point, now))
+        } else {
             history[next] = (point, now)
             next = (next + 1) % history.count
         }
@@ -113,22 +114,26 @@ struct NativeGrabHistory {
         // behind. Never promote it to the current grab or infer departure.
         guard !observed.isEmpty, previous?.frame != frame else { return [] }
         let down = adjustedPress(press)
-        guard history.contains(where: {
-            $0.time > lastTurn && now - $0.time < 0.055 &&
-                snapshot.projectedFrame(from: down, to: $0.point, moving: true) == frame
-        }) else { return [] }
+        guard
+            history.contains(where: {
+                $0.time > lastTurn && now - $0.time < 0.055
+                    && snapshot.projectedFrame(from: down, to: $0.point, moving: true) == frame
+            })
+        else { return [] }
         let current = snapshot.projectedFrame(from: down, to: latest, moving: true)
         let expected = matches(snapshot.updating(current))
         let prior = previous?.frame ?? snapshot.source.frame
         return observed.filter { split in
-            guard !split.previewOnly, let i = split.targets.firstIndex(of: snapshot.source.target) else { return false }
+            guard !split.previewOnly, let i = split.targets.firstIndex(of: snapshot.source.target) else {
+                return false
+            }
             let seam = split.seam
             let sign: CGFloat = i < seam.split ? -1 : 1
             let gap = seam.contactGap(at: i)
             let progress = sign * (seam.coordinate(prior.origin) - seam.coordinate(frame.origin))
             let remaining = sign * (seam.coordinate(frame.origin) - seam.coordinate(current.origin))
-            return (0...limit).contains(gap) && progress > 0 && remaining >= 0 && remaining <= gap &&
-                expected.contains { !$0.previewOnly && SeamArrival.Pair($0) == SeamArrival.Pair(split) }
+            return (0...limit).contains(gap) && progress > 0 && remaining >= 0 && remaining <= gap
+                && expected.contains { !$0.previewOnly && SeamArrival.Pair($0) == SeamArrival.Pair(split) }
         }
     }
 
@@ -141,18 +146,23 @@ struct NativeGrabHistory {
         // contact to a fresh one until the final stationary check.
         let pause = now - lastMove
         if freeMove, repeatsReference, pause >= 0.055, pause < 0.14,
-           let reference, let previous, previous.frame == frame,
-           previous.seams.contains(where: { split in
-               guard !split.previewOnly, let i = split.targets.firstIndex(of: previous.source) else { return false }
-               let seam = split.seam
-               let gap = seam.contactGap(at: i)
-               let time = seam.vertical ? reference.x : reference.y
-               let delta = seam.coordinate(latest) - seam.coordinate(reference.point)
-               let projected = gap + (i < seam.split ? -delta : delta)
-               // Both pulling apart and crossing through can leave the contact range.
-               return now - time <= 0.18 && gap <= previous.limit
-                   && !(0...previous.limit).contains(projected)
-           }) { return true }
+            let reference, let previous, previous.frame == frame,
+            previous.seams.contains(where: { split in
+                guard !split.previewOnly, let i = split.targets.firstIndex(of: previous.source) else {
+                    return false
+                }
+                let seam = split.seam
+                let gap = seam.contactGap(at: i)
+                let time = seam.vertical ? reference.x : reference.y
+                let delta = seam.coordinate(latest) - seam.coordinate(reference.point)
+                let projected = gap + (i < seam.split ? -delta : delta)
+                // Both pulling apart and crossing through can leave the contact range.
+                return now - time <= 0.18 && gap <= previous.limit
+                    && !(0...previous.limit).contains(projected)
+            })
+        {
+            return true
+        }
         travelAt = -.infinity
         repeatsReference = false
         flushAnchor = nil
@@ -178,9 +188,11 @@ struct NativeGrabHistory {
             verifiedAt = -.infinity
             return false
         }
-        if let previous, previous.frame == frame, previous.seams.contains(where: {
-            $0.holdsFlushEdge(of: previous.source, since: grab, from: grab, to: latest, tolerance: 1)
-        }) {
+        if let previous, previous.frame == frame,
+            previous.seams.contains(where: {
+                $0.holdsFlushEdge(of: previous.source, since: grab, from: grab, to: latest, tolerance: 1)
+            })
+        {
             // The same real edge survived further pointer travel. Preserve
             // the true contact point, not the deeper pointer at confirmation.
             flushAnchor = grab
@@ -200,7 +212,8 @@ struct NativeGrabHistory {
         verifiedAt = -.infinity
         guard freeMove, now - lastMove < 0.055 else { return false }
         if reference?.point != grab {
-            var x = -Double.infinity, y = -Double.infinity
+            var x = -Double.infinity
+            var y = -Double.infinity
             for item in history where now - item.time <= 0.18 {
                 if abs(item.point.x - grab.x) <= 1 { x = max(x, item.time) }
                 if abs(item.point.y - grab.y) <= 1 { y = max(y, item.time) }
@@ -229,7 +242,8 @@ struct NativeGrabHistory {
         let crossMoved = abs((vertical ? latest.y : latest.x) - reference) > 1
         var departing = crossMoved
         var oldest = Double.infinity
-        var below = false, above = false
+        var below = false
+        var above = false
         var agrees = true
         for item in history where now - item.time <= 0.18 {
             let cross = vertical ? item.point.y : item.point.x
@@ -259,7 +273,8 @@ struct NativeGrabHistory {
         if ambiguousGrab == grab {
             guard oldest >= lastTurn else { return false }
             if agrees, below, above, let prior = candidate, prior.time >= lastTurn,
-                now - prior.time <= 0.18, abs(prior.reference - reference) > 2 {
+                now - prior.time <= 0.18, abs(prior.reference - reference) > 2
+            {
                 confirm(prior.delta, vertical: vertical)
                 verifiedAt = oldest
                 return true

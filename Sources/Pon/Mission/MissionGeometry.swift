@@ -193,8 +193,9 @@ enum MissionGeometry {
     }
 
     static func exitOpacity(from start: CGRect, to live: CGRect) -> CGFloat {
-        let drift = max(abs(live.minX - start.minX), abs(live.maxX - start.maxX),
-                        abs(live.minY - start.minY), abs(live.maxY - start.maxY))
+        let drift = max(
+            abs(live.minX - start.minX), abs(live.maxX - start.maxX),
+            abs(live.minY - start.minY), abs(live.maxY - start.maxY))
         // An old rectangle becomes conspicuous as soon as the native tile moves.
         let tolerance = min(12, min(start.width, start.height) / 8)
         guard tolerance > 0 else { return 0 }

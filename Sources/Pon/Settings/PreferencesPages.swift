@@ -36,7 +36,8 @@ struct GeneralPage: View {
                 }
                 Rule()
                 OptionRow(
-                    L10n.text("settings.general.menuBarIcon"), L10n.text("settings.general.menuBarIcon.detail", L10n.brand),
+                    L10n.text("settings.general.menuBarIcon"),
+                    L10n.text("settings.general.menuBarIcon.detail", L10n.brand),
                     $settings.options.showMenuBarIcon)
                 if settings.manageLegacy || settings.willHandBack {
                     Rule()

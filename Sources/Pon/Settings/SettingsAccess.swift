@@ -53,8 +53,8 @@ struct PracticeArea: NSViewRepresentable {
         let p = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
         let local = window.convertPoint(fromScreen: p)
         return views.allObjects.contains { view in
-            view.window === window && !view.isHiddenOrHasHiddenAncestor &&
-                view.visibleRect.contains(view.convert(local, from: nil))
+            view.window === window && !view.isHiddenOrHasHiddenAncestor
+                && view.visibleRect.contains(view.convert(local, from: nil))
         }
     }
 

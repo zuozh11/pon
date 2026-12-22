@@ -35,7 +35,9 @@ struct VisibleSplit: Equatable {
         of source: WindowTarget, since anchor: CGPoint, from last: CGPoint, to point: CGPoint,
         tolerance: CGFloat = 0
     ) -> Bool {
-        guard let index = targets.firstIndex(of: source), seam.contactGap(at: index) <= tolerance else { return false }
+        guard let index = targets.firstIndex(of: source), seam.contactGap(at: index) <= tolerance else {
+            return false
+        }
         let sign: CGFloat = index < seam.split ? 1 : -1
         let step = sign * (seam.coordinate(point) - seam.coordinate(last))
         let distance = sign * (seam.coordinate(point) - seam.coordinate(anchor))
@@ -60,8 +62,9 @@ struct VisibleSplit: Equatable {
         func local(_ area: CGRect) -> CGRect {
             let clipped = area.intersection(frame)
             guard !clipped.isEmpty else { return .zero }
-            return CGRect(x: clipped.minX - frame.minX, y: frame.maxY - clipped.maxY,
-                          width: clipped.width, height: clipped.height)
+            return CGRect(
+                x: clipped.minX - frame.minX, y: frame.maxY - clipped.maxY,
+                width: clipped.width, height: clipped.height)
         }
         let wider = local(widerRegion)
         var mask: CGPath?
@@ -83,8 +86,9 @@ struct VisibleSplit: Equatable {
     }
 
     private var gripSpan: GripSpan {
-        seam.vertical ? GripSpan(lower: region.minY, length: region.height)
-                      : GripSpan(lower: region.minX, length: region.width)
+        seam.vertical
+            ? GripSpan(lower: region.minY, length: region.height)
+            : GripSpan(lower: region.minX, length: region.width)
     }
 
     var hoverFrame: CGRect {
@@ -108,7 +112,8 @@ struct VisibleSplit: Equatable {
         let windows = snapshot ?? WindowTarget.visible(including: SettingsWindow.visibleTarget)
         return at(
             point, windows: windows, screen: flip(screen.frame), options: options,
-            workArea: options.tilingArea(on: screen), otherScreens: screens.filter { $0 != screen }.map { flip($0.frame) })
+            workArea: options.tilingArea(on: screen),
+            otherScreens: screens.filter { $0 != screen }.map { flip($0.frame) })
     }
 
     // Preserve stack indices for clipping, but never let Settings become a
@@ -120,8 +125,9 @@ struct VisibleSplit: Equatable {
             // Internal controls can cover a row probe without reaching
             // the seam. Keep the original stack for actual occlusion.
             if min(frame.width, frame.height) < 64,
-               let behind = windows[(i + 1)...].first(where: { $0.frame.contains(frame.center) }),
-               behind.target.pid == target.pid, behind.frame.insetBy(dx: 0.5, dy: 0.5).contains(frame) {
+                let behind = windows[(i + 1)...].first(where: { $0.frame.contains(frame.center) }),
+                behind.target.pid == target.pid, behind.frame.insetBy(dx: 0.5, dy: 0.5).contains(frame)
+            {
                 return .zero
             }
             return frame
@@ -145,10 +151,11 @@ struct VisibleSplit: Equatable {
     ) -> VisibleSplit? {
         let frames = candidateFrames(windows)
         func match(horizontalOnly: Bool) -> VisibleSplit? {
-            guard let split = SplitSeam.locate(
-                at: point, in: frames, on: screen, spacing: options.spacing,
-                workArea: workArea, otherScreens: otherScreens, previewLimit: previewLimit,
-                horizontalOnly: horizontalOnly),
+            guard
+                let split = SplitSeam.locate(
+                    at: point, in: frames, on: screen, spacing: options.spacing,
+                    workArea: workArea, otherScreens: otherScreens, previewLimit: previewLimit,
+                    horizontalOnly: horizontalOnly),
                 !split.indices.contains(where: { options.excludes(windows[$0].target) })
             else { return nil }
             return exposed(split, at: point, windows: windows)
@@ -171,13 +178,17 @@ struct VisibleSplit: Equatable {
         let covers = windows.indices.prefix(upTo: split.indices.max() ?? 0)
             .filter { !split.indices.contains($0) }.map { windows[$0].frame }
         let seam = split.seam
-        let anchor = seam.vertical ? CGPoint(x: seam.strip.midX, y: point.y)
-                                   : CGPoint(x: point.x, y: seam.strip.midY)
+        let anchor =
+            seam.vertical
+            ? CGPoint(x: seam.strip.midX, y: point.y)
+            : CGPoint(x: point.x, y: seam.strip.midY)
         guard let region = seam.exposedStrip(at: anchor, covers: covers) else { return nil }
-        var result = VisibleSplit(seam: split.seam, targets: split.indices.map { windows[$0].target }, region: region)
+        var result = VisibleSplit(
+            seam: split.seam, targets: split.indices.map { windows[$0].target }, region: region)
         let wider = seam.widerStrip
         if !wider.isNull {
-            let span = seam.vertical
+            let span =
+                seam.vertical
                 ? CGRect(x: wider.minX, y: region.minY, width: wider.width, height: region.height)
                 : CGRect(x: region.minX, y: wider.minY, width: region.width, height: wider.height)
             let opening = wider.intersection(span)
@@ -189,7 +200,8 @@ struct VisibleSplit: Equatable {
         guard result.contains(point) else { return nil }
         // Keep the bar centered while narrowing the extra hit area beside a cover.
         for cover in covers where result.panelFrame.intersects(cover) {
-            result.hitPadding = split.seam.vertical
+            result.hitPadding =
+                split.seam.vertical
                 ? max(region.minX - cover.maxX, cover.minX - region.maxX)
                 : max(region.minY - cover.maxY, cover.minY - region.maxY)
         }

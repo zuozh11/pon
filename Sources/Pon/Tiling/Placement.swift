@@ -84,7 +84,10 @@ final class Placement {
         // A same-frame sibling is not proof of a different click. Keep the
         // writer paused until the normal drag / mouse-up path decides.
         if source.frame.contains(point), let front = stack.first(where: { $0.frame.contains(point) }),
-            front.target == held.target || WindowSwap.neighbor(of: front.target, in: stack) == held.target { return }
+            front.target == held.target || WindowSwap.neighbor(of: front.target, in: stack) == held.target
+        {
+            return
+        }
         endHold(click: true)
     }
 
@@ -94,8 +97,9 @@ final class Placement {
         let flight = held.flight
         func remember(_ rect: CGRect) {
             guard flight.goal.accepts(rect), (history.last?.token ?? flight.ticket) <= flight.ticket else { return }
-            history.record(held.target, before: flight.before, after: rect, token: flight.ticket,
-                           title: flight.title, mark: flight.mark, display: display(of: flight.before))
+            history.record(
+                held.target, before: flight.before, after: rect, token: flight.ticket,
+                title: flight.title, mark: flight.mark, display: display(of: flight.before))
             settings.undoTitle = history.last?.title
         }
         if !click && !held.other && point == nil {
@@ -141,9 +145,12 @@ final class Placement {
                     } else {
                         flight.window.apply(flight.dest)
                     }
-                    guard let final = flight.goal.align(flight.window, observed: flight.window.frame, from: last,
-                                                       active: { flight.window.identity == target }),
-                          flight.goal.accepts(final) else { continue }
+                    guard
+                        let final = flight.goal.align(
+                            flight.window, observed: flight.window.frame, from: last,
+                            active: { flight.window.identity == target }),
+                        flight.goal.accepts(final)
+                    else { continue }
                 }
                 if let current = flight.window.frame {
                     record(
@@ -163,11 +170,14 @@ final class Placement {
         NSScreen.owning(frame).map { .init(id: $0.displayID, area: options.tilingArea(on: $0)) }
     }
 
-    func record(_ window: Window, before: CGRect, after: CGRect, title: String, mark: Bool = true,
-                landed: Bool = false) {
+    func record(
+        _ window: Window, before: CGRect, after: CGRect, title: String, mark: Bool = true,
+        landed: Bool = false
+    ) {
         guard let target = window.target else { return }
-        history.record(target, before: before, after: after, token: token, title: title, mark: mark,
-                       display: display(of: before))
+        history.record(
+            target, before: before, after: after, token: token, title: title, mark: mark,
+            display: display(of: before))
         if settings.undoTitle != history.last?.title { settings.undoTitle = history.last?.title }
         if landed { didLand?(target, after, token) }
     }
@@ -180,10 +190,13 @@ final class Placement {
             let title = L10n.text("app.history.linked")
             for (i, target) in targets.enumerated() {
                 let tiled = self.history.saved(for: target, at: start[i]) != nil
-                self.history.record(target, before: start[i], after: end[i], token: ticket, title: title, mark: tiled,
-                                    display: self.display(of: start[i]))
+                self.history.record(
+                    target, before: start[i], after: end[i], token: ticket, title: title, mark: tiled,
+                    display: self.display(of: start[i]))
             }
-            if self.settings.undoTitle != self.history.last?.title { self.settings.undoTitle = self.history.last?.title }
+            if self.settings.undoTitle != self.history.last?.title {
+                self.settings.undoTitle = self.history.last?.title
+            }
         }
     }
 
@@ -215,19 +228,25 @@ final class Placement {
         // interpolated sizes behind one another, even on a fast display.
         let direct = tileDrag || commandFrame != nil || deferFailure != nil
         let initial: CGRect?
-        if tileDrag { initial = target?.presentedFrame ?? window.frame }
-        else if direct { initial = commandFrame ?? original }
-        else { initial = window.frame }
+        if tileDrag {
+            initial = target?.presentedFrame ?? window.frame
+        } else if direct {
+            initial = commandFrame ?? original
+        } else {
+            initial = window.frame
+        }
         let start = initial ?? original
         // Center is the only interpolated external command. Do not resize it
         // five times, or take back a window resized after command selection.
-        let moveOnly = !direct && window.element != nil && target != nil && original.size == dest.size
+        let moveOnly =
+            !direct && window.element != nil && target != nil && original.size == dest.size
             && NSScreen.owning(original)?.displayID == NSScreen.owning(dest)?.displayID
         if moveOnly && initial != original {
             done(nil)
             return false
         }
-        let writer = direct && initial != nil && target?.pid != getpid()
+        let writer =
+            direct && initial != nil && target?.pid != getpid()
             ? target.map { SnapWriter(window, target: $0, start: start, drop: tileDrag) } : nil
         if let target {
             flights[target]?.writer?.stop()
@@ -249,24 +268,29 @@ final class Placement {
                 }
                 if tileDrag {
                     guard let target else { return done(nil) }
-                    self.verifyDrop(target, at: goal, read: {
-                        guard self.settings.running, AXIsProcessTrusted(), !self.options.excludes(target),
-                            NSEvent.pressedMouseButtons == 0, window.identity == target
-                        else { return nil }
-                        return target.currentFrame
-                    }) { frame in
-                        if let frame {
-                            self.record(window, before: original, after: frame, title: title, mark: mark, landed: true)
-                        }
-                        done(frame)
-                    }
+                    self.verifyDrop(
+                        target, at: goal,
+                        read: {
+                            guard self.settings.running, AXIsProcessTrusted(), !self.options.excludes(target),
+                                NSEvent.pressedMouseButtons == 0, window.identity == target
+                            else { return nil }
+                            return target.currentFrame
+                        },
+                        completion: { frame in
+                            if let frame {
+                                self.record(
+                                    window, before: original, after: frame, title: title, mark: mark, landed: true)
+                            }
+                            done(frame)
+                        })
                     return
                 }
                 done(nil)
                 return
             }
-            self.record(window, before: original, after: actual, title: title, mark: mark,
-                        landed: tileDrag || deferFailure != nil || actual != original)
+            self.record(
+                window, before: original, after: actual, title: title, mark: mark,
+                landed: tileDrag || deferFailure != nil || actual != original)
             done(actual)
         }
         if let writer {
@@ -274,7 +298,9 @@ final class Placement {
             return true
         }
         let begin = DispatchTime.now()
-        let frames: [Double] = direct || window.element == nil || target == nil || start == dest || !options.motion ? [1] : SnapMotion.steps
+        let frames: [Double] =
+            direct || window.element == nil || target == nil || start == dest || !options.motion
+            ? [1] : SnapMotion.steps
         for (i, t) in frames.enumerated() {
             let deadline = begin + Double(i) * SnapMotion.interval
             DispatchQueue.main.asyncAfter(deadline: deadline) { [weak self] in
@@ -296,8 +322,7 @@ final class Placement {
                     let rect = CGRect(
                         x: tween(start.minX, dest.minX), y: tween(start.minY, dest.minY),
                         width: tween(start.width, dest.width), height: tween(start.height, dest.height))
-                    if moveOnly { window.moveOrigin(to: rect.origin) }
-                    else { window.apply(rect) }
+                    if moveOnly { window.moveOrigin(to: rect.origin) } else { window.apply(rect) }
                 }
                 let actual = window.frame
                 if moveOnly, actual?.size != start.size {
@@ -306,9 +331,10 @@ final class Placement {
                     return
                 }
                 if t == 1 {
-                    finish(goal.align(window, observed: actual, from: start) {
-                        self.token == ticket && (target == nil || window.identity == target)
-                    })
+                    finish(
+                        goal.align(window, observed: actual, from: start) {
+                            self.token == ticket && (target == nil || window.identity == target)
+                        })
                 } else if let target {
                     self.flights[target]?.last = actual
                 }
@@ -348,17 +374,22 @@ final class Placement {
         let ticket = token
         func finish(_ success: Bool) {
             if success, let first, let step = history.last, step.token == ticket,
-               let placed = step.changes.first(where: { $0.target == target })?.after {
+                let placed = step.changes.first(where: { $0.target == target })?.after
+            {
                 let room = first.frame.makingRoom(for: placed, insteadOf: dest, gap: options.spacing)
                 if room != first.frame, let id = first.window.target, first.window.identity == id,
-                   !options.excludes(id), first.window.frame == first.frame, window.frame == placed {
+                    !options.excludes(id), first.window.frame == first.frame, window.frame == placed
+                {
                     first.window.apply(room)
                     let goal = WindowDestination(room, options: options)
-                    if let actual = goal.align(first.window, observed: first.window.frame, from: first.frame,
-                                               active: { self.token == ticket && first.window.identity == id }),
-                       goal.accepts(actual) {
-                        record(first.window, before: first.frame, after: actual,
-                               title: L10n.text("app.history.fill"), landed: true)
+                    if let actual = goal.align(
+                        first.window, observed: first.window.frame, from: first.frame,
+                        active: { self.token == ticket && first.window.identity == id }),
+                        goal.accepts(actual)
+                    {
+                        record(
+                            first.window, before: first.frame, after: actual,
+                            title: L10n.text("app.history.fill"), landed: true)
                     }
                 }
             }
@@ -366,17 +397,22 @@ final class Placement {
         }
         var partial: CGRect?
         corrections.insert(target)
-        place(window, at: dest, original: original, title: L10n.text("app.history.fill"),
-              deferFailure: { partial = $0 }) { [weak self] actual in
-            guard let self else { return }
-            self.verifySelection(window, target: target, original: original, dest: actual ?? dest, ticket: ticket,
-                                 initial: partial, success: actual != nil, completion: finish)
-            if actual != nil { finish(true) }
-        }
+        place(
+            window, at: dest, original: original, title: L10n.text("app.history.fill"),
+            deferFailure: { partial = $0 },
+            then: { [weak self] actual in
+                guard let self else { return }
+                self.verifySelection(
+                    window, target: target, original: original, dest: actual ?? dest, ticket: ticket,
+                    initial: partial, success: actual != nil, completion: finish)
+                if actual != nil { finish(true) }
+            })
     }
 
-    private func verifySelection(_ window: Window, target: WindowTarget, original: CGRect, dest: CGRect,
-                                 ticket: Int, initial: CGRect?, success: Bool, completion: @escaping (Bool) -> Void) {
+    private func verifySelection(
+        _ window: Window, target: WindowTarget, original: CGRect, dest: CGRect,
+        ticket: Int, initial: CGRect?, success: Bool, completion: @escaping (Bool) -> Void
+    ) {
         var reported = success
         var partial = initial
         // Activation may restore the app's old frame. A new gesture supersedes
@@ -418,8 +454,9 @@ final class Placement {
                     if let current, goal.accepts(current) {
                         partial = nil
                         if !reported || current != dest {
-                            self.record(window, before: original, after: current, title: L10n.text("app.history.fill"),
-                                        landed: true)
+                            self.record(
+                                window, before: original, after: current, title: L10n.text("app.history.fill"),
+                                landed: true)
                         }
                         success = true
                     } else if delay == 0.48, current == original {

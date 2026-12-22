@@ -79,7 +79,8 @@ final class FocusTracker {
             guard !Task.isCancelled else { return }
             let target = await Self.focusedWindow(pid)
             guard !Task.isCancelled, let self, !self.frozen, self.pid == pid,
-                  self.front?.processIdentifier == pid, let target, target.pid == pid else { return }
+                self.front?.processIdentifier == pid, let target, target.pid == pid
+            else { return }
             self.remember(target)
         }
     }
@@ -156,8 +157,11 @@ final class FocusTracker {
             }
         }
         let displays = Dictionary(uniqueKeysWithValues: NSScreen.screens.map { ($0.displayID, flip($0.frame)) })
-        return (certain ? source : nil, screens.entries(
-            candidates: candidates, stack: stack, displays: displays, smartQuickSwitch: smartQuickSwitch))
+        return (
+            certain ? source : nil,
+            screens.entries(
+                candidates: candidates, stack: stack, displays: displays, smartQuickSwitch: smartQuickSwitch)
+        )
     }
 
     func resume() {

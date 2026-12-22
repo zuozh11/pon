@@ -69,10 +69,12 @@ struct Render {
 
     @MainActor static func main() {
         let film = Render(CommandLine.arguments[1])
-        let width = 840, height = 480
-        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                                bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+        let width = 840
+        let height = 480
+        let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
         let scale = CGFloat(width) / 504
         context.scaleBy(x: scale, y: scale)
         let duration = Int(80 * film.end)

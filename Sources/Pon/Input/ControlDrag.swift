@@ -97,14 +97,17 @@ final class ControlDrag {
             tiling.placement.holdSnap()
             let driver: AXFrameApplier?
             if let local = SettingsWindow.visibleTarget, let window = SettingsWindow.window(for: local),
-               let hit = NSApp.window(withWindowNumber: WindowStack.top(at: event.location)) {
+                let hit = NSApp.window(withWindowNumber: WindowStack.top(at: event.location))
+            {
                 guard hit === window, flip(window.frame).contains(event.location),
-                      !PracticeArea.contains(event.location, in: window), local.isSettings else {
+                    !PracticeArea.contains(event.location, in: window), local.isSettings
+                else {
                     tiling.placement.endHold(click: true)
                     return true
                 }
-                driver = AXFrameApplier(settings: local, frame: flip(window.frame), at: event.location,
-                                        displays: displays, center: settings.options.centerFraction)
+                driver = AXFrameApplier(
+                    settings: local, frame: flip(window.frame), at: event.location,
+                    displays: displays, center: settings.options.centerFraction)
             } else {
                 driver = AXFrameApplier.begin(
                     at: event.location, displays: displays,
@@ -121,7 +124,9 @@ final class ControlDrag {
             }
             let hit = driver.id
             tiling.controlPressed(hit: hit)
-            if driver.target == .move, settings.options.swap || settings.options.quickIsland { pressStack = WindowSwap.stack(at: event.location) }
+            if driver.target == .move, settings.options.swap || settings.options.quickIsland {
+                pressStack = WindowSwap.stack(at: event.location)
+            }
             // Raise the exact window on press, before click and drag diverge.
             if let target = hit, target.pid == driver.owner {
                 // Neither branch uses the result. Avoid another synchronous AX
@@ -250,28 +255,36 @@ final class ControlDrag {
         // One role check for the entire gesture, shared by hints, smart fill
         // and swap. Never use this filtered view to redirect a mouse-down.
         if let pair = stack.indices.lazy.compactMap({ FixedHelpers.Pair.candidate(in: stack, at: $0) })
-            .first(where: { $0.back == target && $0.accepts(driver.press) }) {
+            .first(where: { $0.back == target && $0.accepts(driver.press) })
+        {
             let helper = pair.front
-            helperCheck = SwapProbe.run([helper], probe: { _ in
-                guard pair.verifyMoving() else { return [:] }
-                return [helper: true]
-            }) { [weak self, weak driver] answers in
-                guard let self, let driver, case .dragging(let current) = self.gesture,
-                    current === driver, answers[helper] == true else { return }
-                if let index = self.hintIndex {
-                    let frame = self.hintStack[index].frame
-                    self.prepareHints(stack.filter { row in
-                        row.target != helper && !pair.controls.contains { $0.target == row.target }
-                    }, target: target, driver: driver)
-                    self.refreshHint(frame, measured: true)
-                }
-                self.tiling.verifiedControlHelper(helper, for: target)
-            }
+            helperCheck = SwapProbe.run(
+                [helper],
+                probe: { _ in
+                    guard pair.verifyMoving() else { return [:] }
+                    return [helper: true]
+                },
+                deliver: { [weak self, weak driver] answers in
+                    guard let self, let driver, case .dragging(let current) = self.gesture,
+                        current === driver, answers[helper] == true
+                    else { return }
+                    if let index = self.hintIndex {
+                        let frame = self.hintStack[index].frame
+                        self.prepareHints(
+                            stack.filter { row in
+                                row.target != helper && !pair.controls.contains { $0.target == row.target }
+                            }, target: target, driver: driver)
+                        self.refreshHint(frame, measured: true)
+                    }
+                    self.tiling.verifiedControlHelper(helper, for: target)
+                })
         }
         // Never send a down through another window. A covered or off-screen
         // handle keeps the original AX route for this entire gesture.
-        guard driver.local == nil, let mapping = NativeResize(
-            target: driver.target, frame: driver.initial, press: driver.press, displays: driver.displays.map(\.workArea)),
+        guard driver.local == nil,
+            let mapping = NativeResize(
+                target: driver.target, frame: driver.initial, press: driver.press,
+                displays: driver.displays.map(\.workArea)),
             let hit = stack.first(where: { $0.frame.contains(mapping.anchor) }),
             hit.target == target, hit.frame.matchesPlacement(driver.initial, tolerance: 1.01)
         else { return }
@@ -287,9 +300,11 @@ final class ControlDrag {
         guard grid || hintIndex != nil else { return }
         resizePreview = NativeHintClock()
         resizePreview.move(to: mapping.anchor)
-        let refreshRate = grid ? NSScreen.screens.first(where: {
-            flip($0.frame).contains(mapping.anchor)
-        })?.maximumFramesPerSecond ?? 60 : 60
+        let refreshRate =
+            grid
+            ? NSScreen.screens.first(where: {
+                flip($0.frame).contains(mapping.anchor)
+            })?.maximumFramesPerSecond ?? 60 : 60
         var cadence = NativeResize.GridCadence(grid: grid, refreshRate: refreshRate)
         let interval = cadence.interval
         nativePreview = MainLoop.timer(cadence.tickInterval, repeats: true) { [weak self] timer in
@@ -300,7 +315,8 @@ final class ControlDrag {
                     !self.resizeHistory.fineStep(mapping) || self.resizePreview.slow || self.readingNativeFrame
                 else { return }
                 let frame = self.resizeHistory.intermediateFrame(
-                    mapping: mapping, start: driver.initial, edge: self.resizePreview.point, previous: cadence.lastFrame)
+                    mapping: mapping, start: driver.initial, edge: self.resizePreview.point,
+                    previous: cadence.lastFrame)
                 if cadence.changed(frame) { self.showGrid(driver, frame: frame) }
                 return
             }
@@ -330,9 +346,12 @@ final class ControlDrag {
                 if grid, step == .follow, let frame, frame.isUsable, observedAt - start < interval,
                     self.resizeHistory.shouldCheck(
                         mapping.previewFrame(driver.initial, edge: request.point), actual: frame,
-                        target: driver.target, at: observedAt) {
+                        target: driver.target, at: observedAt)
+                {
                     witness = await Task.detached(priority: .userInitiated) { target.presentedFrame }.value
-                    guard self.nativePreview === timer, self.resizePreview.reversal == request.reversal else { return }
+                    guard self.nativePreview === timer, self.resizePreview.reversal == request.reversal else {
+                        return
+                    }
                 }
                 let now = CACurrentMediaTime()
                 let elapsed = now - start
@@ -350,10 +369,12 @@ final class ControlDrag {
                 guard use != .evidence else { return }
                 let current = self.resizePreview.generation == request.generation
                 let latest = self.resizePreview.point
-                let caughtUp = !current && use == .present && elapsed < interval
+                let caughtUp =
+                    !current && use == .present && elapsed < interval
                     && (mapping.caughtUp(frame, start: driver.initial, edge: latest)
-                        || self.sameContact(frame, mapping: mapping, start: driver.initial,
-                                            requested: request.point, latest: latest))
+                        || self.sameContact(
+                            frame, mapping: mapping, start: driver.initial,
+                            requested: request.point, latest: latest))
                 let result = self.resizeHistory.resolve(
                     frame, mapping: mapping, start: driver.initial,
                     edge: caughtUp ? self.resizePreview.point : request.point, at: caughtUp ? now : start,
@@ -366,15 +387,19 @@ final class ControlDrag {
                     if grid, !request.slow, !checking || elapsed < interval {
                         let projected = mapping.previewFrame(
                             driver.initial, edge: latest, measured: self.resizeHistory.gridLimits)
-                        let display = elapsed < interval ? self.resizeHistory.gridFrame(
-                            frame, mapping: mapping, start: driver.initial, edge: latest, at: now,
-                            previous: cadence.lastFrame, checking: checking) : projected
+                        let display =
+                            elapsed < interval
+                            ? self.resizeHistory.gridFrame(
+                                frame, mapping: mapping, start: driver.initial, edge: latest, at: now,
+                                previous: cadence.lastFrame, checking: checking) : projected
                         if cadence.changed(display) { self.showGrid(driver, frame: display) }
                     }
                     if grid, current {
                         let settled = self.resizeHistory.settledGrid(frame, initial: driver.initial, at: start)
-                        if step == .check, settled || mapping.caughtUp(frame, start: driver.initial, edge: request.point),
-                            cadence.changed(frame) {
+                        if step == .check,
+                            settled || mapping.caughtUp(frame, start: driver.initial, edge: request.point),
+                            cadence.changed(frame)
+                        {
                             self.showGrid(driver, frame: frame)
                         }
                     }
@@ -409,7 +434,8 @@ final class ControlDrag {
             self.pendingRestore = nil
             let current = MainLoop.pointer
             if let point = pointer.restorePoint(at: current), NSScreen.at(point) != nil,
-                CGWarpMouseCursorPosition(point) == .success {
+                CGWarpMouseCursorPosition(point) == .success
+            {
                 self.pointerRestored?(point)
             } else if current == pointer.physical {
                 // Some apps leave the cursor at its physical position.
@@ -456,27 +482,36 @@ final class ControlDrag {
 }
 
 extension ControlDrag {
-    private func sameContact(_ frame: CGRect, mapping: NativeResize, start: CGRect,
-                             requested: CGPoint, latest: CGPoint) -> Bool {
+    private func sameContact(
+        _ frame: CGRect, mapping: NativeResize, start: CGRect,
+        requested: CGPoint, latest: CGPoint
+    ) -> Bool {
         guard let hintIndex, frame != mapping.previewFrame(start, edge: requested) else { return false }
-        return Self.sameContact(frame, latest: mapping.previewFrame(start, edge: latest),
-                                in: hintStack, source: hintIndex, spacing: settings.options.spacing)
+        return Self.sameContact(
+            frame, latest: mapping.previewFrame(start, edge: latest),
+            in: hintStack, source: hintIndex, spacing: settings.options.spacing)
     }
 
     // One point of grip rounding must not suppress an entire approach.
     // Require the same geometric peers on the same sides for both frames.
     // Divider still resolves visibility and occlusion from the real frame.
-    static func sameContact(_ frame: CGRect, latest: CGRect, in stack: [WindowSwap.Surface],
-                            source: Int, spacing: CGFloat) -> Bool {
-        guard max(abs(frame.minX - latest.minX), abs(frame.maxX - latest.maxX),
-                  abs(frame.minY - latest.minY), abs(frame.maxY - latest.maxY)) <= 1 else { return false }
+    static func sameContact(
+        _ frame: CGRect, latest: CGRect, in stack: [WindowSwap.Surface],
+        source: Int, spacing: CGFloat
+    ) -> Bool {
+        guard
+            max(
+                abs(frame.minX - latest.minX), abs(frame.maxX - latest.maxX),
+                abs(frame.minY - latest.minY), abs(frame.maxY - latest.maxY)) <= 1
+        else { return false }
         var matched = false
         for i in stack.indices where i != source {
             let peer = stack[i].frame
             let actual = SplitSeam(frame, peer, spacing: spacing, allowUnequal: true)
             let proposed = SplitSeam(latest, peer, spacing: spacing, allowUnequal: true)
             guard actual?.vertical == proposed?.vertical,
-                (actual?.frames.first == frame) == (proposed?.frames.first == latest) else { return false }
+                (actual?.frames.first == frame) == (proposed?.frames.first == latest)
+            else { return false }
             if actual != nil { matched = true }
         }
         return matched

@@ -1,7 +1,7 @@
 import SwiftUI
 
-private extension DesktopSettings.Conflict {
-    var label: String {
+extension DesktopSettings.Conflict {
+    fileprivate var label: String {
         switch self {
         case .edges: L10n.text("settings.desktop.edges")
         case .top: L10n.text("settings.desktop.top")
@@ -73,7 +73,8 @@ struct DesktopChecklist: View {
                 row(issue.label, enabled: desktop.enabled[issue], conflict: conflicts.contains(issue))
             }
             let limited = desktop.stageManager && options.commandTab
-            row(L10n.text("settings.desktop.stageTitle"), enabled: desktop.stageManagerState,
+            row(
+                L10n.text("settings.desktop.stageTitle"), enabled: desktop.stageManagerState,
                 conflict: limited, detail: limited ? L10n.text("settings.desktop.stage") : "")
             SwiftUI.Divider()
             DesktopSettingsLink()
@@ -100,7 +101,8 @@ struct DesktopChecklist: View {
             Spacer(minLength: 0)
             if enabled != nil {
                 Label {
-                    Text(conflict ? L10n.text("settings.desktop.disable") : L10n.text("settings.desktop.compatible"))
+                    Text(
+                        conflict ? L10n.text("settings.desktop.disable") : L10n.text("settings.desktop.compatible"))
                 } icon: {
                     Image(systemName: conflict ? "xmark.circle.fill" : "checkmark.circle.fill")
                         .accessibilityHidden(true)

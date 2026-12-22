@@ -34,9 +34,9 @@ enum Upgrade {
         }
         target.set(true, forKey: marker)
         guard target.object(forKey: Settings.key) == nil,
-              target.object(forKey: legacyLayoutKey) == nil,
-              target.object(forKey: SetupController.welcomed) == nil,
-              previous["WindowIsle.welcome"] == nil
+            target.object(forKey: legacyLayoutKey) == nil,
+            target.object(forKey: SetupController.welcomed) == nil,
+            previous["WindowIsle.welcome"] == nil
         else { return false }
 
         // Keep Sparkle’s plist fallback unchanged for upgrades with no explicit choice.

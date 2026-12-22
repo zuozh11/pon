@@ -19,8 +19,10 @@ package struct DragTrail: Sendable {
         samples.append((point, time))
     }
 
-    package func matches(_ live: CGRect, from initial: CGRect, down: CGPoint, latest: CGPoint,
-                 visibleTop: CGFloat?, at time: TimeInterval) -> Bool {
+    package func matches(
+        _ live: CGRect, from initial: CGRect, down: CGPoint, latest: CGPoint,
+        visibleTop: CGFloat?, at time: TimeInterval
+    ) -> Bool {
         if live.followsDrag(from: initial, down: down, to: latest, visibleTop: visibleTop) { return true }
         return samples.reversed().contains { point, stamp in
             time - stamp <= 0.08 && live.followsDrag(from: initial, down: down, to: point, visibleTop: nil)

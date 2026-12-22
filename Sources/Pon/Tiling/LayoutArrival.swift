@@ -56,17 +56,22 @@ struct LayoutArrival {
         for index in windows.indices where expected[windows[index].target] != nil {
             for screen in screens where screen.frame.intersects(windows[index].frame) {
                 let others = screens.map(\.frame).filter { $0 != screen.frame }
-                let matches = VisibleSplit.liveAll(for: index, windows: windows, screen: screen.frame,
+                let matches = VisibleSplit.liveAll(
+                    for: index, windows: windows, screen: screen.frame,
                     options: options, workArea: screen.workArea, otherScreens: others)
                 for match in matches where !match.previewOnly {
                     // Reuse the actual hit test. A projected approach or a
                     // hidden slot under a pending picker isn't a usable grip.
-                    guard let split = VisibleSplit.at(match.hintCenter, windows: windows, screen: screen.frame,
-                        options: options, workArea: screen.workArea, otherScreens: others),
+                    guard
+                        let split = VisibleSplit.at(
+                            match.hintCenter, windows: windows, screen: screen.frame,
+                            options: options, workArea: screen.workArea, otherScreens: others),
                         split.targets == match.targets, split.seam.vertical == match.seam.vertical,
                         split.hoverHandle(at: split.hintCenter) != nil,
                         !covers.contains(where: { $0.contains(split.hintCenter) }),
-                        !reserved.contains(where: { slot in split.seam.frames.contains { slot.contains($0.center) } }),
+                        !reserved.contains(where: { slot in
+                            split.seam.frames.contains { slot.contains($0.center) }
+                        }),
                         remember(split, token: token)
                     else { continue }
                     results.append(split)

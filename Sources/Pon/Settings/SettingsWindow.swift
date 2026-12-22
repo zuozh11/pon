@@ -15,9 +15,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     static var layoutTarget: WindowTarget? {
         guard let target = visibleTarget, let primary, let window = primary.window,
-              window.attachedSheet == nil, NSApp.modalWindow == nil, primary.settings.recording == nil,
-              !window.styleMask.contains(.fullScreen), window.isOnActiveSpace,
-              window.level == .normal, !window.ignoresMouseEvents else { return nil }
+            window.attachedSheet == nil, NSApp.modalWindow == nil, primary.settings.recording == nil,
+            !window.styleMask.contains(.fullScreen), window.isOnActiveSpace,
+            window.level == .normal, !window.ignoresMouseEvents
+        else { return nil }
         return target
     }
 

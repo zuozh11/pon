@@ -7,7 +7,7 @@ extension Preferences {
         guard avoidStageManager else { return visible }
         let manager = "com.apple.WindowManager" as CFString
         guard DesktopSettings.stageManagerEnabled,
-              CFPreferencesCopyAppValue("AutoHide" as CFString, manager) as? Bool != true
+            CFPreferencesCopyAppValue("AutoHide" as CFString, manager) as? Bool != true
         else { return visible }
         let dock = CFPreferencesCopyAppValue("orientation" as CFString, "com.apple.dock" as CFString) as? String
         return Self.reservingStageStrip(in: visible, display: flip(screen.frame), onRight: dock == "left")

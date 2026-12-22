@@ -111,7 +111,8 @@ struct SetupGuide: View {
             header.frame(height: 47)
             let conflicts = settings.desktop.relevant(to: settings.options)
             if step == .ready && active && !preparing && !reviewedDesktop
-                && (!conflicts.isEmpty || !seenConflicts.isEmpty) {
+                && (!conflicts.isEmpty || !seenConflicts.isEmpty)
+            {
                 VStack(spacing: 16) {
                     Text(L10n.text("settings.desktop.title"))
                         .font(.system(size: 25, weight: .bold, design: .rounded))
@@ -120,7 +121,9 @@ struct SetupGuide: View {
                         Surface { DesktopCompatibility(settings: settings, reviewed: seenConflicts) }
                             .padding(1)
                     }
-                    Button { reviewedDesktop = true } label: {
+                    Button {
+                        reviewedDesktop = true
+                    } label: {
                         Text(L10n.text("settings.desktop.continue"))
                             .frame(maxWidth: .infinity).frame(height: 42).contentShape(Rectangle())
                     }
@@ -229,9 +232,12 @@ struct SetupGuide: View {
                 Label(L10n.text("settings.permissions.granted"), systemImage: "checkmark.circle.fill")
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(.green)
             } else if reconnect {
-                Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.secondary).accessibilityHidden(true)
+                Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.secondary).accessibilityHidden(
+                    true)
             } else {
-                Button { send(.openPane) } label: {
+                Button {
+                    send(.openPane)
+                } label: {
                     Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .semibold))
                         .frame(width: 30, height: 30).background(Color.primary.opacity(0.05), in: Circle())
                 }.buttonStyle(.plain).accessibilityLabel(L10n.text("settings.setup.openSystem"))

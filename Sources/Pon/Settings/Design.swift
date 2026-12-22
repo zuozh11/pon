@@ -6,12 +6,13 @@ enum UI {
     // Pre-filter the large mark before SwiftUI composites the small icon.
     @MainActor private static func mark(_ points: Int) -> NSImage {
         guard let url = Bundle.main.url(forResource: "BrandMark", withExtension: "png"),
-              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return NSApp.applicationIconImage }
+            let source = CGImageSourceCreateWithURL(url as CFURL, nil)
+        else { return NSApp.applicationIconImage }
         let image = NSImage(size: NSSize(width: points, height: points))
         for scale in 1...2 {
             let options: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceThumbnailMaxPixelSize: points * scale
+                kCGImageSourceThumbnailMaxPixelSize: points * scale,
             ]
             guard let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
             else { return NSApp.applicationIconImage }
@@ -40,7 +41,8 @@ extension Tint {
         func linear(_ value: CGFloat) -> CGFloat {
             value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
         }
-        let luminance = 0.2126 * linear(rgb.redComponent) + 0.7152 * linear(rgb.greenComponent)
+        let luminance =
+            0.2126 * linear(rgb.redComponent) + 0.7152 * linear(rgb.greenComponent)
             + 0.0722 * linear(rgb.blueComponent)
         return luminance > 0.19 ? Color(white: 0.06) : .white
     }
@@ -184,8 +186,10 @@ struct OptionRow: View {
     let demo: WindowDemo?
     @Binding var isOn: Bool
     init(_ title: String, _ value: Binding<Bool>) { self.init(title, "", value) }
-    init(_ title: String, _ detail: String, symbol: String? = nil, titleSymbol: String? = nil,
-         demo: WindowDemo? = nil, _ value: Binding<Bool>) {
+    init(
+        _ title: String, _ detail: String, symbol: String? = nil, titleSymbol: String? = nil,
+        demo: WindowDemo? = nil, _ value: Binding<Bool>
+    ) {
         self.title = title
         self.detail = detail
         self.symbol = symbol

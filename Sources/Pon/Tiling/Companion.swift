@@ -125,9 +125,11 @@ extension WindowTarget {
         filter: @escaping @Sendable ([WindowSwap.Surface]) -> [WindowSwap.Surface] = withoutFixedHelpers,
         then deliver: @escaping @MainActor @Sendable (Set<WindowTarget>) -> Void
     ) -> Task<Void, Never>? {
-        guard stack.indices.contains(where: {
-            candidates.contains(stack[$0].target) && FixedHelpers.Pair.candidate(in: stack, at: $0) != nil
-        }) else {
+        guard
+            stack.indices.contains(where: {
+                candidates.contains(stack[$0].target) && FixedHelpers.Pair.candidate(in: stack, at: $0) != nil
+            })
+        else {
             deliver(candidates)
             return nil
         }
@@ -177,7 +179,8 @@ final class Companion {
         setFocus(nil)
         for slot in slots {
             for case let card as Card in slot.panel?.contentView?.subviews ?? [] {
-                let available = slot.pending == nil && !slots.contains { $0.pending?.number == CGWindowID(card.tag) }
+                let available =
+                    slot.pending == nil && !slots.contains { $0.pending?.number == CGWindowID(card.tag) }
                 card.isEnabled = available
                 card.alphaValue = available ? 1 : 0.35
             }
@@ -197,7 +200,7 @@ final class Companion {
             cancel()
             return true
         }
-        if (code == 36 || code == 76), focus == nil, slots.contains(where: { $0.lookup != nil }) {
+        if code == 36 || code == 76, focus == nil, slots.contains(where: { $0.lookup != nil }) {
             return true
         }
         let available = availableSlots
@@ -267,7 +270,8 @@ final class Companion {
 
     private var automaticChoice: Candidate? {
         guard slots.count == 1, slots[0].pending == nil, choices.count == 1,
-              let candidate = choices.first, candidate.target.pid != unresolvedSource else { return nil }
+            let candidate = choices.first, candidate.target.pid != unresolvedSource
+        else { return nil }
         return candidate
     }
 
@@ -287,17 +291,22 @@ final class Companion {
         if slot.panel != nil { refreshAvailability() }
         // Only an explicit selection follows the same window through an animation.
         let follow = !automatic && SystemWindow.supportsNumbers
-        slot.lookup = PlacementLookup.run(attempts: 3, frame: { target.currentFrame }, followSelection: follow) { frame in
-            PlacementLookup.resolve(target, at: frame)
-        } completion: { [weak self, weak slot] result in
-            guard let self, let slot, slot.pending == target else { return }
-            slot.lookup = nil
-            guard let result, !candidate.owner.isTerminated, !self.options.excludes(target),
-                  (follow ? result.window.identity == target : result.isCurrent(target)), AXIsProcessTrusted() else {
-                return self.retryManually(candidate, in: slot)
-            }
-            self.commit(candidate, in: slot, window: result.window, frame: result.frame)
-        }
+        slot.lookup = PlacementLookup.run(
+            attempts: 3, frame: { target.currentFrame }, followSelection: follow,
+            read: {
+                frame in
+                PlacementLookup.resolve(target, at: frame)
+            },
+            completion: { [weak self, weak slot] result in
+                guard let self, let slot, slot.pending == target else { return }
+                slot.lookup = nil
+                guard let result, !candidate.owner.isTerminated, !self.options.excludes(target),
+                    follow ? result.window.identity == target : result.isCurrent(target), AXIsProcessTrusted()
+                else {
+                    return self.retryManually(candidate, in: slot)
+                }
+                self.commit(candidate, in: slot, window: result.window, frame: result.frame)
+            })
     }
 
     // A rejected auto-fill must not start the same auto-fill again.
@@ -310,8 +319,7 @@ final class Companion {
         }
         if slot.panel == nil { buildCards() }
         refreshAvailability()
-        if slot.panel?.isVisible == true { NSSound.beep() }
-        else { slot.panel?.orderFrontRegardless() }
+        if slot.panel?.isVisible == true { NSSound.beep() } else { slot.panel?.orderFrontRegardless() }
     }
 
     private func commit(_ candidate: Candidate, in slot: Slot, window: Window, frame: CGRect) {
@@ -362,7 +370,7 @@ final class Companion {
             }
             guard f.width > 100, f.height > 70, screen.contains(CGPoint(x: f.midX, y: f.midY)),
                 let owner = NSRunningApplication(processIdentifier: target.pid),
-                (target.isSettings || owner.activationPolicy == .regular), !options.excludes(target)
+                target.isSettings || owner.activationPolicy == .regular, !options.excludes(target)
             else { continue }
             choices.append(Candidate(owner: owner, target: target))
         }
@@ -390,9 +398,11 @@ final class Companion {
         for slot in slots {
             // A very wide first window can leave only a sliver of free
             // space. Keep the original card area usable in that case.
-            let frame = slot.destination.width >= 210 && slot.destination.height >= 164 ? slot.destination : slot.frame
-            let p = ChoicePanel(contentRect: flip(frame), styleMask: [.nonactivatingPanel, .borderless],
-                                backing: .buffered, defer: false)
+            let frame =
+                slot.destination.width >= 210 && slot.destination.height >= 164 ? slot.destination : slot.frame
+            let p = ChoicePanel(
+                contentRect: flip(frame), styleMask: [.nonactivatingPanel, .borderless],
+                backing: .buffered, defer: false)
             slot.panel = p
             p.appearance = options.appearance.value
             let rect = p.frame

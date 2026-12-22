@@ -21,7 +21,9 @@ enum SystemWindow {
     @MainActor
     static func activateCurrentProcessForSwitch() {
         typealias Activate = @convention(c) (UnsafePointer<ProcessSerialNumber>, OptionBits) -> OSStatus
-        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "SetFrontProcessWithOptions") else { return }
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "SetFrontProcessWithOptions") else {
+            return
+        }
         var current = ProcessSerialNumber(highLongOfPSN: 0, lowLongOfPSN: UInt32(kCurrentProcess))
         let options = OptionBits(kSetFrontProcessFrontWindowOnly | kSetFrontProcessCausedByUser)
         _ = unsafeBitCast(symbol, to: Activate.self)(&current, options)

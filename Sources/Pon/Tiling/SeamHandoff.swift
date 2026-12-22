@@ -38,11 +38,13 @@ final class SeamHandoff {
                     let id = row["kCGWindowNumber"] as? CGWindowID, !overlays.contains(id),
                     let rect = row["kCGWindowBounds"] as? NSDictionary,
                     let frame = CGRect(dictionaryRepresentation: rect),
-                    (row["kCGWindowAlpha"] as? NSNumber)?.doubleValue != 0 else { continue }
+                    (row["kCGWindowAlpha"] as? NSNumber)?.doubleValue != 0
+                else { continue }
                 guard let i = remaining.first(where: { visible[$0].intersects(frame) }) else { continue }
                 guard layer == 0, targets[i].number == id, targets[i].pid == row["kCGWindowOwnerPID"] as? pid_t,
                     frames[i] == frame, (row["kCGWindowAlpha"] as? NSNumber)?.doubleValue == 1,
-                    let sharing = row["kCGWindowSharingState"] as? Int, sharing != 0 else { return false }
+                    let sharing = row["kCGWindowSharingState"] as? Int, sharing != 0
+                else { return false }
                 remaining.remove(i)
                 if remaining.isEmpty { return true }
             }
@@ -51,19 +53,23 @@ final class SeamHandoff {
 
         func pixels(_ frame: CGRect) -> CGRect {
             let rect = frame.intersection(bounds)
-            return CGRect(x: (rect.minX - canvas.minX) * scale, y: (rect.minY - canvas.minY) * scale,
-                   width: rect.width * scale, height: rect.height * scale)
+            return CGRect(
+                x: (rect.minX - canvas.minX) * scale, y: (rect.minY - canvas.minY) * scale,
+                width: rect.width * scale, height: rect.height * scale)
         }
 
         @available(macOS 14, *)
         func capture(ignoring overlays: Set<CGWindowID>) async -> [CGImage]? {
             guard !Task.isCancelled, CGPreflightScreenCaptureAccess(), visible(ignoring: overlays),
-                let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true),
+                let content = try? await SCShareableContent.excludingDesktopWindows(
+                    true, onScreenWindowsOnly: true),
                 let screen = content.displays.first(where: { $0.displayID == display && $0.frame == bounds })
             else { return nil }
             let selected = targets.enumerated().compactMap { i, target in
-                content.windows.first { $0.windowID == target.number && $0.owningApplication?.processID == target.pid
-                    && $0.isOnScreen && $0.windowLayer == 0 && $0.frame == frames[i] }
+                content.windows.first {
+                    $0.windowID == target.number && $0.owningApplication?.processID == target.pid
+                        && $0.isOnScreen && $0.windowLayer == 0 && $0.frame == frames[i]
+                }
             }
             guard selected.count == targets.count, !Task.isCancelled else { return nil }
             let filter = SCContentFilter(display: screen, including: selected)
@@ -79,33 +85,43 @@ final class SeamHandoff {
             config.ignoreShadowsDisplay = true
             config.scalesToFit = false
             // Keep the clear default: SCStreamConfiguration does not retain backgroundColor.
-            guard let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config),
+            guard
+                let image = try? await SCScreenshotManager.captureImage(
+                    contentFilter: filter, configuration: config),
                 !Task.isCancelled, image.width == config.width, image.height == config.height,
-                visible(ignoring: overlays) else { return nil }
+                visible(ignoring: overlays)
+            else { return nil }
             var images: [CGImage] = []
             for frame in frames {
                 let rect = pixels(frame)
                 guard let tile = image.cropping(to: rect), tile.width == Int(rect.width),
-                    tile.height == Int(rect.height), Self.hasContent(tile) else { return nil }
+                    tile.height == Int(rect.height), Self.hasContent(tile)
+                else { return nil }
                 images.append(tile)
             }
             return images
         }
 
         func visible(ignoring overlays: Set<CGWindowID>) -> Bool {
-            guard let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
-                    as? [[String: Any]] else { return false }
+            guard
+                let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
+                    as? [[String: Any]]
+            else { return false }
             return exposed(rows, ignoring: overlays)
         }
 
         static func hasContent(_ image: CGImage) -> Bool {
             let n = 32
-            guard let context = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8,
-                bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-                let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+            guard
+                let context = CGContext(
+                    data: nil, width: n, height: n, bitsPerComponent: 8,
+                    bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+                let bytes = context.data?.assumingMemoryBound(to: UInt8.self)
+            else { return false }
             context.draw(image, in: CGRect(x: 0, y: 0, width: n, height: n))
-            var low = 765, high = 0
+            var low = 765
+            var high = 0
             for i in 1..<(n - 1) {
                 for j in 1..<(n - 1) {
                     let p = (i * n + j) * 4
@@ -126,8 +142,9 @@ final class SeamHandoff {
 
     init?(split: VisibleSplit, grip: NSPanel, guide: NSPanel) {
         guard #available(macOS 14, *), let screen = NSScreen.at(split.region.center) else { return nil }
-        let group = Group(targets: split.targets, frames: split.seam.frames, display: screen.displayID,
-                          bounds: flip(screen.frame), scale: screen.backingScaleFactor)
+        let group = Group(
+            targets: split.targets, frames: split.seam.frames, display: screen.displayID,
+            bounds: flip(screen.frame), scale: screen.backingScaleFactor)
         guard group.valid else { return nil }
         self.group = group
         let overlays = Self.overlays(grip, guide)
@@ -139,10 +156,11 @@ final class SeamHandoff {
     }
 
     private static func overlays(_ grip: NSPanel, _ guide: NSPanel) -> Set<CGWindowID> {
-        Set(NSApp.windows.compactMap {
-            guard $0 === grip || $0 === guide || ($0.isVisible && $0.ignoresMouseEvents) else { return nil }
-            return CGWindowID(exactly: $0.windowNumber)
-        })
+        Set(
+            NSApp.windows.compactMap {
+                guard $0 === grip || $0 === guide || ($0.isVisible && $0.ignoresMouseEvents) else { return nil }
+                return CGWindowID(exactly: $0.windowNumber)
+            })
     }
 
     func present(grip: NSPanel, guide: NSPanel) {
@@ -150,9 +168,12 @@ final class SeamHandoff {
         task = nil
         defer { images = nil }
         guard let images, CGPreflightScreenCaptureAccess(),
-            NSScreen.screens.contains(where: { $0.displayID == group.display && flip($0.frame) == group.bounds
-                && $0.backingScaleFactor == group.scale }),
-            group.visible(ignoring: Self.overlays(grip, guide)) else { return }
+            NSScreen.screens.contains(where: {
+                $0.displayID == group.display && flip($0.frame) == group.bounds
+                    && $0.backingScaleFactor == group.scale
+            }),
+            group.visible(ignoring: Self.overlays(grip, guide))
+        else { return }
         let view = NSView(frame: CGRect(origin: .zero, size: group.canvas.size))
         view.wantsLayer = true
         let cover = Overlay(view, level: NSWindow.Level.normal.rawValue)
@@ -164,8 +185,9 @@ final class SeamHandoff {
         CATransaction.setDisableActions(true)
         for (frame, image) in zip(group.visibleFrames, images) {
             let tile = CALayer()
-            tile.frame = CGRect(x: frame.minX - group.canvas.minX, y: group.canvas.maxY - frame.maxY,
-                                width: frame.width, height: frame.height)
+            tile.frame = CGRect(
+                x: frame.minX - group.canvas.minX, y: group.canvas.maxY - frame.maxY,
+                width: frame.width, height: frame.height)
             tile.contentsScale = group.scale
             tile.contentsGravity = .center
             tile.contents = image

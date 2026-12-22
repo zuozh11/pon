@@ -80,7 +80,8 @@ final class EventHub {
             }
         }
         if isStarted {
-            if lastOptions?.controlDrag != options.controlDrag || lastOptions?.dragModifiers != options.dragModifiers
+            if lastOptions?.controlDrag != options.controlDrag
+                || lastOptions?.dragModifiers != options.dragModifiers
                 || lastOptions?.ignored != options.ignored
             {
                 drag.end()
@@ -109,8 +110,9 @@ final class EventHub {
             // Global monitors never receive the app's own title bar presses.
             localPress = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
                 if let target = SettingsWindow.layoutTarget, let window = SettingsWindow.window(for: target),
-                   event.window === window, let point = event.cgEvent?.location,
-                   !PracticeArea.contains(point, in: window) {
+                    event.window === window, let point = event.cgEvent?.location,
+                    !PracticeArea.contains(point, in: window)
+                {
                     self?.observe(event)
                 }
                 return event
@@ -159,7 +161,8 @@ final class EventHub {
         } else {
             invalidate(&mouse)
         }
-        settings.supportEvents.listenerReady((!needed || keyboard != nil) && (!options.requiresMouse || mouse != nil))
+        settings.supportEvents.listenerReady(
+            (!needed || keyboard != nil) && (!options.requiresMouse || mouse != nil))
         if settings.keysReady != (keyboard != nil) { settings.keysReady = keyboard != nil }
         if settings.mouseReady != (mouse != nil) { settings.mouseReady = mouse != nil }
     }
@@ -262,8 +265,10 @@ final class EventHub {
         if movement == nil, fallbackMovement == nil {
             if CGPreflightListenEventAccess() || (settings.options.smartFocus && settings.keysReady) {
                 movement = install(
-                    [.mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown,
-                     .leftMouseUp, .rightMouseUp, .otherMouseUp], passive: true, callback: movementCallback)
+                    [
+                        .mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown,
+                        .leftMouseUp, .rightMouseUp, .otherMouseUp,
+                    ], passive: true, callback: movementCallback)
             }
             if movement == nil {
                 // Preserve the existing passive path without asking for any access.
@@ -313,7 +318,8 @@ final class EventHub {
         if settings.options.smartFocus {
             // The filtering tap can miss a modifier release. Use this move's
             // flags for entry and recheck live flags before committing focus.
-            let blocked = mission.switching || mission.showing || drag.active || NSEvent.pressedMouseButtons != 0
+            let blocked =
+                mission.switching || mission.showing || drag.active || NSEvent.pressedMouseButtons != 0
                 || FocusInput.blocksFocus(event.flags, options: settings.options)
             smartFocus.move(event, in: self, blocked: blocked)
         }
@@ -408,8 +414,10 @@ final class EventHub {
         if repeating && swallowed.contains(code) { return false }
         let taken = consume(code, flags: flags, repeated: repeating, now: now)
         if settings.options.smartFocus {
-            smartFocus.input.key(at: now, typingKey: !taken && code < 54 && code != 48
-                && code != 53 && flags.intersection([.maskCommand, .maskControl]).isEmpty)
+            smartFocus.input.key(
+                at: now,
+                typingKey: !taken && code < 54 && code != 48
+                    && code != 53 && flags.intersection([.maskCommand, .maskControl]).isEmpty)
         }
         if taken { swallowed.insert(code) }
         return !taken
@@ -437,7 +445,8 @@ final class EventHub {
         guard let command = settings.options.activeHotkeys.first(where: { $0.value == candidate }),
             let action = Action(rawValue: command.key),
             let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
-            !settings.options.excludes(pid) || (pid == SettingsAccess.pid && SettingsWindow.focusedTarget?.isSettings == true)
+            !settings.options.excludes(pid)
+                || (pid == SettingsAccess.pid && SettingsWindow.focusedTarget?.isSettings == true)
         else { return false }
         if !repeated {
             let local = pid == SettingsAccess.pid ? SettingsWindow.focusedTarget : nil

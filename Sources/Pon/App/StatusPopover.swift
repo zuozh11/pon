@@ -44,7 +44,8 @@ final class StatusController: NSObject, NSMenuDelegate {
     // template for the current menu bar appearance, including when selected.
     private static let glyph: NSImage? = {
         guard let url = Bundle.main.url(forResource: "MenuBar", withExtension: "svg"),
-              let image = NSImage(contentsOf: url) else { return nil }
+            let image = NSImage(contentsOf: url)
+        else { return nil }
         image.size = NSSize(width: 21.75, height: 18)
         image.isTemplate = true
         return image
@@ -69,7 +70,8 @@ final class StatusController: NSObject, NSMenuDelegate {
         guard let item else { return }
         if !item.isVisible { item.isVisible = true }
         let warning = !settings.trusted || settings.waitingForTap || settings.takeoverError != nil
-        item.button?.image = warning || Self.glyph == nil
+        item.button?.image =
+            warning || Self.glyph == nil
             ? NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: L10n.brand)
             : Self.glyph
         item.button?.toolTip = L10n.brand
@@ -80,12 +82,14 @@ final class StatusController: NSObject, NSMenuDelegate {
         if settings.running, let local = SettingsWindow.focusedTarget, local.isSettings {
             target = local
         } else if settings.running, let app = NSWorkspace.shared.frontmostApplication,
-            !settings.options.excludes(app.processIdentifier) {
+            !settings.options.excludes(app.processIdentifier)
+        {
             target = SystemWindow.frontmost(app)
         } else {
             target = nil
         }
-        Self.populate(menu, settings: settings, target: target, hasUpdate: PonUpdates.shared.hasUpdate, receiver: self)
+        Self.populate(
+            menu, settings: settings, target: target, hasUpdate: PonUpdates.shared.hasUpdate, receiver: self)
     }
 
     // Bind each command to the window that was active when this menu opened.

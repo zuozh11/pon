@@ -30,7 +30,8 @@ package struct Island: Equatable, Sendable {
     private static func buildCells(x start: CGFloat, width: CGFloat, y: CGFloat) -> [Cell] {
         return Self.layouts.enumerated().flatMap { index, layout in
             let x = start + (width + 10) * CGFloat(index)
-            let half = width / 2, wide = (width * 2 / 3).rounded()
+            let half = width / 2
+            let wide = (width * 2 / 3).rounded()
             return layout.map { tile in
                 let right = tile == .right || tile == .tr || tile == .br
                 let lower = tile == .bl || tile == .br

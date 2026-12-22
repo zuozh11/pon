@@ -1,7 +1,7 @@
 import AppKit
-import PonLayout
 import ApplicationServices
 import Foundation
+import PonLayout
 import os
 
 protocol LinkedWindow {
@@ -74,18 +74,28 @@ final class LinkedResize: @unchecked Sendable {
         let deadline = DispatchTime.now() + .milliseconds(360)
         AXFrameApplier.queue.async { [self] in
             guard next != start else { return }
-            guard let group = pressed.resolve(lookup: { target, frame -> Window? in
-                guard !cancelled.withLock({ $0 }), let window = target.resolve(at: frame),
-                    window.target == target else { return nil }
-                return window
-            }, overlay: { front, window in
-                guard let pair = pressed.pairs[front], pair.verify(window: window, deadline: deadline) else { return false }
-                guard let live = front.presentedFrame, live.matchesPlacement(pair.frame, tolerance: 2) else { return false }
-                return pair.back.presentedFrame == live
-            }), !cancelled.withLock({ $0 }) else {
+            guard
+                let group = pressed.resolve(
+                    lookup: { target, frame -> Window? in
+                        guard !cancelled.withLock({ $0 }), let window = target.resolve(at: frame),
+                            window.target == target
+                        else { return nil }
+                        return window
+                    },
+                    overlay: { front, window in
+                        guard let pair = pressed.pairs[front], pair.verify(window: window, deadline: deadline)
+                        else { return false }
+                        guard let live = front.presentedFrame, live.matchesPlacement(pair.frame, tolerance: 2)
+                        else { return false }
+                        return pair.back.presentedFrame == live
+                    }), !cancelled.withLock({ $0 })
+            else {
                 if !cancelled.withLock({ $0 }) {
-                    if DispatchTime.now() >= deadline { Self.log.notice("Window verification timed out") }
-                    else { Self.log.notice("Window identity, frame or helper verification failed") }
+                    if DispatchTime.now() >= deadline {
+                        Self.log.notice("Window verification timed out")
+                    } else {
+                        Self.log.notice("Window identity, frame or helper verification failed")
+                    }
                 }
                 return
             }
@@ -110,7 +120,7 @@ final class LinkedResize: @unchecked Sendable {
                 stage = "Write or readback failed"
                 return cancelled.withLock { $0 ? nil : proposed }
             }
-            restore.forEach { $0() }
+            for restoreUI in restore { restoreUI() }
             if result == nil, !cancelled.withLock({ $0 }) {
                 Self.log.notice("\(stage, privacy: .public)")
             } else if result == measured {
@@ -119,7 +129,9 @@ final class LinkedResize: @unchecked Sendable {
             guard let result, result != measured else { return }
             DispatchQueue.main.async { [self, targets, start = measured] in
                 if let local {
-                    let id = targets[local], before = start.frames[local], after = result.frames[local]
+                    let id = targets[local]
+                    let before = start.frames[local]
+                    let after = result.frames[local]
                     let owned = !cancelled.withLock({ $0 }) && SettingsAccess.frame(id) == before
                     if owned { SettingsAccess.apply(after, to: id) }
                     guard owned, SettingsAccess.frame(id) == after else {
@@ -129,7 +141,8 @@ final class LinkedResize: @unchecked Sendable {
                             for i in targets.indices where i != local {
                                 let peer = peers.windows[i]
                                 guard peer.frame == result.frames[i], peer.rollbackFrame == result.frames[i],
-                                      let window = peer as? Window, window.identity == targets[i] else { continue }
+                                    let window = peer as? Window, window.identity == targets[i]
+                                else { continue }
                                 window.apply(start.frames[i])
                             }
                         }
@@ -162,7 +175,9 @@ final class LinkedResize: @unchecked Sendable {
         func write(from frames: [CGRect], to seam: SplitSeam, shrinking: Range<Int>) {
             DispatchQueue.concurrentPerform(iterations: windows.count) { offset in
                 let i = offset == 0 ? 0 : windows.count - offset
-                let window = windows[i], from = frames[i], to = seam.frames[i]
+                let window = windows[i]
+                let from = frames[i]
+                let to = seam.frames[i]
                 let sizeFirst = shrinking.contains(i)
                 if sizeFirst && from.size != to.size { window.setSize(to.size) }
                 if from.origin != to.origin { window.setPosition(to.origin) }
@@ -206,7 +221,8 @@ final class LinkedResize: @unchecked Sendable {
                 guard let value = live, value != target, old != target,
                     value.origin == old.origin || value.origin == target.origin,
                     value.size == old.size || value.size == target.size,
-                    DispatchTime.now() < deadline else { break }
+                    DispatchTime.now() < deadline
+                else { break }
                 live = windows[i].frame
             }
             return live
@@ -244,7 +260,9 @@ final class LinkedResize: @unchecked Sendable {
                             // Retry the move only on a confirmed refusal.
                             guard var checked = readOwned() else { break }
                             if checked.ax.origin != checked.presented.origin {
-                                guard let fresh = readOwned(), fresh.ax.origin == fresh.presented.origin else { break }
+                                guard let fresh = readOwned(), fresh.ax.origin == fresh.presented.origin else {
+                                    break
+                                }
                                 checked = fresh
                             }
                             if checked.presented.origin != original.origin {

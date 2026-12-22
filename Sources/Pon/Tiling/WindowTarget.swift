@@ -9,7 +9,8 @@ extension WindowTarget {
         verifyOverlay: () -> Bool
     ) -> [WindowSwap.Surface]? {
         guard let receiver = WindowStack.receiver(hit.number, at: point, in: surfaces),
-              receiver.front == self, receiver.target == hit else { return nil }
+            receiver.front == self, receiver.target == hit
+        else { return nil }
         guard receiver.pair != nil else { return surfaces }
         guard verifyOverlay() else { return nil }
         return surfaces.filter { $0.target != self }
@@ -34,7 +35,8 @@ extension WindowTarget {
     // implement AXUIElementCopyElementAtPosition, even over their title bars.
     func resolve(at frame: CGRect) -> Window? {
         if pid == SettingsAccess.pid {
-            guard let local = Window(settings: self), local.frame?.matchesPlacement(frame, tolerance: 2) == true else { return nil }
+            guard let local = Window(settings: self), local.frame?.matchesPlacement(frame, tolerance: 2) == true
+            else { return nil }
             return local
         }
         let app = AXUIElementCreateApplication(pid)
@@ -106,19 +108,24 @@ struct WindowSwap {
         guard let screen = NSScreen.at(down), let target = window.target,
             let front = atPress.windows.first(where: { (atPress.clipped[$0.target] ?? $0.frame).contains(down) }),
             front.frame.matchesPlacement(frame, tolerance: 2),
-            front.target == target || (Self.neighbor(of: front.target, in: atPress.windows) == target
-                && (atPress.clipped[target] ?? front.frame).contains(down))
+            front.target == target
+                || (Self.neighbor(of: front.target, in: atPress.windows) == target
+                    && (atPress.clipped[target] ?? front.frame).contains(down))
         else { return nil }
         let others = NSScreen.screens.filter { $0.displayID != screen.displayID }.map { flip($0.visibleFrame) }
         let helper = front.target != target ? front.target : nil
-        self.init(source: (target, frame), down: down, area: flip(screen.visibleFrame),
-                  windows: atPress.windows, otherAreas: others, floating: atPress.floating,
-                  clipped: atPress.clipped, sourceHelper: helper, excluded: { $0 != SettingsAccess.pid && options.excludes($0) })
+        self.init(
+            source: (target, frame), down: down, area: flip(screen.visibleFrame),
+            windows: atPress.windows, otherAreas: others, floating: atPress.floating,
+            clipped: atPress.clipped, sourceHelper: helper,
+            excluded: { $0 != SettingsAccess.pid && options.excludes($0) })
     }
 
-    init(source: Surface, down: CGPoint, area: CGRect, windows: [Surface], otherAreas: [CGRect] = [],
-         floating: [CGRect] = [], clipped: [WindowTarget: CGRect] = [:], sourceHelper: WindowTarget? = nil,
-         excluded: (pid_t) -> Bool = { _ in false }) {
+    init(
+        source: Surface, down: CGPoint, area: CGRect, windows: [Surface], otherAreas: [CGRect] = [],
+        floating: [CGRect] = [], clipped: [WindowTarget: CGRect] = [:], sourceHelper: WindowTarget? = nil,
+        excluded: (pid_t) -> Bool = { _ in false }
+    ) {
         self.source = source
         sourceArea = area
         press = down
@@ -132,7 +139,8 @@ struct WindowSwap {
         var sourceInFront = false
         let origin = clipped[source.target] ?? source.frame
         if let sourceHelper, let pair = FixedHelpers.Pair.candidate(sourceHelper, in: windows),
-           pair.back == source.target, !pair.controls.contains(where: { $0.frame.contains(down) }) {
+            pair.back == source.target, !pair.controls.contains(where: { $0.frame.contains(down) })
+        {
             pairs[sourceHelper] = pair
             helpers[source.target] = sourceHelper
         }
@@ -149,12 +157,14 @@ struct WindowSwap {
             let exposed = visible.intersection(work)
             let zone = exposed.contains(item.frame.swapZone) ? item.frame.swapZone : exposed.swapZone
             guard !zone.isNull, !covers.contains(where: { zone.swapIntersects($0) }),
-                item.target.canParticipate, !excluded(item.target.pid) else { continue }
+                item.target.canParticipate, !excluded(item.target.pid)
+            else { continue }
             if sourceInFront, zone.swapIntersects(origin) { covered.insert(item.target) }
             if let pair = FixedHelpers.Pair.candidate(in: windows, at: index),
-               pair.back != source.target, pair.back != helpers[source.target],
-               (clipped[pair.back] ?? pair.frame).contains(zone),
-               !pair.controls.contains(where: { zone.swapIntersects($0.frame) }) {
+                pair.back != source.target, pair.back != helpers[source.target],
+                (clipped[pair.back] ?? pair.frame).contains(zone),
+                !pair.controls.contains(where: { zone.swapIntersects($0.frame) })
+            {
                 pairs[item.target] = pair
             }
             offers.append(Invitation(item: item, zone: zone, area: work))
@@ -169,7 +179,8 @@ struct WindowSwap {
         let front = box.item.target
         if replies[front] == true { return box }
         guard replies[front] == false, let back = pairs[front]?.back, replies[back] == true,
-              let i = invitations.firstIndex(where: { $0.item.target == front }) else { return nil }
+            let i = invitations.firstIndex(where: { $0.item.target == front })
+        else { return nil }
         let actual = Invitation(item: (back, box.item.frame), zone: box.zone, area: box.area)
         invitations[i] = actual
         helpers[back] = front
@@ -220,18 +231,20 @@ struct WindowSwap {
 
     func releasedSource(for hit: Surface, in windows: [Surface]) -> CGRect? {
         guard let released = windows.first(where: { $0.target == source.target })?.frame,
-              windows.contains(where: { $0.target == hit.target && $0.frame == hit.frame }) else { return nil }
+            windows.contains(where: { $0.target == hit.target && $0.frame == hit.frame })
+        else { return nil }
         for (target, frame) in [(source.target, released), hit] {
             guard let front = helpers[target] else { continue }
             guard let pair = pairs[front], pair.back == target,
-                  pair.selectedLayers(in: windows)?.frame == frame else { return nil }
+                pair.selectedLayers(in: windows)?.frame == frame
+            else { return nil }
         }
         return released
     }
 }
 
-private extension CGRect {
-    func overlap(_ area: CGRect) -> CGFloat {
+extension CGRect {
+    fileprivate func overlap(_ area: CGRect) -> CGFloat {
         let part = intersection(area)
         return part.isNull ? 0 : part.width * part.height
     }
@@ -242,7 +255,9 @@ private extension CGRect {
 enum SwapProbe {
     static func read(_ targets: Set<WindowTarget>) -> [WindowTarget: Bool] {
         guard let pid = targets.first?.pid else { return [:] }
-        if pid == SettingsAccess.pid { return Dictionary(uniqueKeysWithValues: targets.map { ($0, $0.isSettings) }) }
+        if pid == SettingsAccess.pid {
+            return Dictionary(uniqueKeysWithValues: targets.map { ($0, $0.isSettings) })
+        }
         guard SystemWindow.supportsNumbers else { return [:] }
         let app = SystemWindow.application(pid)
         guard let windows = attribute(app, kAXWindowsAttribute) as? [AXUIElement] else { return [:] }
@@ -256,7 +271,8 @@ enum SwapProbe {
         return results
     }
 
-    static func read(_ targets: Set<WindowTarget>, pairs: [WindowTarget: FixedHelpers.Pair]) -> [WindowTarget: Bool] {
+    static func read(_ targets: Set<WindowTarget>, pairs: [WindowTarget: FixedHelpers.Pair]) -> [WindowTarget: Bool]
+    {
         var answers = read(targets)
         for front in targets where answers[front] != true {
             guard let pair = pairs[front], !Task.isCancelled, pair.verify() else { continue }

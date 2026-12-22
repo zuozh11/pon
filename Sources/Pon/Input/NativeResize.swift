@@ -15,10 +15,14 @@ struct NativeResize {
         // A vertical scrollbar can occupy all but the last point of the
         // right edge. Keep the down inside the verified window, on its rim.
         let inset: CGFloat
-        if target.row == .middle && target.column == .end { inset = 1 }
-        else { inset = target.column != .middle && target.row != .middle ? 5 : 2 }
+        if target.row == .middle && target.column == .end {
+            inset = 1
+        } else {
+            inset = target.column != .middle && target.row != .middle ? 5 : 2
+        }
         let anchor = CGPoint(
-            x: target.column == .middle ? press.x : target.column == .start ? frame.minX + inset : frame.maxX - inset,
+            x: target.column == .middle
+                ? press.x : target.column == .start ? frame.minX + inset : frame.maxX - inset,
             y: target.row == .middle ? press.y : target.row == .start ? frame.minY + inset : frame.maxY - inset)
         guard frame.contains(anchor),
             let display = displays.first(where: { $0.contains(press) && $0.contains(anchor) })
@@ -95,8 +99,9 @@ struct NativeResize {
                 let gap = actual - raw
                 // At a new collision the compositor may still report the
                 // preceding frame. Save both checks for sustained pressure.
-                guard abs(candidate.gap) >= 24 || time - candidate.since >= 0.025
-                    || recognizes(candidate.size, gap: gap)
+                guard
+                    abs(candidate.gap) >= 24 || time - candidate.since >= 0.025
+                        || recognizes(candidate.size, gap: gap)
                 else { return false }
                 return abs(gap) >= 24 && gap * candidate.gap > 0 && abs(gap) >= abs(candidate.gap)
                     && abs(confirmed.clamp(raw) - candidate.size) > 1
@@ -110,21 +115,25 @@ struct NativeResize {
 
             // A compositor sample may itself be one frame old. Two agreements
             // must correspond to fresh travel, never two polls of a still frame.
-            mutating func observe(_ actual: CGFloat, requested: CGFloat, at time: TimeInterval,
-                                  corroborated: Bool, other: CGFloat, agrees: Bool?, followsInput: Bool) {
+            mutating func observe(
+                _ actual: CGFloat, requested: CGFloat, at time: TimeInterval,
+                corroborated: Bool, other: CGFloat, agrees: Bool?, followsInput: Bool
+            ) {
                 let gap = actual - requested
                 guard abs(gap) > 1 else {
                     candidate = nil
                     return
                 }
                 if let held = candidate, held.provisional, gap * held.gap > 0,
-                    abs(actual - held.size) > 1, !held.interrupted, agrees == nil {
+                    abs(actual - held.size) > 1, !held.interrupted, agrees == nil
+                {
                     // A single unverified outlier must not drop a supported stop.
                     candidate?.interrupted = true
                     return
                 }
                 if let held = candidate, held.provisional, gap * held.gap > 0,
-                    abs(actual - held.size) <= 1, abs(gap) < abs(held.gap), agrees != false {
+                    abs(actual - held.size) <= 1, abs(gap) < abs(held.gap), agrees != false
+                {
                     // Returning through unused travel is still outside the
                     // observed range. Drop the provisional stop on crossing.
                     if !held.interrupted, time - held.since >= History.confirmationDelay, corroborated {
@@ -146,7 +155,8 @@ struct NativeResize {
                     if advancing && recognizes(actual, gap: gap) {
                         prior.provisional = true
                     } else if let earlier = prior.witness,
-                        abs(gap) > abs(earlier.gap) || abs(other - earlier.other) > 1 {
+                        abs(gap) > abs(earlier.gap) || abs(other - earlier.other) > 1
+                    {
                         prior.provisional = true
                     }
                 }
@@ -159,7 +169,8 @@ struct NativeResize {
                 }
                 candidate = prior
                 guard prior.retryAt == nil, time - prior.since >= History.confirmationDelay,
-                    advancing || (corroborated && (!prior.historical || prior.provisional)) else { return }
+                    advancing || (corroborated && (!prior.historical || prior.provisional))
+                else { return }
                 if actual < confirmedMinimum { confirmedMinimum = 1 }
                 if actual > confirmedMaximum { confirmedMaximum = .infinity }
                 if gap > 0 { confirmedMinimum = actual } else { confirmedMaximum = actual }
@@ -177,13 +188,16 @@ struct NativeResize {
                 let beyond = min(actual, requested) > confirmedMaximum || max(actual, requested) < confirmedMinimum
                 let previous = crossing
                 crossing = beyond ? (actual, requested) : nil
-                let crossed = beyond && previous.map {
-                    let sign: CGFloat = actual > confirmedMaximum ? 1 : -1
-                    return (actual - $0.size) * sign > 1 && (requested - $0.request) * sign > 0
-                } == true
+                let crossed =
+                    beyond
+                    && previous.map {
+                        let sign: CGFloat = actual > confirmedMaximum ? 1 : -1
+                        return (actual - $0.size) * sign > 1 && (requested - $0.request) * sign > 0
+                    } == true
                 if abs(actual - requested) <= 1 || crossed {
                     if let known = remembered,
-                        known.minimum ? actual < known.size - 1 : actual > known.size + 1 {
+                        known.minimum ? actual < known.size - 1 : actual > known.size + 1
+                    {
                         remembered = nil
                     }
                     if actual < confirmedMinimum { confirmedMinimum = 1 }
@@ -195,8 +209,11 @@ struct NativeResize {
                 var result = Axis(minimum: confirmedMinimum, maximum: confirmedMaximum, offset: offset)
                 // A provisional stop only applies while still outside the bound.
                 if let candidate, candidate.provisional {
-                    if candidate.gap > 0 { result.minimum = candidate.size }
-                    else { result.maximum = candidate.size }
+                    if candidate.gap > 0 {
+                        result.minimum = candidate.size
+                    } else {
+                        result.maximum = candidate.size
+                    }
                 }
                 return result
             }
@@ -247,7 +264,8 @@ struct NativeResize {
 
         mutating func move(from: CGPoint, to: CGPoint, at time: TimeInterval) {
             guard from != to else { return }
-            let dx = to.x - from.x, dy = to.y - from.y
+            let dx = to.x - from.x
+            let dy = to.y - from.y
             // Travel keeps each axis's last direction for reversal detection.
             // The speed of this input must include axes that just stopped.
             isolatedStep = time - lastMotion > 1.0 / 60 ? max(abs(dx), abs(dy)) : .infinity
@@ -264,8 +282,9 @@ struct NativeResize {
             }
             if dx != 0 { travel.dx = dx }
             if dy != 0 { travel.dy = dy }
-            if recent.count < 128 { recent.append((from, to, time)) }
-            else {
+            if recent.count < 128 {
+                recent.append((from, to, time))
+            } else {
                 recent[next] = (from, to, time)
                 next = (next + 1) % recent.count
             }
@@ -291,27 +310,35 @@ struct NativeResize {
         private var witnessedWidth: CGFloat?
         private var witnessedHeight: CGFloat?
 
-        func intermediateFrame(mapping: NativeResize, start: CGRect, edge: CGPoint,
-                               previous: CGRect?) -> CGRect {
+        func intermediateFrame(
+            mapping: NativeResize, start: CGRect, edge: CGPoint,
+            previous: CGRect?
+        ) -> CGRect {
             let raw = mapping.previewFrame(start, edge: edge)
             var frame = mapping.previewFrame(start, edge: edge, measured: gridLimits)
             // Between reads, do not jump back to an old limit that the
             // measured window has already crossed. Keep the other axis live.
-            func hold(_ requested: CGFloat, _ projected: CGFloat, _ last: CGFloat, _ witnessed: CGFloat?,
-                      _ direction: CGFloat) -> Bool {
+            func hold(
+                _ requested: CGFloat, _ projected: CGFloat, _ last: CGFloat, _ witnessed: CGFloat?,
+                _ direction: CGFloat
+            ) -> Bool {
                 // Learning a grip offset must not pull an already drawn edge back.
                 return (requested == projected && (projected - last) * direction < 0)
                     || (requested - projected) * (last - projected) > 0
                     || (witnessed == last && (requested - last) * (projected - last) > 0)
             }
             if let previous {
-                if hold(raw.width - measured.width.offset, frame.width, previous.width, witnessedWidth,
-                        measured.width.offset == 0 ? 0 : travel.dx * CGFloat(mapping.target.column.rawValue)) {
+                if hold(
+                    raw.width - measured.width.offset, frame.width, previous.width, witnessedWidth,
+                    measured.width.offset == 0 ? 0 : travel.dx * CGFloat(mapping.target.column.rawValue))
+                {
                     frame.origin.x = previous.minX
                     frame.size.width = previous.width
                 }
-                if hold(raw.height - measured.height.offset, frame.height, previous.height, witnessedHeight,
-                        measured.height.offset == 0 ? 0 : travel.dy * CGFloat(mapping.target.row.rawValue)) {
+                if hold(
+                    raw.height - measured.height.offset, frame.height, previous.height, witnessedHeight,
+                    measured.height.offset == 0 ? 0 : travel.dy * CGFloat(mapping.target.row.rawValue))
+                {
                     frame.origin.y = previous.minY
                     frame.size.height = previous.height
                 }
@@ -322,11 +349,14 @@ struct NativeResize {
         // A responsive app can trail the pointer by one or two frames.
         // Follow that window, including on a turn. A fast AX call can also
         // return a much older frame, so bound each axis by recent travel.
-        func gridFrame(_ actual: CGRect, mapping: NativeResize, start: CGRect,
-                       edge: CGPoint, at time: TimeInterval, previous: CGRect? = nil, checking: Bool = false) -> CGRect {
+        func gridFrame(
+            _ actual: CGRect, mapping: NativeResize, start: CGRect,
+            edge: CGPoint, at time: TimeInterval, previous: CGRect? = nil, checking: Bool = false
+        ) -> CGRect {
             let projected = intermediateFrame(mapping: mapping, start: start, edge: edge, previous: previous)
             if projected == actual { return actual }
-            var low = edge, high = edge
+            var low = edge
+            var high = edge
             for sample in recent where sample.time <= time && time - sample.time <= 2.0 / 60 {
                 low.x = min(low.x, sample.from.x)
                 low.y = min(low.y, sample.from.y)
@@ -339,9 +369,11 @@ struct NativeResize {
             // A quiet read can catch real travel after a single sample. It
             // must never initiate a new projection on an unchanged axis.
             var result = checking ? previous ?? projected : projected
-            func follows(_ band: ResizeTarget.Band, _ value: CGFloat, _ point: CGFloat,
-                         _ minEdge: CGFloat, _ maxEdge: CGFloat, _ prior: CGFloat?, _ prediction: CGFloat,
-                         _ direction: CGFloat) -> Bool {
+            func follows(
+                _ band: ResizeTarget.Band, _ value: CGFloat, _ point: CGFloat,
+                _ minEdge: CGFloat, _ maxEdge: CGFloat, _ prior: CGFloat?, _ prediction: CGFloat,
+                _ direction: CGFloat
+            ) -> Bool {
                 let grip = value - CGFloat(band.rawValue) * mapping.inset
                 let tolerance = mapping.inset + 1
                 guard band != .middle else { return false }
@@ -355,25 +387,33 @@ struct NativeResize {
                 // A repeated edge can be current while the native grip
                 // absorbs a few small steps. Bound both age and distance.
                 if value == prior, fineStep(mapping), time - lastMotion < Self.lagWindow,
-                    abs(grip - point) <= 2 * tolerance { return true }
+                    abs(grip - point) <= 2 * tolerance
+                {
+                    return true
+                }
                 guard grip >= minEdge - tolerance, grip <= maxEdge + tolerance else { return false }
                 // Never replay a historical edge behind the last drawn frame
                 // when the input is continuing away from it.
                 if let prior, abs(grip - point) > tolerance, (value - prior) * (point - grip) <= 0 { return false }
                 return true
             }
-            let column = mapping.target.column, row = mapping.target.row
+            let column = mapping.target.column
+            let row = mapping.target.row
             if witnessedWidth == actual.width
-                || follows(column, column == .start ? actual.minX : actual.maxX, edge.x, low.x, high.x,
-                       column == .start ? previous?.minX : previous?.maxX,
-                       column == .start ? projected.minX : projected.maxX, travel.dx) {
+                || follows(
+                    column, column == .start ? actual.minX : actual.maxX, edge.x, low.x, high.x,
+                    column == .start ? previous?.minX : previous?.maxX,
+                    column == .start ? projected.minX : projected.maxX, travel.dx)
+            {
                 result.origin.x = actual.minX
                 result.size.width = actual.width
             }
             if witnessedHeight == actual.height
-                || follows(row, row == .start ? actual.minY : actual.maxY, edge.y, low.y, high.y,
-                       row == .start ? previous?.minY : previous?.maxY,
-                       row == .start ? projected.minY : projected.maxY, travel.dy) {
+                || follows(
+                    row, row == .start ? actual.minY : actual.maxY, edge.y, low.y, high.y,
+                    row == .start ? previous?.minY : previous?.maxY,
+                    row == .start ? projected.minY : projected.maxY, travel.dy)
+            {
                 result.origin.y = actual.minY
                 result.size.height = actual.height
             }
@@ -382,16 +422,22 @@ struct NativeResize {
 
         // At most four single-window queries per second, sharing
         // the existing in-flight AX read. No work on ordinary tracking ticks.
-        mutating func shouldCheck(_ requested: CGRect, actual: CGRect, target: ResizeTarget,
-                                  at time: TimeInterval) -> Bool {
-            let x = target.column != .middle && measured.width.needsCheck(
-                requested.width - measured.width.offset, actual: actual.width,
-                fixed: target.column == .start ? actual.maxX - requested.maxX : actual.minX - requested.minX,
-                at: time)
-            let y = target.row != .middle && measured.height.needsCheck(
-                requested.height - measured.height.offset, actual: actual.height,
-                fixed: target.row == .start ? actual.maxY - requested.maxY : actual.minY - requested.minY,
-                at: time)
+        mutating func shouldCheck(
+            _ requested: CGRect, actual: CGRect, target: ResizeTarget,
+            at time: TimeInterval
+        ) -> Bool {
+            let x =
+                target.column != .middle
+                && measured.width.needsCheck(
+                    requested.width - measured.width.offset, actual: actual.width,
+                    fixed: target.column == .start ? actual.maxX - requested.maxX : actual.minX - requested.minX,
+                    at: time)
+            let y =
+                target.row != .middle
+                && measured.height.needsCheck(
+                    requested.height - measured.height.offset, actual: actual.height,
+                    fixed: target.row == .start ? actual.maxY - requested.maxY : actual.minY - requested.minY,
+                    at: time)
             guard x || y else { return false }
             checkTimes.removeAll { time - $0 >= 1 }
             guard checkTimes.count < 4 else { return false }
@@ -406,10 +452,12 @@ struct NativeResize {
             witness: CGRect? = nil
         ) -> (frame: CGRect, measured: Bool) {
             let raw = mapping.previewFrame(start, edge: edge)
-            let column = mapping.target.column, row = mapping.target.row
+            let column = mapping.target.column
+            let row = mapping.target.row
             let fixedX = column == .start ? frame.maxX - start.maxX : frame.minX - start.minX
             let fixedY = row == .start ? frame.maxY - start.maxY : frame.minY - start.minY
-            let requested = CGSize(width: raw.width - measured.width.offset, height: raw.height - measured.height.offset)
+            let requested = CGSize(
+                width: raw.width - measured.width.offset, height: raw.height - measured.height.offset)
             let expected = mapping.previewFrame(start, edge: edge, measured: measured)
             let recent = self.recent
             let settled = time - lastMotion >= Self.confirmationDelay
@@ -433,13 +481,15 @@ struct NativeResize {
                         ? abs(bounds.minX - frame.minX) <= 1 && abs(bounds.maxX - frame.maxX) <= 1
                         : abs(bounds.minY - frame.minY) <= 1 && abs(bounds.maxY - frame.maxY) <= 1
                 }
-                let followsInput = witness.map { bounds in
-                    abs((horizontal ? bounds.width : bounds.height) - raw) <= 1
-                } ?? false
-                limit.observe(actual, requested: raw, at: time,
-                              corroborated: settled || abs(other) <= 1,
-                              other: horizontal ? frame.height : frame.width, agrees: agrees,
-                              followsInput: followsInput)
+                let followsInput =
+                    witness.map { bounds in
+                        abs((horizontal ? bounds.width : bounds.height) - raw) <= 1
+                    } ?? false
+                limit.observe(
+                    actual, requested: raw, at: time,
+                    corroborated: settled || abs(other) <= 1,
+                    other: horizontal ? frame.height : frame.width, agrees: agrees,
+                    followsInput: followsInput)
                 // A match to either the raw input or its known clamp is
                 // authoritative, even if the same position was visited earlier.
                 if abs(actual - raw) > 1, abs(actual - predicted) > 1 {
@@ -471,7 +521,8 @@ struct NativeResize {
                             limit.late = (actual, departure)
                             if let previous, previous.time > reversed, previous.time < departure,
                                 departure - previous.time <= Self.lagWindow,
-                                (actual - previous.size) * (raw - actual) > 0 {
+                                (actual - previous.size) * (raw - actual) > 0
+                            {
                                 limit.accept(actual, requested: actual)
                             }
                         }
@@ -493,9 +544,15 @@ struct NativeResize {
                 actual: frame.height, raw: requested.height, predicted: expected.height, limit: &measured.height)
             if let witness, witness.matchesPlacement(frame, tolerance: 1.01) {
                 if !oldX, measured.width.candidate?.witness != nil, abs(frame.height - requested.height) <= 1,
-                    abs(frame.width - start.width) > 1 { witnessedWidth = frame.width }
+                    abs(frame.width - start.width) > 1
+                {
+                    witnessedWidth = frame.width
+                }
                 if !oldY, measured.height.candidate?.witness != nil, abs(frame.width - requested.width) <= 1,
-                    abs(frame.height - start.height) > 1 { witnessedHeight = frame.height }
+                    abs(frame.height - start.height) > 1
+                {
+                    witnessedHeight = frame.height
+                }
             }
             guard oldX || oldY else { return (frame, true) }
             let prediction = mapping.previewFrame(start, edge: edge, measured: measured)

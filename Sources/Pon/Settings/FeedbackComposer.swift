@@ -19,7 +19,7 @@ struct FeedbackDraft {
             L10n.text("settings.feedback.expected", language: language),
             L10n.text("settings.feedback.context", language: language),
             L10n.text("settings.feedback.summary", language: language),
-            summary
+            summary,
         ].joined(separator: "\n\n")
     }
 
@@ -28,13 +28,14 @@ struct FeedbackDraft {
         let safe = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
         let crlf = body.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\n", with: "\r\n")
         guard let title = subject.addingPercentEncoding(withAllowedCharacters: safe),
-              let message = crlf.addingPercentEncoding(withAllowedCharacters: safe) else { return nil }
+            let message = crlf.addingPercentEncoding(withAllowedCharacters: safe)
+        else { return nil }
         return URL(string: "mailto:\(Self.recipient)?subject=\(title)&body=\(message)")
     }
 }
 
-private extension L10n {
-    static func text(_ key: String, language: Bundle, _ args: CVarArg...) -> String {
+extension L10n {
+    fileprivate static func text(_ key: String, language: Bundle, _ args: CVarArg...) -> String {
         string(key, in: language, arguments: args)
     }
 }
@@ -46,7 +47,8 @@ final class FeedbackAttachment {
     init(events: String) throws {
         let fs = FileManager.default
         let directory = fs.temporaryDirectory.appendingPathComponent("Pull-\(UUID().uuidString)", isDirectory: true)
-        try fs.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        try fs.createDirectory(
+            at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         url = directory.appendingPathComponent("\(L10n.brand)-events.txt")
         do {
             try events.write(to: url, atomically: true, encoding: .utf8)
@@ -140,9 +142,10 @@ struct FeedbackChoices: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L10n.text("settings.feedback.attach", language: language))
                         .font(.system(size: 12.5, weight: .medium)).foregroundStyle(.primary)
-                    detail(events.isEmpty
-                        ? L10n.text("settings.feedback.empty", language: language)
-                        : L10n.text("settings.feedback.attach.detail", language: language))
+                    detail(
+                        events.isEmpty
+                            ? L10n.text("settings.feedback.empty", language: language)
+                            : L10n.text("settings.feedback.attach.detail", language: language))
                 }
                 Spacer(minLength: 0)
                 Toggle(L10n.text("settings.feedback.attach", language: language), isOn: $includeEvents)
@@ -203,7 +206,9 @@ private struct FeedbackAction: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 36)
             .background(primary ? tint.fill : Color.primary.opacity(0.045), in: shape)
             .overlay(shape.fill((primary ? tint.onFill : Color.primary).opacity(state)))
-            .overlay(shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.55 : primary ? 0.08 : 0.22)))
+            .overlay(
+                shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.55 : primary ? 0.08 : 0.22))
+            )
             .contentShape(shape)
             .onHover { hovering = $0 }
     }
@@ -226,15 +231,17 @@ struct FeedbackRecovery: View {
                     panel.allowedContentTypes = [.plainText]
                     panel.begin { response in
                         guard response == .OK, let url = panel.url else { return }
-                        do { try events.write(to: url, atomically: true, encoding: .utf8) }
-                        catch { saveFailed = true }
+                        do { try events.write(to: url, atomically: true, encoding: .utf8) } catch {
+                            saveFailed = true
+                        }
                     }
                 }.buttonStyle(.link)
                 if saveFailed { Text(L10n.text("settings.feedback.saveFailed")).foregroundStyle(.secondary) }
             }
             HStack {
                 Button(copied ? L10n.text("settings.diagnostics.copied") : L10n.text("settings.feedback.copy")) {
-                    let text = [FeedbackDraft.recipient, failure.draft.subject, failure.draft.body].joined(separator: "\n\n")
+                    let text = [FeedbackDraft.recipient, failure.draft.subject, failure.draft.body].joined(
+                        separator: "\n\n")
                     NSPasteboard.general.clearContents()
                     copied = NSPasteboard.general.setString(text, forType: .string)
                 }

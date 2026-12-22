@@ -77,7 +77,9 @@ struct PonSmoke {
         var result = [Self]()
         result.reserveCapacity(20)
         func add(_ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ angle: CGFloat, _ phase: CGFloat, streak: Bool) {
-            guard phase >= 0, let i = keys.lastIndex(where: { $0.offset <= phase }), i < keys.count - 1 else { return }
+            guard phase >= 0, let i = keys.lastIndex(where: { $0.offset <= phase }), i < keys.count - 1 else {
+                return
+            }
             let start = keys[i]
             let end = keys[i + 1]
             let k = ease((phase - start.offset) / (end.offset - start.offset))
@@ -94,7 +96,9 @@ struct PonSmoke {
             for (i, cloud) in clouds.enumerated() {
                 let (x, y, w, delay) = cloud
                 let angle = s * CGFloat(i * 49 - 38) * .pi / 180
-                add(x * s, y + (s > 0 ? 5 : -4), w, angle, (time - delay) / CGFloat(350 + i % 3 * 24), streak: false)
+                add(
+                    x * s, y + (s > 0 ? 5 : -4), w, angle, (time - delay) / CGFloat(350 + i % 3 * 24), streak: false
+                )
             }
             for a: CGFloat in [-0.64, 0.04, 0.64] {
                 let theta = a + s * 0.11

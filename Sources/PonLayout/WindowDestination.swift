@@ -16,8 +16,10 @@ package struct WindowDestination: Sendable {
 
     package func fitting(_ size: CGSize) -> CGRect {
         guard size != rect.size else { return rect }
-        func pin(_ start: CGFloat, _ length: CGFloat, _ actual: CGFloat,
-                 _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+        func pin(
+            _ start: CGFloat, _ length: CGFloat, _ actual: CGFloat,
+            _ low: CGFloat, _ high: CGFloat
+        ) -> CGFloat {
             guard length != actual else { return start }
             let leading = abs(start - low - gap) < 2
             let trailing = abs(start + length - high + gap) < 2
@@ -30,9 +32,10 @@ package struct WindowDestination: Sendable {
             let margin = (leading || trailing) && actual + 2 * gap <= high - low ? gap : 0
             return max(low + margin, min(value, high - actual - margin))
         }
-        return CGRect(x: pin(rect.minX, rect.width, size.width, area.minX, area.maxX),
-                      y: pin(rect.minY, rect.height, size.height, area.minY, area.maxY),
-                      width: size.width, height: size.height)
+        return CGRect(
+            x: pin(rect.minX, rect.width, size.width, area.minX, area.maxX),
+            y: pin(rect.minY, rect.height, size.height, area.minY, area.maxY),
+            width: size.width, height: size.height)
     }
 
     package func accepts(_ actual: CGRect) -> Bool {

@@ -21,8 +21,10 @@ final class MissionController {
 
     private let stageManagerEnabled: () -> Bool
 
-    init(_ settings: Settings, placement: Placement,
-         stageManagerEnabled: @escaping () -> Bool = { DesktopSettings.stageManagerEnabled }) {
+    init(
+        _ settings: Settings, placement: Placement,
+        stageManagerEnabled: @escaping () -> Bool = { DesktopSettings.stageManagerEnabled }
+    ) {
         self.stageManagerEnabled = stageManagerEnabled
         self.settings = settings
         actions = OverviewActions(settings)
@@ -50,9 +52,11 @@ final class MissionController {
         entryProbe = nil
         managerProbe = nil
         guard options.hasOverview else { return }
-        if options.appIcons, let manager = NSRunningApplication.runningApplications(
-            withBundleIdentifier: "com.apple.WindowManager"
-        ).first {
+        if options.appIcons,
+            let manager = NSRunningApplication.runningApplications(
+                withBundleIdentifier: "com.apple.WindowManager"
+            ).first
+        {
             // WindowManager may reject AXExposeShowAllWindows even when Dock
             // accepts it. Check only the child count until a display appears.
             let root = SystemWindow.application(manager.processIdentifier, timeout: 0.005)
@@ -81,14 +85,19 @@ final class MissionController {
         // Both system owners can announce native entry. Always verify mc.display
         // before joining, and keep the normal health check for unsupported systems.
         for bundle in OverviewSnapshot.owners {
-            guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.processIdentifier
+            guard
+                let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?
+                    .processIdentifier
             else { continue }
             var observer: AXObserver?
-            guard AXObserverCreate(pid, { _, _, _, context in
-                guard let context else { return }
-                let controller = Unmanaged<MissionController>.fromOpaque(context).takeUnretainedValue()
-                MainActor.assumeIsolated { controller.overviewAnnounced(.expose) }
-            }, &observer) == .success, let observer,
+            guard
+                AXObserverCreate(
+                    pid,
+                    { _, _, _, context in
+                        guard let context else { return }
+                        let controller = Unmanaged<MissionController>.fromOpaque(context).takeUnretainedValue()
+                        MainActor.assumeIsolated { controller.overviewAnnounced(.expose) }
+                    }, &observer) == .success, let observer,
                 AXObserverAddNotification(
                     observer, SystemWindow.application(pid, timeout: 0.025), "AXExposeShowAllWindows" as CFString,
                     Unmanaged.passUnretained(self).toOpaque()) == .success
@@ -113,7 +122,8 @@ final class MissionController {
         entryRetry?.invalidate()
         entryRetry = Self.nativeRetries { [weak self] in
             guard let self, self.settings.running, !self.switching, !self.showing,
-                self.cleanup == nil, !SystemWindow.secureInput else { return false }
+                self.cleanup == nil, !SystemWindow.secureInput
+            else { return false }
             self.health(announced: true)
             return !self.switching && !self.showing
         }
@@ -299,7 +309,8 @@ final class MissionController {
                         let position = snapshot.pointer(point, in: snapshot.items), position.hit
                     else { return false }
                     let item = snapshot.items[position.index]
-                    guard item.display == NSScreen.at(point)?.displayID, !snapshot.helpers.pending.contains(item.target),
+                    guard item.display == NSScreen.at(point)?.displayID,
+                        !snapshot.helpers.pending.contains(item.target),
                         item.target.allowsOverview(options, settings: SettingsWindow.visibleTarget)
                     else { return false }
                     tail.display = item.display
@@ -379,9 +390,11 @@ final class MissionController {
                 if midpoint {
                     guard let manager = self.managerProbe, self.overviewPID == manager.pid else { return }
                     var count = 0
-                    guard AXUIElementGetAttributeValueCount(
-                        manager.root, kAXChildrenAttribute as CFString, &count
-                    ) == .success, count == 0 else { return }
+                    guard
+                        AXUIElementGetAttributeValueCount(
+                            manager.root, kAXChildrenAttribute as CFString, &count
+                        ) == .success, count == 0
+                    else { return }
                 }
                 self.tick()
             }
@@ -410,7 +423,8 @@ final class MissionController {
         }
         if SystemWindow.secureInput { run.gesture.cancel() }
         if run.gesture.external && run.gesture.cancelled {
-            return finish(L10n.text("app.mission.canceled"), dropQueue: true, fadeWallpaper: !SystemWindow.secureInput)
+            return finish(
+                L10n.text("app.mission.canceled"), dropQueue: true, fadeWallpaper: !SystemWindow.secureInput)
         }
         if run.gesture.cancelled && run.phase != .closing {
             if run.phase == .confirming || run.opened == nil { return finish(L10n.text("app.mission.canceled")) }
@@ -440,7 +454,9 @@ final class MissionController {
         }
     }
 
-    private func captureEntry(_ run: MissionSession, screen display: NSScreen, overview: Bool, checked: FixedHelpers) {
+    private func captureEntry(
+        _ run: MissionSession, screen display: NSScreen, overview: Bool, checked: FixedHelpers
+    ) {
         run.display = display.displayID
         let local = SettingsWindow.visibleTarget
         let live = checked.windows
@@ -452,7 +468,8 @@ final class MissionController {
         let now = CACurrentMediaTime()
         let fresh = now <= desktopValidUntil && !desktopStack.isEmpty
         let sameFocus = desktopFocus == focus.history.first
-        let useDesktop = run.gesture.external && fresh && sameFocus && desktop.count == live.count
+        let useDesktop =
+            run.gesture.external && fresh && sameFocus && desktop.count == live.count
             && desktop.allSatisfy { old in live.contains { $0.target == old.target && $0.frame == old.frame } }
         if overview {
             if !run.gesture.external {
@@ -461,21 +478,25 @@ final class MissionController {
                 desktopValidUntil = now + 1
             }
             if run.gesture.external && !fresh { desktopStack = [] }
-            hud.backdrop = options.depthStrength > 0 ? MissionBackdrop(
-                stack: fresh || !run.gesture.external ? desktop : [], liveOrder: live.map(\.target),
-                front: run.gesture.external && !sameFocus ? focus.history.first : nil,
-                verifyFrames: now < returningUntil || (run.gesture.external && !useDesktop)) : nil
+            hud.backdrop =
+                options.depthStrength > 0
+                ? MissionBackdrop(
+                    stack: fresh || !run.gesture.external ? desktop : [], liveOrder: live.map(\.target),
+                    front: run.gesture.external && !sameFocus ? focus.history.first : nil,
+                    verifyFrames: now < returningUntil || (run.gesture.external && !useDesktop)) : nil
         }
         let surfaces = options.smartQuickSwitch && useDesktop ? desktop : live
         var candidates: [CGDirectDisplayID: [WindowTarget]] = [:]
         for (target, frame) in surfaces {
             guard min(frame.width, frame.height) >= 20, target.allowsOverview(options, settings: local),
                 target == local || target.owner?.activationPolicy == .regular,
-                let id = NSScreen.owning(frame)?.displayID else { continue }
+                let id = NSScreen.owning(frame)?.displayID
+            else { continue }
             candidates[id, default: []].append(target)
         }
-        let info = focus.freeze(surfaces, candidates: candidates, smartQuickSwitch: options.smartQuickSwitch,
-                                aliases: checked.aliases)
+        let info = focus.freeze(
+            surfaces, candidates: candidates, smartQuickSwitch: options.smartQuickSwitch,
+            aliases: checked.aliases)
         run.restore = info.restore
         run.entries = info.entries
         run.source = info.entries[run.display]?.current
@@ -518,7 +539,8 @@ final class MissionController {
             let target = run.recent[index]
             var resolved: AXUIElement?
             if target.pid != getpid() {
-                guard let element = target.axElement(), let role = attribute(element, kAXSubroleAttribute) as? String,
+                guard let element = target.axElement(),
+                    let role = attribute(element, kAXSubroleAttribute) as? String,
                     !role.isEmpty
                 else { return }
                 if role != kAXStandardWindowSubrole {
@@ -544,7 +566,10 @@ final class MissionController {
 
     private func overview(_ run: MissionSession, now: CFTimeInterval, initial: OverviewSnapshot? = nil) {
         guard let opened = run.opened else { return finish(L10n.text("app.mission.notStarted")) }
-        guard let snapshot = initial ?? (run.gesture.external ? OverviewSnapshot.readNative() : OverviewSnapshot.read()) else {
+        guard
+            let snapshot = initial
+                ?? (run.gesture.external ? OverviewSnapshot.readNative() : OverviewSnapshot.read())
+        else {
             if run.engine != nil {
                 finish(L10n.text("app.mission.exited"), dropQueue: true, fadeWallpaper: true)
                 if run.gesture.external { retryNativeEntry() }
@@ -612,7 +637,8 @@ final class MissionController {
             }
             if let destination = run.target {
                 guard let item = snapshot.item(destination), item.display == run.display,
-                    NSScreen.owning(item.live)?.displayID == run.display else {
+                    NSScreen.owning(item.live)?.displayID == run.display
+                else {
                     run.endMessage = L10n.text("app.mission.moved")
                     return close(run, at: now, cancel: true)
                 }
@@ -667,7 +693,8 @@ final class MissionController {
             let target = snapshot.item(run.target)
             // Wallpaper can follow live frames while the keyboard HUD waits for landing.
             if !run.presented, !run.mouse, !run.selectionChanged, CACurrentMediaTime() < run.landing {
-                waiting = (options.blueSelection && target?.landed == false)
+                waiting =
+                    (options.blueSelection && target?.landed == false)
                     || (options.originGlow && source?.landed == false)
             }
             if !waiting, !snapshot.items.isEmpty { run.presented = true }

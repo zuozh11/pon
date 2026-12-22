@@ -8,7 +8,8 @@ extension SplitSeam {
         guard frames.count == 3 else { return gap }
         let long = split == 1 ? 0 : 2
         guard index != long else { return gap }
-        let a = frames[min(index, long)], b = frames[max(index, long)]
+        let a = frames[min(index, long)]
+        let b = frames[max(index, long)]
         return vertical ? b.minX - a.maxX : b.minY - a.maxY
     }
 }
@@ -34,9 +35,8 @@ struct SeamArrival {
     // A T can gain or lose a row while the two windows facing each
     // other stay in contact. Preserve state only if both sides still share a peer.
     static func continuous(_ a: Pair, _ b: Pair) -> Bool {
-        a.vertical == b.vertical &&
-            a.targets.prefix(a.split).contains(where: b.targets.prefix(b.split).contains) &&
-            a.targets.dropFirst(a.split).contains(where: b.targets.dropFirst(b.split).contains)
+        a.vertical == b.vertical && a.targets.prefix(a.split).contains(where: b.targets.prefix(b.split).contains)
+            && a.targets.dropFirst(a.split).contains(where: b.targets.dropFirst(b.split).contains)
     }
 
     func canShowGrip(_ split: VisibleSplit, connected: VisibleSplit?) -> Bool {

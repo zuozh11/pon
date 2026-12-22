@@ -4,8 +4,8 @@ import os
 
 // External drops and single-window layout commands share the AX queue. It orders
 // each step with the next control hit test. No sleeping between steps on it.
-private extension Window {
-    func ownsSnap(_ target: WindowTarget) -> Bool {
+extension Window {
+    fileprivate func ownsSnap(_ target: WindowTarget) -> Bool {
         target.pid != getpid() && AXIsProcessTrusted() && identity == target
     }
 }
@@ -62,7 +62,10 @@ final class SnapWriter: @unchecked Sendable {
             // rechecks the source after any in-flight write, without blocking down.
             func reject() {
                 stop()
-                progress.withLock { $0.invalid = true; $0.last = nil }
+                progress.withLock {
+                    $0.invalid = true
+                    $0.last = nil
+                }
                 DispatchQueue.main.async { finished(nil) }
             }
             if let point, expected.contains(point) || prior.delayed?.contains(point) == true {
@@ -89,7 +92,10 @@ final class SnapWriter: @unchecked Sendable {
                 }
                 guard !cancelled else { return }
                 if live == rect {
-                    progress.withLock { $0.last = live; $0.delayed = nil }
+                    progress.withLock {
+                        $0.last = live
+                        $0.delayed = nil
+                    }
                     DispatchQueue.main.async { finished(live) }
                     return
                 }
@@ -103,7 +109,8 @@ final class SnapWriter: @unchecked Sendable {
                 if move && !cancelled { window.setPosition(rect.origin) }
                 // A mixed resize can be clipped by the old bottom/right
                 // edge. Finish the growing axis after moving into free space.
-                let clipped = (rect.height > live.height && live.minY + rect.height > goal.area.maxY)
+                let clipped =
+                    (rect.height > live.height && live.minY + rect.height > goal.area.maxY)
                     || (rect.width > live.width && live.minX + rect.width > goal.area.maxX)
                 if resize && (moveFirst || (move && clipped)) && !cancelled { window.setSize(rect.size) }
                 submitted = !cancelled
@@ -116,9 +123,10 @@ final class SnapWriter: @unchecked Sendable {
                 // A constrained app may accept only one attribute, or AX may
                 // still return the pre-write frame. Never repair an external move.
                 if observed == before || observed == nil { observed = window.frame }
-                if (observed == before || observed == nil), window.rollbackFrame == rect { observed = rect }
+                if observed == before || observed == nil, window.rollbackFrame == rect { observed = rect }
                 if let live = observed, live != before, !live.matchesPlacement(rect),
-                    window.ownsSnap(target), window.rollbackFrame == live, !cancelled {
+                    window.ownsSnap(target), window.rollbackFrame == live, !cancelled
+                {
                     if live.origin == rect.origin && live.size == before.size {
                         window.setSize(rect.size)
                         observed = window.frame

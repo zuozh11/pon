@@ -1,5 +1,5 @@
-import SwiftUI
 import PonLayout
+import SwiftUI
 
 extension StudioScene {
     /// The guide uses the user's spacing and the same burst as the live seam.
@@ -32,14 +32,15 @@ extension StudioScene {
         let approach = ease(0.08, 0.40)
         let title = CGPoint(x: right.minX + 102 + 48 * (1 - approach), y: right.minY + 12 + 54 * (1 - approach))
         let away = ease(4.02, 4.42)
-        scene.pointer = CGPoint(x: title.x + (center.x - title.x) * reach + 46 * away,
-                                y: title.y + (center.y - title.y) * reach + 12 * away)
+        scene.pointer = CGPoint(
+            x: title.x + (center.x - title.x) * reach + 46 * away,
+            y: title.y + (center.y - title.y) * reach + 12 * away)
         return scene
     }
 
     func floatingSeam(gap: CGFloat) -> SplitSeam? {
         guard floatingPair, windows.count == 2,
-              let seam = SplitSeam(windows[0].frame, windows[1].frame, spacing: gap), seam.vertical
+            let seam = SplitSeam(windows[0].frame, windows[1].frame, spacing: gap), seam.vertical
         else { return nil }
         return seam
     }

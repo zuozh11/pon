@@ -132,7 +132,8 @@ struct SettingsView: View {
             HStack(spacing: 9) {
                 Image(nsImage: UI.sidebarIcon).frame(width: 49, height: 49)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(L10n.brand).font(.system(size: 21, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(L10n.brand).font(.system(size: 21, weight: .bold, design: .rounded)).lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     Text(L10n.text("settings.sidebar.subtitle")).font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
@@ -158,7 +159,9 @@ struct SettingsView: View {
     }
 
     private func row(_ pane: Pane) -> some View {
-        SidebarButton(icon: pane.icon, title: pane.title, selected: navigation.pane == pane, updates: pane == .about) {
+        SidebarButton(
+            icon: pane.icon, title: pane.title, selected: navigation.pane == pane, updates: pane == .about
+        ) {
             navigation.pane = pane
         }
     }
@@ -270,7 +273,10 @@ private struct AboutPage: View {
                         L10n.text("settings.about.diagnostics"), L10n.text("settings.about.diagnostics.detail"),
                         symbol: "stethoscope"
                     ) {
-                        Button(copied ? L10n.text("settings.diagnostics.copied") : L10n.text("settings.diagnostics.copy")) {
+                        Button(
+                            copied
+                                ? L10n.text("settings.diagnostics.copied") : L10n.text("settings.diagnostics.copy")
+                        ) {
                             request = .copy(changeCount: NSPasteboard.general.changeCount)
                         }
                         .disabled(request != nil)
@@ -368,8 +374,10 @@ private struct AboutActionStyle: ButtonStyle {
                 .lineLimit(1).minimumScaleFactor(0.88)
                 .foregroundStyle(.primary)
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 32)
-                .background(Color.primary.opacity(pressed ? 0.13 : hovering ? 0.065 : 0),
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(
+                    Color.primary.opacity(pressed ? 0.13 : hovering ? 0.065 : 0),
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                )
                 .contentShape(Rectangle())
                 .onHover { hovering = $0 }
                 .animation(animated ? .easeOut(duration: 0.1) : nil, value: hovering)

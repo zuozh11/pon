@@ -18,12 +18,17 @@ struct DragPreview {
 
     var allowsSwap: Bool { hover.allowsSwap && shelf?.visible != true }
 
-    mutating func update(at point: CGPoint, time: TimeInterval, released: Bool,
-                         screen: CGRect, target: WindowTarget?, options: Preferences) -> Bool {
+    mutating func update(
+        at point: CGPoint, time: TimeInterval, released: Bool,
+        screen: CGRect, target: WindowTarget?, options: Preferences
+    ) -> Bool {
         let previous = shelf
         shelf?.update(point, blocked: !options.quickIsland, releasing: released)
         if let shelf, shelf.visible, previous == shelf, hover.expanded,
-            shelf.island.index(at: point) == hover.index { return false }
+            shelf.island.index(at: point) == hover.index
+        {
+            return false
+        }
         let inIsland = shelf?.visible == true
         edge.updateEdge(point, screen: screen, enabled: options.edge && !inIsland)
         let next: DragDwell.Target?
@@ -107,18 +112,24 @@ final class WindowDrag {
         tilingArea = options.tilingArea(on: next)
         if options.quickIsland && !released {
             let inset = max(next.safeAreaInsets.top, next.frame.maxY - next.visibleFrame.maxY)
-            preview.shelf = DragShelf(in: flip(next.frame), topInset: inset, notch: next.safeAreaInsets.top > 0,
-                                      canUndo: undoStep != nil)
+            preview.shelf = DragShelf(
+                in: flip(next.frame), topInset: inset, notch: next.safeAreaInsets.top > 0,
+                canUndo: undoStep != nil)
         }
     }
 
     func updatePreview(in bounds: CGRect, at time: TimeInterval, released: Bool, options: Preferences) -> Bool {
-        guard preview.update(at: point, time: time, released: released, screen: bounds,
-                             target: offers.target(at: point), options: options) else { return false }
+        guard
+            preview.update(
+                at: point, time: time, released: released, screen: bounds,
+                target: offers.target(at: point), options: options)
+        else { return false }
         if hover.previewsEdge, let tile = hover.tile,
-            Tile.halves.contains(tile) || Tile.quarters.contains(tile) || tile == .top || tile == .bottom {
+            Tile.halves.contains(tile) || Tile.quarters.contains(tile) || tile == .top || tile == .bottom
+        {
             if neighbors == nil, let source = window.target ?? offers.swap?.source.target {
-                neighbors = Self.exposedNeighbors(in: snapshot(), source: source, helper: verifiedHelper, options: options)
+                neighbors = Self.exposedNeighbors(
+                    in: snapshot(), source: source, helper: verifiedHelper, options: options)
             }
             preview.hover.fitted = tile.smartFill(in: tilingArea, gap: options.spacing, neighbors: neighbors ?? [])
         }
@@ -145,8 +156,10 @@ final class WindowDrag {
         return visible
     }
 
-    static func exposedNeighbors(in stack: [WindowSwap.Surface], source: WindowTarget,
-                                 helper: WindowTarget?, options: Preferences) -> [CGRect] {
+    static func exposedNeighbors(
+        in stack: [WindowSwap.Surface], source: WindowTarget,
+        helper: WindowTarget?, options: Preferences
+    ) -> [CGRect] {
         let controls = helper.flatMap { FixedHelpers.Pair.candidate($0, in: stack) }?.controls ?? []
         let others = stack.filter { row in
             row.target != source && row.target != helper && !controls.contains { $0.target == row.target }

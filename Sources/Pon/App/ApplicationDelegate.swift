@@ -1,6 +1,6 @@
 import AppKit
-import PonLayout
 import Darwin
+import PonLayout
 
 @MainActor
 final class ApplicationDelegate: NSObject, NSApplicationDelegate {
@@ -143,7 +143,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         switch destination {
         case .assistant: presentSetup(nil)
         case .settings:
-            settingsWindow.show(settings.options.showMenuBarIcon && settings.takeoverError == nil ? .home : .general)
+            settingsWindow.show(
+                settings.options.showMenuBarIcon && settings.takeoverError == nil ? .home : .general)
         case .none: if reopen { settingsWindow.show() }
         }
     }
@@ -180,7 +181,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         assistant?.stop()
         assistant = nil
         timer?.invalidate()
-        loginChecks.forEach { $0.invalidate() }
+        for check in loginChecks { check.invalidate() }
         for source in signals { source.cancel() }
         hub.stop()
         AXFrameApplier.finishPendingUpdates()
@@ -220,7 +221,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 
     private func handBack(_ reason: String, checkInput: Bool = false) {
         settings.takeoverNeedsInput = checkInput
-        loginChecks.forEach { $0.invalidate() }
+        for check in loginChecks { check.invalidate() }
         settings.takeoverError = reason
         hub.stop()
         AXFrameApplier.finishPendingUpdates()
@@ -234,7 +235,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 
     private func scheduleConflictChecks() {
         guard legacy != nil, !terminating else { return }
-        loginChecks.forEach { $0.invalidate() }
+        for check in loginChecks { check.invalidate() }
         loginChecks = [1.5, 6.0, 20.0].map { delay in
             MainLoop.timer(delay) { [weak self] _ in self?.checkConflict() }
         }

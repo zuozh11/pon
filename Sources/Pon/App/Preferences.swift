@@ -1,6 +1,6 @@
 import AppKit
-import PonLayout
 import Combine
+import PonLayout
 import ServiceManagement
 
 enum Appearance: String, Codable, CaseIterable {
@@ -24,7 +24,7 @@ enum Appearance: String, Codable, CaseIterable {
 }
 
 enum Tint: String, Codable, CaseIterable {
-    case pon = "pull" // Preserve the stored color choice.
+    case pon = "pull"  // Preserve the stored color choice.
     case sea = "海蓝"
     case iris = "鸢紫"
     case lagoon = "湖绿"

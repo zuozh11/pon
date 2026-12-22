@@ -12,12 +12,13 @@ final class ShortcutHint: NSView {
 
     convenience init(external: Bool, dark: Bool) {
         let confirm = external ? "↩" : L10n.text("gestures.key.releaseCommand")
-        self.init(parts: [
-            ("Tab", L10n.text("app.choice.window")),
-            ("⇧ Tab", L10n.text("app.mission.previous")),
-            (confirm, L10n.text("app.mission.switch")),
-            ("esc", L10n.text("app.mission.cancel"))
-        ], dark: dark)
+        self.init(
+            parts: [
+                ("Tab", L10n.text("app.choice.window")),
+                ("⇧ Tab", L10n.text("app.mission.previous")),
+                (confirm, L10n.text("app.mission.switch")),
+                ("esc", L10n.text("app.mission.cancel")),
+            ], dark: dark)
     }
 
     private init(parts: [(String, String)], dark: Bool) {

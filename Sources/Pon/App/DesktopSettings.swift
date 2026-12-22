@@ -24,19 +24,21 @@ struct DesktopSettings: Equatable {
             result.enabled[.top] = windowManager("EnableTopTilingByEdgeDrag")
             result.enabled[.option] = windowManager("EnableTilingOptionAccelerator")
         }
-        result.enabled[.grouping] = CFPreferencesCopyAppValue(
-            "expose-group-apps" as CFString, "com.apple.dock" as CFString) as? Bool
+        result.enabled[.grouping] =
+            CFPreferencesCopyAppValue(
+                "expose-group-apps" as CFString, "com.apple.dock" as CFString) as? Bool
         return result
     }
 
     func relevant(to options: Preferences) -> Set<Conflict> {
-        Set(enabled.keys.filter { issue in
-            guard enabled[issue] == true else { return false }
-            return switch issue {
-            case .edges: options.edge
-            case .top, .option: options.edge || options.quickIsland
-            case .grouping: options.hasOverview
-            }
-        })
+        Set(
+            enabled.keys.filter { issue in
+                guard enabled[issue] == true else { return false }
+                return switch issue {
+                case .edges: options.edge
+                case .top, .option: options.edge || options.quickIsland
+                case .grouping: options.hasOverview
+                }
+            })
     }
 }

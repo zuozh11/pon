@@ -12,7 +12,8 @@ struct OverviewPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 23) {
-            TourPlayer(lesson: $navigation.lesson, state: $state, options: options, still: still, filmWidth: filmWidth)
+            TourPlayer(
+                lesson: $navigation.lesson, state: $state, options: options, still: still, filmWidth: filmWidth)
             HStack(alignment: .top, spacing: 12) {
                 ForEach(OverviewLesson.chapters) { chapter in
                     if chapter != OverviewLesson.chapters.first {

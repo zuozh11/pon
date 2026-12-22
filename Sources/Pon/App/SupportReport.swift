@@ -64,19 +64,23 @@ struct SupportReport {
         let (hardware, displays) = await Task.detached(priority: .userInitiated) {
             let displays = frames.map { id, frame, scale, usable, maximum in
                 let mode = CGDisplayCopyDisplayMode(id)
-                return Display(builtIn: CGDisplayIsBuiltin(id) != 0, frame: frame, scale: scale, usable: usable,
+                return Display(
+                    builtIn: CGDisplayIsBuiltin(id) != 0, frame: frame, scale: scale, usable: usable,
                     pixels: mode.map { CGSize(width: $0.pixelWidth, height: $0.pixelHeight) },
                     nominalHz: mode?.refreshRate, maximumFPS: maximum,
                     rotation: Int(CGDisplayRotation(id).rounded()), mirrored: CGDisplayIsInMirrorSet(id) != 0)
             }
             return (Hardware.read(), displays)
         }.value
-        return SupportReport(options: options, status: status, bundle: bundle, hardware: hardware,
-                             displays: displays, total: total)
+        return SupportReport(
+            options: options, status: status, bundle: bundle, hardware: hardware,
+            displays: displays, total: total)
     }
 
-    init(options: Preferences, status: [String], bundle: Bundle, hardware: Hardware,
-         displays: [Display], total: Int) {
+    init(
+        options: Preferences, status: [String], bundle: Bundle, hardware: Hardware,
+        displays: [Display], total: Int
+    ) {
         var screens = displays.prefix(3).enumerated().flatMap { index, display in
             Self.displayLines(display, index, bundle)
         }
@@ -86,7 +90,7 @@ struct SupportReport {
             [L10n.text("settings.diagnostics.environment", in: bundle)] + Self.environment(hardware, bundle),
             [L10n.text("settings.diagnostics.displays", in: bundle)] + screens,
             [L10n.text("settings.diagnostics.service", in: bundle)] + status,
-            [L10n.text("settings.diagnostics.features", in: bundle)] + Self.features(options, bundle)
+            [L10n.text("settings.diagnostics.features", in: bundle)] + Self.features(options, bundle),
         ]
         summary = sections.filter { $0.count > 1 }.map { $0.joined(separator: "\n") }.joined(separator: "\n\n")
     }
@@ -109,12 +113,15 @@ struct SupportReport {
         let machine = line(hardware.model, hardware.chip)
         let cpu = hardware.cores.map { L10n.text("settings.diagnostics.cores", in: bundle, $0) }
         let memory = hardware.memoryBytes.flatMap {
-            $0 > 0 ? L10n.text("settings.diagnostics.memory", in: bundle, String(format: "%.3g", Double($0) / 1_073_741_824)) : nil
+            $0 > 0
+                ? L10n.text(
+                    "settings.diagnostics.memory", in: bundle, String(format: "%.3g", Double($0) / 1_073_741_824))
+                : nil
         }
         let specs = line(cpu, memory)
         var rows = [
             L10n.text("settings.diagnostics.app", in: bundle, product),
-            L10n.text("settings.diagnostics.os", in: bundle, line(system, arch))
+            L10n.text("settings.diagnostics.os", in: bundle, line(system, arch)),
         ]
         if !machine.isEmpty { rows.append(L10n.text("settings.diagnostics.model", in: bundle, machine)) }
         if !specs.isEmpty { rows.append(L10n.text("settings.diagnostics.specs", in: bundle, specs)) }
@@ -126,36 +133,52 @@ struct SupportReport {
 
     private static func displayLines(_ display: Display, _ index: Int, _ bundle: Bundle) -> [String] {
         func dimensions(_ size: CGSize) -> String { "\(Int(size.width))×\(Int(size.height))" }
-        func geometry(_ rect: CGRect) -> String { "\(dimensions(rect.size)) pt (\(Int(rect.minX)),\(Int(rect.minY)))" }
-        let kind = display.builtIn ? L10n.text("settings.diagnostics.builtin", in: bundle)
+        func geometry(_ rect: CGRect) -> String {
+            "\(dimensions(rect.size)) pt (\(Int(rect.minX)),\(Int(rect.minY)))"
+        }
+        let kind =
+            display.builtIn
+            ? L10n.text("settings.diagnostics.builtin", in: bundle)
             : L10n.text("settings.diagnostics.external", in: bundle)
-        let label = index == 0 ? L10n.text("settings.diagnostics.primary", in: bundle)
+        let label =
+            index == 0
+            ? L10n.text("settings.diagnostics.primary", in: bundle)
             : L10n.text("settings.diagnostics.secondary", in: bundle, index)
         let scale = String(format: "%.3g", Double(display.scale))
-        var rows = [line(label + " " + kind, geometry(display.frame), "@\(scale)x",
-                         display.rotation == 0 ? nil : "\(display.rotation)°",
-                         display.mirrored ? L10n.text("settings.diagnostics.mirrored", in: bundle) : nil)]
+        var rows = [
+            line(
+                label + " " + kind, geometry(display.frame), "@\(scale)x",
+                display.rotation == 0 ? nil : "\(display.rotation)°",
+                display.mirrored ? L10n.text("settings.diagnostics.mirrored", in: bundle) : nil)
+        ]
         if let rect = display.usable, !rect.isEmpty {
             rows.append(L10n.text("settings.diagnostics.usable", in: bundle, geometry(rect)))
         }
         let pixels = display.pixels.flatMap { $0.width > 0 && $0.height > 0 ? dimensions($0) + " px" : nil }
         let nominal = display.nominalHz.flatMap {
-            $0.isFinite && $0 > 0 ? L10n.text("settings.diagnostics.nominal", in: bundle, String(format: "%.5g", $0)) : nil
+            $0.isFinite && $0 > 0
+                ? L10n.text("settings.diagnostics.nominal", in: bundle, String(format: "%.5g", $0)) : nil
         }
-        let maximum = display.maximumFPS.flatMap { $0 > 0 ? L10n.text("settings.diagnostics.maximum", in: bundle, $0) : nil }
+        let maximum = display.maximumFPS.flatMap {
+            $0 > 0 ? L10n.text("settings.diagnostics.maximum", in: bundle, $0) : nil
+        }
         let mode = line(pixels, nominal, maximum)
         if !mode.isEmpty { rows.append(L10n.text("settings.diagnostics.mode", in: bundle, mode)) }
         return rows
     }
 
-    static func service(_ settings: Settings, _ bundle: Bundle,
-                        windowNumbers: Bool = SystemWindow.supportsNumbers, dock: Bool = SystemWindow.supportsDock) -> [String] {
+    static func service(
+        _ settings: Settings, _ bundle: Bundle,
+        windowNumbers: Bool = SystemWindow.supportsNumbers, dock: Bool = SystemWindow.supportsDock
+    ) -> [String] {
         // Cached grants only. A missing event tap alone doesn't imply that the
         // user denied Input Monitoring.
         let options = settings.options
         let service: String
         if settings.takeoverError != nil {
-            service = settings.takeoverNeedsInput ? L10n.text("settings.diagnostics.needsInput", in: bundle)
+            service =
+                settings.takeoverNeedsInput
+                ? L10n.text("settings.diagnostics.needsInput", in: bundle)
                 : L10n.text("app.status.waiting", in: bundle)
         } else if settings.paused {
             service = L10n.text("app.status.paused", in: bundle)
@@ -170,21 +193,28 @@ struct SupportReport {
         if !settings.running {
             input = L10n.text("settings.diagnostics.stopped", in: bundle)
         } else if settings.waitingForTap {
-            input = line(options.requiresKeyboard && !settings.keysReady ? L10n.text("settings.diagnostics.keys", in: bundle) : nil,
-                         options.requiresMouse && !settings.mouseReady ? L10n.text("settings.diagnostics.mouse", in: bundle) : nil)
+            input = line(
+                options.requiresKeyboard && !settings.keysReady
+                    ? L10n.text("settings.diagnostics.keys", in: bundle) : nil,
+                options.requiresMouse && !settings.mouseReady
+                    ? L10n.text("settings.diagnostics.mouse", in: bundle) : nil)
         } else {
             input = L10n.text("settings.diagnostics.ready", in: bundle)
         }
         let permissions = line(
-            settings.trusted ? L10n.text("settings.diagnostics.access", in: bundle) : L10n.text("settings.diagnostics.noAccess", in: bundle),
-            settings.capture ? L10n.text("settings.diagnostics.capture", in: bundle) : L10n.text("settings.diagnostics.noCapture", in: bundle))
+            settings.trusted
+                ? L10n.text("settings.diagnostics.access", in: bundle)
+                : L10n.text("settings.diagnostics.noAccess", in: bundle),
+            settings.capture
+                ? L10n.text("settings.diagnostics.capture", in: bundle)
+                : L10n.text("settings.diagnostics.noCapture", in: bundle))
         let issues = line(
             settings.willHandBack ? L10n.text("settings.diagnostics.legacy", in: bundle) : nil,
             !windowNumbers ? L10n.text("settings.diagnostics.noNumbers", in: bundle) : nil,
             !dock && options.commandTab ? L10n.text("settings.diagnostics.dockFallback", in: bundle) : nil)
         var rows = [
             L10n.text("settings.diagnostics.permissions", in: bundle, permissions),
-            L10n.text("settings.diagnostics.status", in: bundle, line(service, input))
+            L10n.text("settings.diagnostics.status", in: bundle, line(service, input)),
         ]
         if settings.secure { rows.append(L10n.text("settings.diagnostics.secure", in: bundle)) }
         if !issues.isEmpty { rows.append(L10n.text("settings.diagnostics.issues", in: bundle, issues)) }
@@ -193,30 +223,39 @@ struct SupportReport {
 
     private static func features(_ options: Preferences, _ bundle: Bundle) -> [String] {
         let drag = line(
-            L10n.text("settings.diagnostics.drag", in: bundle, options.dragModifierSymbols, Int((options.centerFraction * 100).rounded())),
+            L10n.text(
+                "settings.diagnostics.drag", in: bundle, options.dragModifierSymbols,
+                Int((options.centerFraction * 100).rounded())),
             options.grid ? L10n.text("settings.diagnostics.grid", in: bundle) : nil,
-            options.ignored.isEmpty ? nil : L10n.text("settings.diagnostics.exceptions", in: bundle, options.ignored.count))
-        let fill = switch options.islandMode {
-        case .off: L10n.text("settings.diagnostics.islandOff", in: bundle)
-        case .single: L10n.text("settings.diagnostics.single", in: bundle)
-        case .assisted: L10n.text("gestures.tile.auto", in: bundle)
-        }
+            options.ignored.isEmpty
+                ? nil : L10n.text("settings.diagnostics.exceptions", in: bundle, options.ignored.count))
+        let fill =
+            switch options.islandMode {
+            case .off: L10n.text("settings.diagnostics.islandOff", in: bundle)
+            case .single: L10n.text("settings.diagnostics.single", in: bundle)
+            case .assisted: L10n.text("gestures.tile.auto", in: bundle)
+            }
         let handle = L10n.text("settings.diagnostics.handle", in: bundle)
-        let tile = line(L10n.text("settings.diagnostics.tile", in: bundle, Int(options.gap)),
-                        options.edge ? L10n.text("settings.diagnostics.edges", in: bundle) : nil,
-                        options.divider ? handle : nil, fill)
-        let mode = options.smartQuickSwitch ? L10n.text("settings.diagnostics.covered", in: bundle)
+        let tile = line(
+            L10n.text("settings.diagnostics.tile", in: bundle, Int(options.gap)),
+            options.edge ? L10n.text("settings.diagnostics.edges", in: bundle) : nil,
+            options.divider ? handle : nil, fill)
+        let mode =
+            options.smartQuickSwitch
+            ? L10n.text("settings.diagnostics.covered", in: bundle)
             : L10n.text("settings.diagnostics.recent", in: bundle)
         let overview = line(
-            options.commandTab ? L10n.text("settings.diagnostics.overview", in: bundle, mode, Int((options.depthStrength * 100).rounded()))
+            options.commandTab
+                ? L10n.text(
+                    "settings.diagnostics.overview", in: bundle, mode, Int((options.depthStrength * 100).rounded()))
                 : L10n.text("settings.diagnostics.system", in: bundle),
             options.smartFocus ? L10n.text("settings.diagnostics.focus", in: bundle) : nil)
         return [drag, tile, overview]
     }
 }
 
-private extension L10n {
-    static func text(_ key: String, in bundle: Bundle, _ arguments: CVarArg...) -> String {
+extension L10n {
+    fileprivate static func text(_ key: String, in bundle: Bundle, _ arguments: CVarArg...) -> String {
         string(key, in: bundle, arguments: arguments)
     }
 }
