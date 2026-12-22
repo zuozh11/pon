@@ -387,12 +387,22 @@ final class Placement {
         }
     }
 
-    @discardableResult
-    func applyTogether(_ changes: [(window: Window, before: CGRect, after: CGRect)]) -> Bool {
+    // atWrite is the actual release position. Only an exchange restores
+    // the dragged source to a different (mouse-down) position on failure.
+    private typealias Change = GroupChange<Window>
+
+    private func applyTogether(_ changes: [Change]) -> Bool {
+        let ticket = token
         guard !changes.isEmpty, settings.running, AXIsProcessTrusted(),
-            changes.allSatisfy({ $0.window.allowed(by: options) && $0.after.isUsable })
+            changes.allSatisfy({ $0.window.target == $0.target && !options.excludes($0.target) && $0.after.isUsable })
         else { return false }
-        switch Self.applyGroup(changes, read: { $0.frame }, write: { $0.apply($1) }) {
+        let result = Self.applyGroup(changes, read: { $0.frame }, write: { $0.apply($1) },
+            readForRollback: { change in
+                guard self.token == ticket, self.settings.running, !self.settings.secure, AXIsProcessTrusted(),
+                      change.window.identity == change.target else { return nil }
+                return change.window.frame
+            }, clampedSize: { $0.minimumSize })
+        switch result {
         case .applied: return true
         case .rejected:
             settings.supportEvents.record(.groupFailed)
@@ -402,31 +412,6 @@ final class Placement {
             notify(L10n.text("app.tiling.moved"))
         }
         return false
-    }
-
-    enum GroupResult { case applied, rejected, moved }
-
-    static func applyGroup<Handle>(
-        _ changes: [(window: Handle, before: CGRect, after: CGRect)],
-        read: (Handle) -> CGRect?, write: (Handle, CGRect) -> Void
-    ) -> GroupResult {
-        func rollback(_ count: Int) {
-            for item in changes.prefix(count).reversed() where read(item.window) != item.before {
-                write(item.window, item.before)
-            }
-        }
-        for (i, change) in changes.enumerated() {
-            write(change.window, change.after)
-            guard read(change.window)?.matchesPlacement(change.after, tolerance: 2) == true else {
-                rollback(i + 1)
-                return .rejected
-            }
-        }
-        guard changes.allSatisfy({ read($0.window)?.matchesPlacement($0.after, tolerance: 2) == true }) else {
-            rollback(changes.count)
-            return .moved
-        }
-        return .applied
     }
 
     func exchange(_ window: Window, swap: WindowSwap, hit: WindowSwap.Surface, controlled: Bool) {
@@ -457,7 +442,10 @@ final class Placement {
                 swap.liveSource(for: hit) == released
             else { return }
             let first = source.frame
-            guard self.applyTogether([(window, first, hit.frame), (other, hit.frame, first)]) else { return }
+            guard self.applyTogether([
+                Change(window, source.target, before: first, after: hit.frame, atWrite: released),
+                Change(other, hit.target, before: hit.frame, after: first)
+            ]) else { return }
             self.record(window, before: first, after: hit.frame, title: L10n.text("app.history.swap"), landed: true)
             self.record(other, before: hit.frame, after: first, title: L10n.text("app.history.swap"), landed: true)
 
@@ -488,7 +476,10 @@ final class Placement {
         let area = options.tilingArea(on: screen)
         let first = direction.tiles.source.frame(area, gap: options.spacing)
         let second = direction.tiles.selected.frame(area, gap: options.spacing)
-        guard applyTogether([(a, f1, first), (b, f2, second)]) else { return false }
+        guard applyTogether([
+            Change(a, source, before: f1, after: first),
+            Change(b, selected, before: f2, after: second)
+        ]) else { return false }
         record(a, before: f1, after: first, title: L10n.text("app.history.pair"), landed: f1 != first || f2 != second)
         record(b, before: f2, after: second, title: L10n.text("app.history.pair"), landed: f1 != first || f2 != second)
         a.raise()
@@ -519,12 +510,12 @@ final class Placement {
             guard self.history.last == step, self.settings.running, !self.settings.secure,
                   NSEvent.pressedMouseButtons == 0, let result else { return }
             let visible = WindowTarget.visible(including: SettingsAccess.current)
-            var changes: [(window: Window, before: CGRect, after: CGRect)] = []
+            var changes: [Change] = []
             for (item, hit) in result {
                 guard visible.contains(where: { $0.target == item.target && $0.frame == hit.frame }),
                       item.target != source || window.same(as: hit.window),
                       NSScreen.owning(item.before) != nil, !self.options.excludes(item.target) else { return }
-                changes.append((hit.window, hit.frame, item.before))
+                changes.append(Change(hit.window, item.target, before: hit.frame, after: item.before))
             }
             self.advance()
             guard self.applyTogether(changes) else { return }
@@ -536,7 +527,7 @@ final class Placement {
         guard let step = history.last else { return notify(L10n.text("app.history.empty")) }
         advance()
         let visible = WindowTarget.visible(including: SettingsAccess.current)
-        var changes: [(window: Window, before: CGRect, after: CGRect)] = []
+        var changes: [Change] = []
         for item in step.changes.reversed() {
             guard let current = visible.first(where: { $0.target == item.target }),
                 current.frame.matchesPlacement(item.after, tolerance: 2),
@@ -548,7 +539,7 @@ final class Placement {
                 notify(L10n.text("app.history.skipped"))
                 return
             }
-            changes.append((window, current.frame, item.before))
+            changes.append(Change(window, item.target, before: current.frame, after: item.before))
         }
         guard applyTogether(changes) else { return }
         completeUndo(step)
