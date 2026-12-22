@@ -149,10 +149,14 @@ final class Companion {
     // normally finishes without allocating an AppKit panel at all.
     private final class Slot {
         let frame: CGRect
+        var destination: CGRect
         var panel: ChoicePanel?
         var pending: WindowTarget?
         var lookup: Task<Void, Never>?
-        init(_ frame: CGRect) { self.frame = frame }
+        init(_ frame: CGRect) {
+            self.frame = frame
+            destination = frame
+        }
     }
     private var slots: [Slot] = []
     var active: Bool { !choices.isEmpty }
@@ -186,7 +190,7 @@ final class Companion {
     private var thumbnails: Task<Void, Never>?
     private var titles: Task<Void, Never>?
     var visible: Bool { slots.contains { $0.panel?.isVisible == true } }
-    var reservedSlots: [CGRect] { slots.map(\.frame) }
+    var reservedSlots: [CGRect] { slots.map(\.destination) }
     func handle(code: UInt16, shift: Bool) -> Bool {
         if code == 53 && active {
             cancel()
@@ -312,7 +316,7 @@ final class Companion {
         slot.panel?.orderOut(nil)
         candidate.owner.activate(options: [])
         window.raise()
-        select(window, candidate.target, frame, slot.frame) { [weak self, weak slot] success in
+        select(window, candidate.target, frame, slot.destination) { [weak self, weak slot] success in
             guard let self, let slot, slot.pending == candidate.target else { return }
             guard success else { return self.retryManually(candidate, in: slot) }
             self.slots.removeAll { $0 === slot }
@@ -369,7 +373,6 @@ final class Companion {
             self.checking = nil
             self.choices.removeAll { !ids.contains($0.target) }
             guard !self.choices.isEmpty else { return self.close() }
-            if self.automaticChoice == nil { self.buildCards() }
             if self.select != nil { self.presentChoices() }
         }
     }
@@ -382,7 +385,10 @@ final class Companion {
         let groups = Dictionary(grouping: choices.map(\.target), by: \.pid)
         let icons = choices.map { $0.owner.icon }
         for slot in slots {
-            let p = ChoicePanel(contentRect: flip(slot.frame), styleMask: [.nonactivatingPanel, .borderless],
+            // A very wide first window can leave only a sliver of free
+            // space. Keep the original card area usable in that case.
+            let frame = slot.destination.width >= 210 && slot.destination.height >= 164 ? slot.destination : slot.frame
+            let p = ChoicePanel(contentRect: flip(frame), styleMask: [.nonactivatingPanel, .borderless],
                                 backing: .buffered, defer: false)
             slot.panel = p
             p.appearance = options.appearance.value
@@ -479,7 +485,7 @@ final class Companion {
     }
 
     func show(
-        afterPlacingAt destination: CGRect,
+        afterPlacingAt destination: CGRect, planned: CGRect? = nil,
         action: @escaping Selection
     ) {
         // AX may still report the previous position at mouse-up. Only in that case,
@@ -492,6 +498,11 @@ final class Companion {
             }
         }
         guard !slots.isEmpty else { return }
+        if let planned, planned.size != destination.size {
+            for slot in slots {
+                slot.destination = slot.frame.makingRoom(for: destination, insteadOf: planned, gap: options.spacing)
+            }
+        }
         select = action
         if checking == nil { presentChoices() }
     }

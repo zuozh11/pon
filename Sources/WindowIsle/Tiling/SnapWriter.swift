@@ -13,7 +13,6 @@ final class SnapWriter: @unchecked Sendable {
     private let window: Window
     private let target: WindowTarget
     private let start: CGRect
-    private let rollback: CGRect?
     private let drop: Bool
     // Each interrupted attempt stays cancelled. All attempts for one drop
     // observe the same accepted geometry, even before a queued retry starts.
@@ -27,11 +26,10 @@ final class SnapWriter: @unchecked Sendable {
     private var cancelled: Bool { stopped.withLock { $0 } }
     var last: CGRect? { progress.withLock { $0.last } }
 
-    init(_ window: Window, target: WindowTarget, start: CGRect, rollback: CGRect? = nil, drop: Bool = false) {
+    init(_ window: Window, target: WindowTarget, start: CGRect, drop: Bool = false) {
         self.window = window
         self.target = target
         self.start = start
-        self.rollback = rollback
         self.drop = drop
         progress = OSAllocatedUnfairLock(initialState: Progress())
     }
@@ -40,7 +38,6 @@ final class SnapWriter: @unchecked Sendable {
         window = previous.window
         target = previous.target
         start = previous.start
-        rollback = previous.rollback
         drop = false
         progress = previous.progress
     }
@@ -50,9 +47,10 @@ final class SnapWriter: @unchecked Sendable {
     }
 
     func enqueue(
-        _ rect: CGRect,
+        _ goal: WindowDestination,
         missAt point: CGPoint? = nil, finished: @escaping @MainActor @Sendable (CGRect?) -> Void
     ) {
+        let rect = goal.rect
         AXFrameApplier.queue.async { [self] in
             guard !cancelled else { return }
             // A click can arrive while the old setter is in flight. Sample
@@ -102,7 +100,11 @@ final class SnapWriter: @unchecked Sendable {
                 let moveFirst = rect.width >= live.width && rect.height >= live.height
                 if resize && !moveFirst { window.setSize(rect.size) }
                 if move && !cancelled { window.setPosition(rect.origin) }
-                if resize && moveFirst && !cancelled { window.setSize(rect.size) }
+                // A mixed resize can be clipped by the old bottom/right
+                // edge. Finish the growing axis after moving into free space.
+                let clipped = (rect.height > live.height && live.minY + rect.height > goal.area.maxY)
+                    || (rect.width > live.width && live.minX + rect.width > goal.area.maxX)
+                if resize && (moveFirst || (move && clipped)) && !cancelled { window.setSize(rect.size) }
                 submitted = !cancelled
             }
             guard let before else { return }
@@ -125,18 +127,11 @@ final class SnapWriter: @unchecked Sendable {
                     }
                 }
             }
-            let actual = observed.flatMap { frame in
-                frame.origin == before.origin || frame.origin == rect.origin || frame.matchesPlacement(rect)
-                    ? frame : nil
+            let aligned = goal.align(window, observed: observed, from: before) {
+                !cancelled && window.ownsSnap(target)
             }
-            if let rollback, let actual, actual != rollback, !actual.matchesPlacement(rect),
-                window.ownsSnap(target), window.rollbackFrame == actual, window.frame == actual, !cancelled {
-                window.withImmediateFrameChanges {
-                    guard !cancelled, window.frame == actual, !cancelled else { return }
-                    window.setSize(rollback.size)
-                    if !cancelled { window.setPosition(rollback.origin) }
-                    if !cancelled { window.setSize(rollback.size) }
-                }
+            let actual = aligned.flatMap { frame in
+                frame.origin == before.origin || frame.origin == rect.origin || goal.accepts(frame) ? frame : nil
             }
             progress.withLock { [submitted] state in
                 state.last = actual

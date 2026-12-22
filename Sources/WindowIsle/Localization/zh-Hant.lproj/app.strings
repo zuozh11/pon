@@ -113,12 +113,9 @@
 "app.history.skipped" = "視窗已變化，跳過這次還原";
 "app.history.undone" = "已還原「%@」";
 
-"app.tiling.limited" = "視窗尺寸受限，已嘗試還原";
-"app.tiling.noFit" = "視窗放不進這個位置";
-"app.tiling.groupNoFit" = "有視窗放不下，已嘗試還原";
 "app.tiling.moved" = "視窗位置發生變化，已嘗試還原";
-"app.tiling.selectPair" = "請在同一部顯示器選兩個可縮放的視窗";
-"app.tiling.select" = "請先選取一個可縮放的視窗";
+"app.tiling.selectPair" = "請在同一部顯示器選兩個可移動的視窗";
+"app.tiling.select" = "請先選取一個可移動的視窗";
 "app.tiling.noTile" = "沒有可還原的分割畫面位置";
 "app.tiling.noPosition" = "沒有這個視窗的原始位置";
 "app.tiling.oneDisplay" = "只連線了一部顯示器";

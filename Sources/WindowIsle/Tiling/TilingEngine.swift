@@ -749,12 +749,13 @@ final class TilingEngine {
                     drag.window, at: dest, original: drag.start,
                     title: assist ? L10n.text("app.history.fill") : L10n.text("app.history.snap"),
                     tileDrag: true
-                ) { [weak self] ok in
+                ) { [weak self] actual in
                     guard let self, assist else { return }
-                    guard ok else { return self.companion.close() }
-                    self.companion.show(afterPlacingAt: dest) { [weak self] other, target, before, slot, done in
+                    guard let actual else { return self.companion.close() }
+                    let adjacent = slots.count == 1 && actual == dest ? (drag.window, actual) : nil
+                    self.companion.show(afterPlacingAt: actual, planned: dest) { [weak self] other, target, before, slot, done in
                         self?.placement.placeSelection(
-                            other, target: target, original: before, at: slot, completion: done)
+                            other, target: target, original: before, at: slot, beside: adjacent, completion: done)
                     }
                 }
                 if accepted && assist {

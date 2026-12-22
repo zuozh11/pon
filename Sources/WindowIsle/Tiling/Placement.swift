@@ -6,7 +6,7 @@ import AppKit
 final class Placement {
     let settings: Settings
     private(set) var token = 0
-    private var soloSlots: [WindowTarget: CGRect] = [:]
+    private var soloSlots: [WindowTarget: LayoutHistory.Slot] = [:]
     private(set) var history = LayoutHistory()
     var notify: (String) -> Void = { _ in }
     var didExchange: ((CGPoint) -> Void)?
@@ -19,7 +19,8 @@ final class Placement {
     private struct Flight {
         let window: Window
         let before: CGRect
-        let dest: CGRect
+        let goal: WindowDestination
+        var dest: CGRect { goal.rect }
         let title: String
         let mark: Bool
         let tileDrag: Bool
@@ -79,14 +80,14 @@ final class Placement {
         self.held = nil
         let flight = held.flight
         func remember(_ rect: CGRect) {
-            guard rect.matchesPlacement(flight.dest), (history.last?.token ?? flight.ticket) <= flight.ticket else { return }
+            guard flight.goal.accepts(rect), (history.last?.token ?? flight.ticket) <= flight.ticket else { return }
             history.record(held.target, before: flight.before, after: rect, token: flight.ticket,
                            title: flight.title, mark: flight.mark)
             settings.undoTitle = history.last?.title
         }
         if !click && !held.other && point == nil {
             if let last = writer.last {
-                if last.matchesPlacement(flight.dest) {
+                if flight.goal.accepts(last) {
                     remember(last)
                 } else {
                     // Keep restore-on-drag without publishing an intermediate tile.
@@ -100,7 +101,7 @@ final class Placement {
         var resumed = flight
         resumed.writer = next
         flights[held.target] = resumed
-        next.enqueue(flight.dest, missAt: point) { [weak self] actual in
+        next.enqueue(flight.goal, missAt: point) { [weak self] actual in
             guard let self, self.flights[held.target]?.writer === next else { return }
             self.flights[held.target] = nil
             if let actual { remember(actual) }
@@ -127,10 +128,9 @@ final class Placement {
                     } else {
                         flight.window.apply(flight.dest)
                     }
-                    if flight.window.frame?.matchesPlacement(flight.dest) != true {
-                        if !flight.tileDrag, flight.window.frame == last { flight.window.apply(flight.before) }
-                        continue
-                    }
+                    guard let final = flight.goal.align(flight.window, observed: flight.window.frame, from: last,
+                                                       active: { flight.window.identity == target }),
+                          flight.goal.accepts(final) else { continue }
                 }
                 if let current = flight.window.frame {
                     record(
@@ -181,17 +181,17 @@ final class Placement {
     func place(
         _ window: Window, at dest: CGRect, original: CGRect, title: String, mark: Bool = true,
         deferFailure: ((CGRect?) -> Void)? = nil, tileDrag: Bool = false,
-        commandFrame: CGRect? = nil, then done: @escaping (Bool) -> Void = { _ in }
+        commandFrame: CGRect? = nil, then done: @escaping (CGRect?) -> Void = { _ in }
     ) -> Bool {
-        guard dest.isUsable, window.allowed(by: options),
-              window.element != nil || SettingsAccess.clamped(dest.size) == dest.size else {
-            done(false)
+        guard dest.isUsable, window.allowed(by: options) else {
+            done(nil)
             return false
         }
         // A directly held AX window is sufficient for a single placement. If
         // WindowServer identity is unavailable, skip history and interpolation.
         let target = window.target
         let ticket = token
+        let goal = WindowDestination(dest, options: options)
         // A remote resize can trigger a full browser relayout. Never queue
         // interpolated sizes behind one another, even on a fast display.
         let direct = tileDrag || commandFrame != nil || deferFailure != nil
@@ -205,15 +205,15 @@ final class Placement {
         let moveOnly = !direct && window.element != nil && target != nil && original.size == dest.size
             && NSScreen.owning(original)?.displayID == NSScreen.owning(dest)?.displayID
         if moveOnly && initial != original {
-            done(false)
+            done(nil)
             return false
         }
         let writer = direct && initial != nil && target?.pid != getpid()
-            ? target.map { SnapWriter(window, target: $0, start: start, rollback: commandFrame, drop: tileDrag) } : nil
+            ? target.map { SnapWriter(window, target: $0, start: start, drop: tileDrag) } : nil
         if let target {
             flights[target]?.writer?.stop()
             flights[target] = Flight(
-                window: window, before: original, dest: dest, title: title, mark: mark,
+                window: window, before: original, goal: goal, title: title, mark: mark,
                 tileDrag: tileDrag, ticket: ticket, writer: writer)
         }
         let finish: @MainActor @Sendable (CGRect?) -> Void = { [weak self] applied in
@@ -222,15 +222,15 @@ final class Placement {
                 guard self.flights[target]?.writer === writer else { return }
                 self.flights[target] = nil
             }
-            guard self.settings.running, AXIsProcessTrusted() else { return done(false) }
-            guard let actual = applied, actual.matchesPlacement(dest) else {
+            guard self.settings.running, AXIsProcessTrusted() else { return done(nil) }
+            guard let actual = applied, goal.accepts(actual) else {
                 if let deferFailure {
                     deferFailure(applied)
-                    return done(false)
+                    return done(nil)
                 }
                 if tileDrag {
-                    guard let target else { return done(false) }
-                    self.verifyDrop(target, at: dest, read: {
+                    guard let target else { return done(nil) }
+                    self.verifyDrop(target, at: goal, read: {
                         guard self.settings.running, AXIsProcessTrusted(), !self.options.excludes(target),
                             NSEvent.pressedMouseButtons == 0, window.identity == target
                         else { return nil }
@@ -239,26 +239,19 @@ final class Placement {
                         if let frame {
                             self.record(window, before: original, after: frame, title: title, mark: mark, landed: true)
                         }
-                        done(frame != nil)
+                        done(frame)
                     }
                     return
                 }
-                // An app may accept a partial size. Do not strand it near an edge.
-                if writer == nil, let applied, applied != original, window.frame == applied {
-                    if moveOnly { window.moveOrigin(to: original.origin) }
-                    else { window.apply(original) }
-                }
-                self.settings.supportEvents.record(.sizeLimited)
-                self.notify(L10n.text("app.tiling.limited"))
-                done(false)
+                done(nil)
                 return
             }
             self.record(window, before: original, after: actual, title: title, mark: mark,
                         landed: tileDrag || deferFailure != nil || actual != original)
-            done(true)
+            done(actual)
         }
         if let writer {
-            writer.enqueue(dest, finished: finish)
+            writer.enqueue(goal, finished: finish)
             return true
         }
         let begin = DispatchTime.now()
@@ -290,11 +283,16 @@ final class Placement {
                 let actual = window.frame
                 if moveOnly, actual?.size != start.size {
                     if let target { self.flights[target] = nil }
-                    done(false)
+                    done(nil)
                     return
                 }
-                if t == 1 { finish(actual) }
-                else if let target { self.flights[target]?.last = actual }
+                if t == 1 {
+                    finish(goal.align(window, observed: actual, from: start) {
+                        self.token == ticket && (target == nil || window.identity == target)
+                    })
+                } else if let target {
+                    self.flights[target]?.last = actual
+                }
             }
         }
         return true
@@ -303,19 +301,14 @@ final class Placement {
     // AX can still report an animation frame on release. Check the compositor once.
     // Never write from this callback or undo a drag because of a transient mismatch.
     func verifyDrop(
-        _ target: WindowTarget, at dest: CGRect, read: @escaping () -> CGRect?,
+        _ target: WindowTarget, at goal: WindowDestination, read: @escaping () -> CGRect?,
         completion: @escaping (CGRect?) -> Void
     ) {
         let ticket = token
         corrections.insert(target)
         DispatchQueue.main.asyncAfter(deadline: .now() + 3 * SnapMotion.interval) { [weak self] in
             guard let self, self.token == ticket, self.corrections.remove(target) != nil else { return }
-            guard let frame = read() else { return completion(nil) }
-            guard frame.matchesPlacement(dest) else {
-                self.settings.supportEvents.record(.tileFailed)
-                self.notify(L10n.text("app.tiling.noFit"))
-                return completion(nil)
-            }
+            guard let frame = read(), goal.accepts(frame) else { return completion(nil) }
             completion(frame)
         }
     }
@@ -330,22 +323,36 @@ final class Placement {
 
     func placeSelection(
         _ window: Window, target: WindowTarget, original: CGRect, at dest: CGRect,
+        beside first: (window: Window, frame: CGRect)? = nil,
         completion: @escaping (Bool) -> Void
     ) {
         let ticket = token
+        func finish(_ success: Bool) {
+            if success, let first, let step = history.last, step.token == ticket,
+               let placed = step.changes.first(where: { $0.target == target })?.after {
+                let room = first.frame.makingRoom(for: placed, insteadOf: dest, gap: options.spacing)
+                if room != first.frame, let id = first.window.target, first.window.identity == id,
+                   !options.excludes(id), first.window.frame == first.frame, window.frame == placed {
+                    first.window.apply(room)
+                    let goal = WindowDestination(room, options: options)
+                    if let actual = goal.align(first.window, observed: first.window.frame, from: first.frame,
+                                               active: { self.token == ticket && first.window.identity == id }),
+                       goal.accepts(actual) {
+                        record(first.window, before: first.frame, after: actual,
+                               title: L10n.text("app.history.fill"), landed: true)
+                    }
+                }
+            }
+            completion(success)
+        }
         var partial: CGRect?
         corrections.insert(target)
-        let accepted = place(
-            window, at: dest, original: original, title: L10n.text("app.history.fill"), deferFailure: { partial = $0 }
-        ) { [weak self] success in
+        place(window, at: dest, original: original, title: L10n.text("app.history.fill"),
+              deferFailure: { partial = $0 }) { [weak self] actual in
             guard let self else { return }
-            self.verifySelection(window, target: target, original: original, dest: dest, ticket: ticket,
-                                 initial: partial, success: success, completion: completion)
-            if success { completion(true) }
-        }
-        if !accepted {
-            corrections.remove(target)
-            completion(false)
+            self.verifySelection(window, target: target, original: original, dest: actual ?? dest, ticket: ticket,
+                                 initial: partial, success: actual != nil, completion: finish)
+            if actual != nil { finish(true) }
         }
     }
 
@@ -381,24 +388,24 @@ final class Placement {
                         return
                     }
                     var current: CGRect? = frame
+                    let goal = WindowDestination(dest, options: self.options)
                     if !frame.matchesPlacement(dest) {
                         window.apply(dest)
-                        current = window.frame
+                        current = goal.align(window, observed: window.frame, from: frame) {
+                            self.token == ticket && window.identity == target
+                        }
                         partial = current
                     }
-                    if let current, current.matchesPlacement(dest) {
+                    if let current, goal.accepts(current) {
                         partial = nil
-                        if !reported {
+                        if !reported || current != dest {
                             self.record(window, before: original, after: current, title: L10n.text("app.history.fill"),
                                         landed: true)
                         }
                         success = true
-                    } else if delay == 0.48 {
-                        window.apply(original)
+                    } else if delay == 0.48, current == original {
                         self.history.retract(target, token: ticket)
                         self.settings.undoTitle = self.history.last?.title
-                        self.settings.supportEvents.record(.tileFailed)
-                        self.notify(L10n.text("app.tiling.noFit"))
                     }
                 }
                 if !reported && (success || delay == 0.48) {
@@ -407,33 +414,6 @@ final class Placement {
                 }
             }
         }
-    }
-
-    // atWrite is the actual release position. Only an exchange restores
-    // the dragged source to a different (mouse-down) position on failure.
-    private typealias Change = GroupChange<Window>
-
-    private func applyTogether(_ changes: [Change]) -> Bool {
-        let ticket = token
-        guard !changes.isEmpty, settings.running, !settings.secure, AXIsProcessTrusted(),
-            changes.allSatisfy({ $0.window.target == $0.target && !options.excludes($0.target) && $0.after.isUsable })
-        else { return false }
-        let result = Self.applyGroup(changes, read: { $0.frame }, write: { $0.apply($1) },
-            readForRollback: { change in
-                guard self.token == ticket, self.settings.running, !self.settings.secure, AXIsProcessTrusted(),
-                      change.window.identity == change.target else { return nil }
-                return change.window.frame
-            }, clampedSize: { $0.minimumSize })
-        switch result {
-        case .applied: return true
-        case .rejected:
-            settings.supportEvents.record(.groupFailed)
-            notify(L10n.text("app.tiling.groupNoFit"))
-        case .moved:
-            settings.supportEvents.record(.groupMoved)
-            notify(L10n.text("app.tiling.moved"))
-        }
-        return false
     }
 
     func exchange(_ window: Window, swap: WindowSwap, hit: WindowSwap.Surface, controlled: Bool) {
@@ -464,12 +444,12 @@ final class Placement {
                 swap.liveSource(for: hit) == released
             else { return }
             let first = source.frame
-            guard self.applyTogether([
+            guard let frames = self.applyTogether([
                 Change(window, source.target, before: first, after: hit.frame, atWrite: released),
                 Change(other, hit.target, before: hit.frame, after: first)
             ]) else { return }
-            self.record(window, before: first, after: hit.frame, title: L10n.text("app.history.swap"), landed: true)
-            self.record(other, before: hit.frame, after: first, title: L10n.text("app.history.swap"), landed: true)
+            self.record(window, before: first, after: frames[0], title: L10n.text("app.history.swap"), landed: true)
+            self.record(other, before: hit.frame, after: frames[1], title: L10n.text("app.history.swap"), landed: true)
 
             // The pointer is now over the source. Keep the exact destination
             // handle from the swap, even for two windows of the same process.
@@ -499,12 +479,13 @@ final class Placement {
         let area = options.tilingArea(on: screen)
         let first = direction.tiles.source.frame(area, gap: options.spacing)
         let second = direction.tiles.selected.frame(area, gap: options.spacing)
-        guard applyTogether([
+        guard let frames = applyTogether([
             Change(a, source, before: f1, after: first),
             Change(b, selected, before: f2, after: second)
-        ]) else { return false }
-        record(a, before: f1, after: first, title: L10n.text("app.history.pair"), landed: f1 != first || f2 != second)
-        record(b, before: f2, after: second, title: L10n.text("app.history.pair"), landed: f1 != first || f2 != second)
+        ], pair: true) else { return false }
+        let landed = f1 != frames[0] || f2 != frames[1]
+        record(a, before: f1, after: frames[0], title: L10n.text("app.history.pair"), landed: landed)
+        record(b, before: f2, after: frames[1], title: L10n.text("app.history.pair"), landed: landed)
         a.raise()
         selected.focus(b.element)
         return true
@@ -543,7 +524,7 @@ final class Placement {
                 changes.append(Change(hit.window, item.target, before: hit.frame, after: item.before))
             }
             self.advance()
-            guard self.applyTogether(changes) else { return }
+            guard self.applyTogether(changes) != nil else { return }
             self.completeUndo(step)
         }
     }
@@ -587,7 +568,7 @@ final class Placement {
             }
             changes.append(Change(window, item.target, before: current, after: item.before))
         }
-        guard applyTogether(changes) else { return }
+        guard applyTogether(changes) != nil else { return }
         completeUndo(step)
     }
 
@@ -644,21 +625,21 @@ final class Placement {
                          screen: NSScreen, direct: Bool) {
         let area = options.tilingArea(on: screen)
         let dest: CGRect
+        let restoringSolo = action == .solo && (old.matchesPlacement(Tile.full.frame(area, gap: options.spacing))
+            || soloSlots[target]?.placed.matchesPlacement(old) == true)
         if let tile = action.tile {
             dest = tile.frame(area, gap: options.spacing)
         } else {
             switch action {
             case .solo:
                 let full = Tile.full.frame(area, gap: options.spacing)
-                if old.matchesPlacement(full) {
+                if restoringSolo {
                     guard
-                        let saved = soloSlots[target]
+                        let saved = soloSlots[target]?.original
                             ?? history.saved(for: target, at: old)?.original
                     else { return notify(L10n.text("app.tiling.noTile")) }
                     dest = NSScreen.owning(saved) == nil ? saved.centered(in: area) : saved
                 } else {
-                    if soloSlots.count >= 64 { soloSlots.removeAll(keepingCapacity: true) }
-                    soloSlots[target] = old
                     dest = full
                 }
             case .center: dest = old.centered(in: area)
@@ -699,9 +680,13 @@ final class Placement {
             }
         }
         place(w, at: dest, original: old, title: action.title, mark: action != .restore,
-              commandFrame: direct ? old : nil) { [weak self] success in
-            if let self, success, action == .solo, old.matchesPlacement(Tile.full.frame(area, gap: self.options.spacing)) {
+              commandFrame: direct ? old : nil) { [weak self] actual in
+            guard let self, action == .solo, let actual else { return }
+            if restoringSolo {
                 self.soloSlots[target] = nil
+            } else {
+                if self.soloSlots.count >= 64 { self.soloSlots.removeAll(keepingCapacity: true) }
+                self.soloSlots[target] = .init(original: old, placed: actual)
             }
         }
     }

@@ -114,7 +114,12 @@ struct Window {
         for key in [kAXPositionAttribute, kAXSizeAttribute] {
             var writable: DarwinBoolean = false
             guard AXUIElementIsAttributeSettable(element, key as CFString, &writable) == .success else { return nil }
-            if !writable.boolValue { return false }
+            if !writable.boolValue {
+                // A movable standard window can keep its fixed size. Never
+                // promote an unknown, non-resizable helper to a layout target.
+                return key == kAXSizeAttribute
+                    && attribute(element, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole
+            }
         }
         return true
     }
