@@ -768,27 +768,6 @@ struct NativeHintClock {
     }
 }
 
-extension WindowTarget {
-    // Only the pressed window, on a worker. AX may lag the compositor during
-    // native tracking, and currentFrame would enumerate the whole desktop.
-    var presentedFrame: CGRect? {
-        guard number != 0,
-            let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]],
-            let row = rows.first
-        else { return nil }
-        return presentedFrame(in: row)
-    }
-
-    func presentedFrame(in row: [String: Any]) -> CGRect? {
-        guard row["kCGWindowOwnerPID"] as? pid_t == pid,
-            row["kCGWindowNumber"] as? CGWindowID == number,
-            let bounds = row["kCGWindowBounds"] as? [String: Any],
-            let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary), rect.isUsable
-        else { return nil }
-        return rect
-    }
-}
-
 // AX can repeat the window position from several input events ago, even
 // when the read itself completes quickly. Match it to the original grab,
 // never to the pointer that happened to be current when we issued the read.
@@ -2101,7 +2080,7 @@ final class Divider {
     private func waitForPresentation(_ drag: LinkedResize, targets: [WindowTarget], frames: [CGRect],
                                      previous: LinkedPresentation? = nil) {
         guard pendingHover === drag else { return }
-        let live = OverviewHUD.exitGeometry(Set(targets), local: SettingsWindow.visibleTarget)
+        let live = WindowStack.visibleFrames(Set(targets), local: SettingsWindow.visibleTarget)
         let sample: LinkedPresentation
         if live.count != targets.count { sample = .missing }
         else { sample = zip(targets, frames).allSatisfy { live[$0] == $1 } ? .aligned : .moving }

@@ -50,32 +50,10 @@ final class OverviewHUD {
             let elapsed = CACurrentMediaTime() - start
             guard elapsed < OverviewPanel.exitDuration else { return stopExit() }
             let targets = Set(exiting.flatMap { $0.exitFrames.keys })
-            let live = Self.exitGeometry(targets, local: SettingsWindow.visibleTarget)
+            let live = WindowStack.visibleFrames(targets, local: SettingsWindow.visibleTarget)
             for panel in exiting { panel.advanceExit(live: live, elapsed: elapsed) }
             if !exiting.contains(where: { $0.isVisible }) { stopExit() }
         }
-    }
-
-    // Stay on the main actor: a concurrent WindowServer read can wait on
-    // this same process's pending Core Animation commit. Query only fading tiles.
-    static func exitGeometry(
-        _ targets: Set<WindowTarget>, local: WindowTarget?,
-        describe: (CFArray) -> CFArray? = { CGWindowListCreateDescriptionFromArray($0) }
-    ) -> [WindowTarget: CGRect] {
-        // Quartz expects raw window IDs, not retained NSNumber objects.
-        var ids: [UnsafeRawPointer?] = targets.filter { $0.number != 0 }
-            .map { UnsafeRawPointer(bitPattern: UInt($0.number)) }
-        guard !ids.isEmpty, let list = CFArrayCreate(nil, &ids, ids.count, nil),
-            let rows = describe(list) as? [[String: Any]] else { return [:] }
-        var frames: [WindowTarget: CGRect] = [:]
-        for row in rows {
-            guard let number = row["kCGWindowNumber"] as? CGWindowID,
-                let pid = row["kCGWindowOwnerPID"] as? pid_t else { continue }
-            let target = WindowTarget(pid: pid, number: number)
-            guard targets.contains(target), pid != getpid() || target == local else { continue }
-            frames[target] = target.switchFrame(in: row)
-        }
-        return frames
     }
 
     private func icon(_ target: WindowTarget) -> NSImage {

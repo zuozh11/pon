@@ -7,24 +7,6 @@ extension WindowTarget {
     }
 
     @MainActor
-    var switchFrame: CGRect? {
-        guard pid != getpid() || self == SettingsWindow.visibleTarget,
-            let row = (CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]])?.first
-        else { return nil }
-        return switchFrame(in: row)
-    }
-
-    // A single-window description also includes minimized and off-space windows.
-    func switchFrame(in row: [String: Any]) -> CGRect? {
-        guard row["kCGWindowNumber"] as? CGWindowID == number, row["kCGWindowOwnerPID"] as? pid_t == pid,
-            row["kCGWindowIsOnscreen"] as? Bool == true, row["kCGWindowLayer"] as? Int == 0,
-            (row["kCGWindowAlpha"] as? NSNumber)?.doubleValue != 0,
-            let bounds = row["kCGWindowBounds"] as? NSDictionary,
-            let frame = CGRect(dictionaryRepresentation: bounds), frame.isUsable else { return nil }
-        return frame
-    }
-
-    @MainActor
     func focusFromOverview() {
         guard pid == getpid() else {
             focus()

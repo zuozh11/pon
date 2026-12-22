@@ -463,8 +463,9 @@ final class Placement {
     func pair(
         source: WindowTarget, selected: WindowTarget, direction: Direction, expected: (CGRect, CGRect)? = nil
     ) -> Bool {
-        guard source != selected, !options.excludes(source), !options.excludes(selected),
-            let f1 = source.currentFrame, let f2 = selected.currentFrame,
+        guard source != selected, !options.excludes(source), !options.excludes(selected) else { return false }
+        let frames = WindowStack.visibleFrames([source, selected], local: SettingsAccess.current)
+        guard let f1 = frames[source], let f2 = frames[selected],
             expected.map({ $0.0 == f1 && $0.1 == f2 }) ?? true,
             let screen = NSScreen.owning(f2), NSScreen.owning(f1)?.displayID == screen.displayID,
             let a = source.resolve(at: f1), let b = selected.resolve(at: f2)
@@ -494,12 +495,14 @@ final class Placement {
         // Share the cancellation path with exchanges, including Esc and a new press.
         exchangeLookup = PlacementLookup.run(attempts: 2, frame: { source.presentedFrame }) { released -> [Member]? in
             guard let plan = step.undoingDrag(source, start: start, released: released) else { return nil }
-            let stack = WindowTarget.visible(including: SettingsAccess.current)
+            let frames = await MainActor.run {
+                WindowStack.visibleFrames(Set(plan.map(\.target)), local: SettingsAccess.current)
+            }
             var resolved: [Member] = []
             for item in plan {
-                guard !Task.isCancelled, let current = stack.first(where: { $0.target == item.target }),
-                      current.frame.matchesPlacement(item.after, tolerance: 2),
-                      let hit = PlacementLookup.resolve(item.target, at: current.frame),
+                guard !Task.isCancelled, let frame = frames[item.target],
+                      frame.matchesPlacement(item.after, tolerance: 2),
+                      let hit = PlacementLookup.resolve(item.target, at: frame),
                       hit.window.target == item.target else { return nil }
                 resolved.append((item, hit))
             }
@@ -509,10 +512,10 @@ final class Placement {
             self.exchangeLookup = nil
             guard self.history.last == step, self.settings.running, !self.settings.secure,
                   NSEvent.pressedMouseButtons == 0, let result else { return }
-            let visible = WindowTarget.visible(including: SettingsAccess.current)
+            let visible = WindowStack.visibleFrames(Set(result.map { $0.change.target }), local: SettingsAccess.current)
             var changes: [Change] = []
             for (item, hit) in result {
-                guard visible.contains(where: { $0.target == item.target && $0.frame == hit.frame }),
+                guard visible[item.target] == hit.frame,
                       item.target != source || window.same(as: hit.window),
                       NSScreen.owning(item.before) != nil, !self.options.excludes(item.target) else { return }
                 changes.append(Change(hit.window, item.target, before: hit.frame, after: item.before))
@@ -526,20 +529,20 @@ final class Placement {
     func undo() {
         guard let step = history.last else { return notify(L10n.text("app.history.empty")) }
         advance()
-        let visible = WindowTarget.visible(including: SettingsAccess.current)
+        let visible = WindowStack.visibleFrames(Set(step.changes.map(\.target)), local: SettingsAccess.current)
         var changes: [Change] = []
         for item in step.changes.reversed() {
-            guard let current = visible.first(where: { $0.target == item.target }),
-                current.frame.matchesPlacement(item.after, tolerance: 2),
+            guard let current = visible[item.target],
+                current.matchesPlacement(item.after, tolerance: 2),
                 !options.excludes(item.target), NSScreen.owning(item.before) != nil,
-                let window = item.target.resolve(at: current.frame)
+                let window = item.target.resolve(at: current)
             else {
                 history.pop(restored: false)
                 settings.undoTitle = history.last?.title
                 notify(L10n.text("app.history.skipped"))
                 return
             }
-            changes.append(Change(window, item.target, before: current.frame, after: item.before))
+            changes.append(Change(window, item.target, before: current, after: item.before))
         }
         guard applyTogether(changes) else { return }
         completeUndo(step)
@@ -560,7 +563,12 @@ final class Placement {
             pid != getpid(), !options.excludes(pid) {
             // Pin the candidate frames at invocation. Resolve the focused AX
             // window off the input thread, without retargeting a different app.
-            let candidates = WindowTarget.visible().filter { $0.target.pid == pid }
+            let candidates: [WindowStack.Surface]
+            if let explicit {
+                candidates = explicit.currentFrame.map { [(explicit, $0)] } ?? []
+            } else {
+                candidates = WindowTarget.visible().filter { $0.target.pid == pid }
+            }
             advance()
             let ticket = token
             exchangeLookup = Task { [weak self] in
@@ -675,7 +683,7 @@ struct PlacementLookup: @unchecked Sendable {
     @MainActor
     static func run<Value: Sendable>(
         attempts: Int = 1, frame: @escaping @Sendable () -> CGRect?,
-        read: @escaping @Sendable (CGRect) -> Value?,
+        read: @escaping @Sendable (CGRect) async -> Value?,
         completion: @escaping @MainActor @Sendable (Value?) -> Void
     ) -> Task<Void, Never> {
         Task.detached(priority: .userInitiated) {
@@ -688,7 +696,7 @@ struct PlacementLookup: @unchecked Sendable {
                 guard let current = frame() else { continue }
                 if let initial, current != initial { break }
                 initial = current
-                guard !Task.isCancelled, let result = read(current) else { continue }
+                guard !Task.isCancelled, let result = await read(current) else { continue }
                 await MainActor.run {
                     if !Task.isCancelled { completion(result) }
                 }
