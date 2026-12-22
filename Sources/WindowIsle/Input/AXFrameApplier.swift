@@ -56,7 +56,7 @@ final class AXFrameApplier: @unchecked Sendable {
     // Mutable geometry and AX references are only used on queue.
     private var geometry: DragGeometry
     private var actual: CGRect
-    private var rejectedPosition = false
+    private var rejectedAnchor: CGPoint?
     private var nextUpdate = DispatchTime.now()
 
     init?(window: AXWindow, at point: CGPoint, displays: [DragDisplay], center: CGFloat) {
@@ -68,8 +68,16 @@ final class AXFrameApplier: @unchecked Sendable {
         self.initial = window.frame
         self.press = point
         self.displays = displays
-        target = ResizeTarget.from(point: point, frame: window.frame, center: center)
-        guard target == .move || window.element.canSet(kAXSizeAttribute) else { return nil }
+        let zone = ResizeTarget.from(point: point, frame: window.frame, center: center)
+        if zone == .move {
+            target = .move
+        } else {
+            // AXWindow already verified that the standard window is movable.
+            var resizable = DarwinBoolean(false)
+            guard AXUIElementIsAttributeSettable(window.element, kAXSizeAttribute as CFString, &resizable) == .success
+            else { return nil }
+            target = resizable.boolValue ? zone : .move
+        }
         self.window = window.element
         AXUIElementSetMessagingTimeout(window.element, 0.08)
         actual = window.frame
@@ -188,7 +196,7 @@ final class AXFrameApplier: @unchecked Sendable {
     }
 
     private func apply(_ point: CGPoint) -> CGRect? {
-        guard let window, !cancelled, !rejectedPosition else { return nil }
+        guard let window, !cancelled else { return nil }
         let previous = geometry.requested.size
         let next = geometry.destination(at: point, actual: actual)
         guard next != actual else { return actual }
@@ -257,17 +265,26 @@ final class AXFrameApplier: @unchecked Sendable {
         }
         guard !cancelled, let resized = result else { return nil }
         let origin = target.anchored(size: resized.size, in: geometry.start).origin
-        guard origin != resized.origin else { return resized }
+        guard origin != resized.origin else {
+            rejectedAnchor = nil
+            return resized
+        }
+        // Keep resizing if the app pins its origin. Retry positioning when the
+        // pointer reverses or the app allows the origin to move again.
+        if let blocked = rejectedAnchor, resized.origin == actual.origin,
+            (blocked.x - resized.minX) * (origin.x - blocked.x) >= 0,
+            (blocked.y - resized.minY) * (origin.y - blocked.y) >= 0 {
+            rejectedAnchor = origin
+            return resized
+        }
+        rejectedAnchor = nil
 
         // Retry a missed position write once. Never undo an external adjustment.
         let placed = settled(window.setPosition(origin), from: resized)
         guard !cancelled, placed == resized else { return placed }
         let retry = window.setPosition(origin)
         guard !cancelled, retry == resized else { return retry }
-        // A window can advertise writable positions but refuse both attempts.
-        // Restore the previous size once and avoid oscillating for the rest of this drag.
-        rejectedPosition = true
-        guard resized.origin == actual.origin else { return resized }
-        return window.setSize(actual.size)
+        rejectedAnchor = origin
+        return resized
     }
 }

@@ -536,6 +536,18 @@ struct SplitSeam: Equatable {
         return moved(by: delta + (growingFirst ? -excess : excess))
     }
 
+    // AX and WindowServer can round adjacent edges differently. Apply the
+    // user's travel to the measured frames and keep those for exact rollback.
+    func measured(_ actual: [CGRect?]) -> SplitSeam? {
+        guard actual.count == frames.count else { return nil }
+        var result = self
+        for i in frames.indices {
+            guard let frame = actual[i], frame.matchesPlacement(frames[i], tolerance: 2) else { return nil }
+            result.frames[i] = frame
+        }
+        return result
+    }
+
     func moved(by delta: CGFloat) -> SplitSeam {
         var result = self
         let visible = frames.map { length($0.intersection(screen)) }

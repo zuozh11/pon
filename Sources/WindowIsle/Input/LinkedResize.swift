@@ -75,11 +75,12 @@ final class LinkedResize: @unchecked Sendable {
             guard next != start else { return }
             guard let group = pressed.resolve(lookup: { target, frame -> Window? in
                 guard !cancelled.withLock({ $0 }), let window = target.resolve(at: frame),
-                    window.target == target, window.frame == frame else { return nil }
+                    window.target == target else { return nil }
                 return window
             }, overlay: { front, window in
                 guard let pair = pressed.pairs[front], pair.verify(window: window, deadline: deadline) else { return false }
-                return front.presentedFrame == pair.frame && pair.back.presentedFrame == pair.frame
+                guard let live = front.presentedFrame, live.matchesPlacement(pair.frame, tolerance: 2) else { return false }
+                return pair.back.presentedFrame == live
             }), !cancelled.withLock({ $0 }) else {
                 if !cancelled.withLock({ $0 }) {
                     if DispatchTime.now() >= deadline { Self.log.notice("Window verification timed out") }
@@ -89,28 +90,33 @@ final class LinkedResize: @unchecked Sendable {
             }
             // Both undo and the post-write presentation check use the actual AX owners.
             targets = group.targets
-            let restore = Set(targets.map(\.pid)).compactMap(AXUIElement.suspendEnhancedUI)
+            let peers = Participants(windows: group.windows)
+            let observed = peers.read { [start] i, window in
+                let frame = window.frame
+                return frame?.matchesPlacement(start.frames[i], tolerance: 2) == true ? frame : window.frame
+            }
+            guard let measured = start.measured(observed) else { return }
+            let proposed = measured.moved(by: next.position - start.position)
             let local = targets.firstIndex { $0.pid == SettingsAccess.pid }
             var participants: [any LinkedWindow] = group.windows
-            if let local { participants[local] = SettingsParticipant(start.frames[local]) }
-            var stage = "Initial frame mismatch"
-            let result = Self.applyResize(participants, from: start) {
-                stage = "Participant changed before resize"
+            if let local { participants[local] = SettingsParticipant(measured.frames[local]) }
+            let restore = Set(targets.map(\.pid)).compactMap(AXUIElement.suspendEnhancedUI)
+            var stage = "Participant changed before resize"
+            let result = Self.applyResize(participants, from: measured) {
                 let live = WindowTarget.visible(including: local.map { targets[$0] })
                 guard pressed.recheck(live, resolved: targets) else { return nil }
-                if let local, group.windows[local].frame != start.frames[local] { return nil }
+                if let local, group.windows[local].frame != measured.frames[local] { return nil }
                 stage = "Write or readback failed"
-                return cancelled.withLock { $0 ? nil : next }
+                return cancelled.withLock { $0 ? nil : proposed }
             }
             restore.forEach { $0() }
             if result == nil, !cancelled.withLock({ $0 }) {
                 Self.log.notice("\(stage, privacy: .public)")
-            } else if result == start {
+            } else if result == measured {
                 Self.log.notice("Shrink unchanged after retries")
             }
-            guard let result, result != start else { return }
-            let peers = Participants(windows: group.windows)
-            DispatchQueue.main.async { [self, targets] in
+            guard let result, result != measured else { return }
+            DispatchQueue.main.async { [self, targets, start = measured] in
                 if let local {
                     let id = targets[local], before = start.frames[local], after = result.frames[local]
                     let owned = !cancelled.withLock({ $0 }) && SettingsAccess.frame(id) == before
@@ -177,11 +183,7 @@ final class LinkedResize: @unchecked Sendable {
         _ windows: [any LinkedWindow], from seam: SplitSeam, latest: () -> SplitSeam?
     ) -> SplitSeam? {
         let peers = Participants(windows: windows)
-        let before = peers.read { i, window in
-            let frame = window.frame
-            return frame == seam.frames[i] ? frame : window.frame
-        }
-        guard before == seam.frames.map(Optional.some), let next = latest() else { return nil }
+        guard let next = latest() else { return nil }
         if next == seam { return seam }
         // Once the first write goes out, finish this group before cancellation.
         let growFirst = next.position > seam.position
