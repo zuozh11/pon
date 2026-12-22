@@ -70,7 +70,7 @@ fi
 
 stage="$(mktemp -d /Applications/.pull.XXXXXXXX)"
 next="$stage/Pull.app"
-backup=""
+previous="$stage/Previous.app.saved"
 displaced=0
 installed=0
 complete=0
@@ -79,7 +79,7 @@ rollback() {
     set +e
     if (( ! complete )); then
         if (( installed )) && [[ -e "$dst" ]]; then mv "$dst" "$stage/unverified.app"; fi
-        if (( displaced )) && [[ -n "$backup" && -d "$backup" && ! -e "$dst" ]]; then mv "$backup" "$dst"; fi
+        if (( displaced )) && [[ -d "$previous" && ! -e "$dst" ]]; then mv "$previous" "$dst"; fi
         if (( was_running )) && [[ -d "$dst" ]]; then open -g "$dst" --args --background; fi
     fi
     rmdir "$stage" 2>/dev/null || echo "暂存目录保留在 $stage" >&2
@@ -106,12 +106,8 @@ if [[ -e "$dst" ]]; then
         if kill -0 "$pid" 2>/dev/null; then echo '原版本仍在运行，未替换。' >&2; exit 1; fi
         was_running=1
     fi
-    folder="$HOME/Library/Application Support/Pull/Backups"
-    mkdir -p "$folder"
-    backup="$(mktemp -d "$folder/$(date '+%Y%m%d-%H%M%S').XXXXXXXX")/Pull.app.saved"
-    mv "$dst" "$backup"
+    mv "$dst" "$previous"
     displaced=1
-    echo "前一版 Pon! 已保存在 $backup"
 fi
 mv "$next" "$dst"
 installed=1
@@ -136,6 +132,7 @@ if [[ "$action" == --switch-signing ]]; then
     fi
 fi
 complete=1
+if (( displaced )); then rm -rf "$previous"; fi
 echo "已安装 $dst"
 if [[ "$action" == --take-over ]]; then
     open -g -n "$dst" --args --background --take-over
