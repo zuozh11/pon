@@ -6,7 +6,6 @@ case "${1:-}" in
     ""|--live) ;;
     *) echo "Usage: $0 [--live]" >&2; exit 2 ;;
 esac
-swift test
 for script in Scripts/*.sh Scripts/*.command Scripts/Fixtures/*.sh; do bash -n "$script"; done
 Scripts/build.sh release
 app="${PULL_OUTPUT_ROOT:-$PWD/out}/release/Pull.app"

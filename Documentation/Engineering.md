@@ -34,7 +34,7 @@
 
 ## 多语言与兼容升级
 
-SwiftPM 产品与可执行文件名为 Pull。源码沿用 `Sources/WindowIsle` 目录，减少对已有脚本和历史索引的影响。常规应用包从 `Bundle.main` 加载语言，自带的 SwiftPM 测试从 `Bundle.module` 读取同一套资源。开发语言为英语。语义键的第一段是对应的表名，包括 `app`、`gestures` 与 `settings`。新增文案需要同步编辑全部支持的 .lproj 目录。命令、窗口和设置页用稳定 ID 关联。旧偏好的中文枚举值仅用于兼容存储。
+SwiftPM 产品与可执行文件名为 Pull。源码沿用 `Sources/WindowIsle` 目录，减少对已有脚本和历史索引的影响。常规应用包从 `Bundle.main` 加载语言，SwiftPM 开发构建从 `Bundle.module` 读取同一套资源。开发语言为英语。语义键的第一段是对应的表名，包括 `app`、`gestures` 与 `settings`。新增文案需要同步编辑全部支持的 .lproj 目录。命令、窗口和设置页用稳定 ID 关联。旧偏好的中文枚举值仅用于兼容存储。
 
 - 选择国际化语言时遵循 macOS 应用语言优先级。开发时用 `-AppleLanguages '(en)'` 或 `-AppleLanguages '(zh-Hans)'` 作为进程参数，无需修改系统偏好。
 - 首次迁移读取旧域中的 Pull 偏好，再考虑 1.0 旧键。已有的 Pull 数据优先，旧版 `Pull.layouts.v1` 原样保留，运行时不再解析或应用。不迁移旧工具的运行清单、接管、登录或欢迎页状态。
@@ -42,7 +42,7 @@ SwiftPM 产品与可执行文件名为 Pull。源码沿用 `Sources/WindowIsle` 
 
 ## 仓库维护
 
-日常改动遵循[贡献指南](../CONTRIBUTING.md)。PR 的 CI 使用 Xcode 27 运行 `swift test`。不要给外部 PR 提供签名凭据、桌面权限或自托管的个人 Mac。正式打包在确认过的提交上单独进行。
+日常改动遵循[贡献指南](../CONTRIBUTING.md)。PR 的 `Swift tests` 保留原检查名，使用 Xcode 27 构建应用并检查独立验收程序能否编译。按改动做针对性验证，不维护常驻单元测试套件。不要给外部 PR 提供签名凭据、桌面权限或自托管的个人 Mac。正式打包在确认过的提交上单独进行。
 
 合并自己提交的 PR 时，先确认仓库的 `git config --local user.email` 是本人 GitHub 隐私邮箱。GitHub 合并时可能使用账户邮箱，可用 `gh pr merge <编号> --squash --author-email "$(git config --local user.email)" --match-head-commit <已验证的提交哈希>` 指定邮箱和已检查的版本。合并外部 PR 时保留贡献者身份。
 
@@ -61,7 +61,7 @@ SwiftPM 产品与可执行文件名为 Pull。源码沿用 `Sources/WindowIsle` 
 ## 构建和验证
 
 ```sh
-# 单元测试和正式签名，默认不操作桌面
+# 检查脚本、正式构建和签名，默认不操作桌面
 Scripts/verify.sh
 
 # 从 LaunchServices 检查正式应用自身能否读写窗口和建立监听

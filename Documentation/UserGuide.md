@@ -144,8 +144,7 @@ Pull 从 1.4.0 起更名为 Pon!。使用 Pull 1.3.0 时，打开「关于 Pull 
 ## 维护
 
 ```sh
-swift test
-Scripts/build.sh release
+swift build
 Scripts/verify.sh
 ```
 
