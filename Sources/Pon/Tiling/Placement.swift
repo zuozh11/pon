@@ -8,12 +8,24 @@ final class Placement {
     let settings: Settings
     private(set) var token = 0
     private var soloSlots: [WindowTarget: LayoutHistory.Slot] = [:]
+
+    func soloSlot(for target: WindowTarget) -> LayoutHistory.Slot? { soloSlots[target] }
+
+    func updateSoloSlot(for target: WindowTarget, restored: Bool, original: CGRect, placed: CGRect) {
+        if restored {
+            soloSlots[target] = nil
+        } else {
+            if soloSlots.count >= 64 { soloSlots.removeAll(keepingCapacity: true) }
+            soloSlots[target] = .init(original: original, placed: placed)
+        }
+    }
+
     private(set) var history = LayoutHistory()
     var notify: (String) -> Void = { _ in }
     var didExchange: ((CGPoint) -> Void)?
     var didLand: ((WindowTarget, CGRect, Int) -> Void)?
     var recents: () -> [WindowTarget] = { [] }
-    private var options: Preferences { settings.options }
+    var options: Preferences { settings.options }
 
     init(_ settings: Settings) { self.settings = settings }
 
@@ -33,7 +45,7 @@ final class Placement {
     private var regrab: (target: WindowTarget, slot: LayoutHistory.Slot)?
     private var flights: [WindowTarget: Flight] = [:]
     private var corrections = Set<WindowTarget>()
-    private var pendingLookup: Task<Void, Never>? {
+    var pendingLookup: Task<Void, Never>? {
         willSet { pendingLookup?.cancel() }
     }
     var correcting: Bool { !corrections.isEmpty || pendingLookup != nil }
@@ -423,346 +435,8 @@ final class Placement {
         }
     }
 
-    func exchange(_ window: Window, swap: WindowSwap, hit: WindowSwap.Surface, controlled: Bool) {
-        pendingLookup = nil
-        let source = swap.source
-        guard !options.excludes(hit.target), let released = swap.liveSource(for: hit),
-            controlled || !released.matchesPlacement(source.frame)
-        else { return }
-        let ticket = token
-        let sourceHelper = swap.helpers[source.target].flatMap { swap.pairs[$0] }
-        let targetHelper = swap.helpers[hit.target].flatMap { swap.pairs[$0] }
-        pendingLookup = PlacementLookup.run(frame: { hit.frame }) { frame -> PlacementLookup? in
-            // The source is already on its way across the seam. Revalidate
-            // the released frame, but keep the press frame for rollback/undo.
-            guard let other = PlacementLookup.resolve(hit.target, at: frame) else { return nil }
-            guard other.window.target == hit.target,
-                let live = PlacementLookup.resolve(source.target, at: released),
-                live.window.target == source.target,
-                sourceHelper?.verify(window: live.window, at: released) != false,
-                targetHelper?.verify(window: other.window) != false else { return nil }
-            return other
-        } completion: { [weak self] result in
-            guard let self, self.token == ticket else { return }
-            self.pendingLookup = nil
-            guard let other = result?.window, !window.same(as: other),
-                self.settings.running, !self.settings.secure, NSEvent.pressedMouseButtons == 0,
-                window.identity == source.target,
-                swap.liveSource(for: hit) == released
-            else { return }
-            let first = source.frame
-            guard let frames = self.applyTogether([
-                Change(window, source.target, before: first, after: hit.frame, atWrite: released),
-                Change(other, hit.target, before: hit.frame, after: first)
-            ]) else { return }
-            self.record(window, before: first, after: frames[0], title: L10n.text("app.history.swap"), landed: true)
-            self.record(other, before: hit.frame, after: frames[1], title: L10n.text("app.history.swap"), landed: true)
-
-            // The pointer is now over the source. Keep the exact destination
-            // handle from the swap, even for two windows of the same process.
-            let pointer = MainLoop.pointer
-            guard self.token == ticket, !self.settings.secure, NSEvent.pressedMouseButtons == 0,
-                hit.frame.contains(pointer) else { return }
-            self.didExchange?(pointer)
-            hit.target.focus(other.element, verifyOnFailure: false)
-        }
-    }
-
-    @discardableResult
-    func pair(
-        source: WindowTarget, selected: WindowTarget, direction: Direction, expected: (CGRect, CGRect)? = nil
-    ) -> Bool {
-        guard source != selected, !options.excludes(source), !options.excludes(selected) else { return false }
-        let frames = WindowStack.visibleFrames([source, selected], local: SettingsAccess.current)
-        guard let f1 = frames[source], let f2 = frames[selected],
-            expected.map({ $0.0 == f1 && $0.1 == f2 }) ?? true,
-            let screen = NSScreen.owning(f2), NSScreen.owning(f1)?.displayID == screen.displayID,
-            let a = source.resolve(at: f1), let b = selected.resolve(at: f2)
-        else {
-            notify(L10n.text("app.tiling.selectPair"))
-            return false
-        }
-        advance()
-        let area = options.tilingArea(on: screen)
-        let first = direction.tiles.source.frame(area, gap: options.spacing)
-        let second = direction.tiles.selected.frame(area, gap: options.spacing)
-        guard let frames = applyTogether([
-            Change(a, source, before: f1, after: first),
-            Change(b, selected, before: f2, after: second)
-        ], pair: true) else { return false }
-        let landed = f1 != frames[0] || f2 != frames[1]
-        record(a, before: f1, after: frames[0], title: L10n.text("app.history.pair"), landed: landed)
-        record(b, before: f2, after: frames[1], title: L10n.text("app.history.pair"), landed: landed)
-        a.raise()
-        selected.focus(b.element)
-        return true
-    }
-
-    func undoDrag(_ step: LayoutHistory.Step, window: Window, start: CGRect) {
-        guard history.last == step, settings.running, !settings.secure, let source = window.target else { return }
-        let ticket = token
-        // A new press and Esc cancel the same lookup used by exchanges.
-        typealias UndoRead = (CGRect, [LayoutHistory.Change], [WindowTarget: PlacementLookup])
-        pendingLookup = PlacementLookup.run(attempts: 2, frame: { source.presentedFrame }) { released -> UndoRead? in
-            let plan = step.undoingDrag(source, start: start, released: released)
-            let frames = await MainActor.run {
-                WindowStack.visibleFrames(Set(plan.map(\.target)), local: SettingsAccess.current)
-            }
-            var hits: [WindowTarget: PlacementLookup] = [:]
-            for item in plan {
-                guard !Task.isCancelled, let frame = frames[item.target],
-                      frame.matchesPlacement(item.after, tolerance: 2) else { continue }
-                hits[item.target] = PlacementLookup.resolve(item.target, at: frame)
-            }
-            // Retry a wholly missed read once. A missing peer never delays
-            // the windows that are ready to restore.
-            guard !hits.isEmpty || plan.isEmpty else { return nil }
-            return (released, plan, hits)
-        } completion: { [weak self] result in
-            guard let self, self.token == ticket else { return }
-            self.pendingLookup = nil
-            guard self.history.last == step, self.settings.running, !self.settings.secure,
-                  NSEvent.pressedMouseButtons == 0, let (released, plan, hits) = result else { return }
-            self.advance()
-            guard self.history.last == step else { return }
-            let returning = Change(window, source, before: released, after: start)
-            self.restore(step, plan: plan, hits: hits, returning: returning)
-        }
-    }
-
-    func undo() {
-        guard let step = history.last else { return notify(L10n.text("app.history.empty")) }
-        advance()
-        undo(step, allowPresentationDelay: true)
-    }
-
-    private func undo(_ step: LayoutHistory.Step, allowPresentationDelay: Bool) {
-        guard history.last == step, settings.running, !settings.secure, AXIsProcessTrusted() else { return }
-        let plan = Array(step.changes.reversed())
-        let visible = WindowStack.visibleFrames(Set(plan.map(\.target)), local: SettingsAccess.current)
-        var hits: [WindowTarget: PlacementLookup] = [:]
-        for item in plan {
-            guard let current = visible[item.target], !options.excludes(item.target) else { continue }
-            if current.matchesPlacement(item.after, tolerance: 2) {
-                hits[item.target] = PlacementLookup.resolve(item.target, at: current)
-            } else if allowPresentationDelay, item.target.resolve(at: item.after)?.identity == item.target {
-                // WindowServer can trail AX by one frame immediately after a swap.
-                let ticket = token
-                pendingLookup = Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(SnapMotion.interval))
-                    guard let self, !Task.isCancelled, token == ticket else { return }
-                    pendingLookup = nil
-                    guard NSEvent.pressedMouseButtons == 0, !SystemWindow.secureInput else { return }
-                    undo(step, allowPresentationDelay: false)
-                }
-                return
-            }
-        }
-        restore(step, plan: plan, hits: hits)
-    }
-
-    private func destination(for item: LayoutHistory.Change, current: CGRect) -> CGRect? {
-        if let screen = NSScreen.owning(item.before), item.display == nil || item.display?.id == screen.displayID {
-            return item.before
-        }
-        guard let screen = NSScreen.owning(current) ?? NSScreen.main else { return nil }
-        let area = options.tilingArea(on: screen)
-        guard let old = item.display else { return item.before.centered(in: area) }
-        return item.before.transferred(from: old.area, to: area, gap: options.spacing)
-    }
-
-    private func restore(_ step: LayoutHistory.Step, plan: [LayoutHistory.Change],
-                         hits: [WindowTarget: PlacementLookup], returning: Change? = nil) {
-        guard AXIsProcessTrusted(), settings.running, !settings.secure else { return }
-        let live = WindowStack.visibleFrames(Set(plan.map(\.target)), local: SettingsAccess.current)
-        var restored: [WindowTarget: CGRect] = [:]
-        var retry = Set<WindowTarget>()
-        for item in plan {
-            let id = item.target
-            guard let frame = live[id], !options.excludes(id),
-                  frame.matchesPlacement(item.after, tolerance: 2) else { continue }
-            guard let hit = hits[id], hit.frame.matchesPlacement(frame, tolerance: 2),
-                  returning?.target != id || returning?.window.same(as: hit.window) == true,
-                  let dest = destination(for: item, current: frame),
-                  let actual = applyTogether([Change(hit.window, id, before: frame, after: dest)])?.first
-            else {
-                retry.insert(id)
-                continue
-            }
-            restored[id] = actual
-        }
-        // An unrelated window used to reach the island returns to its press
-        // position only if there was a real layout change to undo.
-        if let returning, !restored.isEmpty, !plan.contains(where: { $0.target == returning.target }),
-            returning.target.currentFrame == returning.before {
-            _ = applyTogether([returning])
-        }
+    func finishUndo(restored: [WindowTarget: CGRect], retry: Set<WindowTarget>) {
         history.finishUndo(restored: restored, retry: retry)
         settings.undoTitle = history.last?.title
-        if restored.count == step.changes.count { notify(L10n.text("app.history.undone", step.title)) }
-        else if !restored.isEmpty { notify(L10n.text("app.history.partial")) }
-        else if retry.isEmpty { notify(L10n.text("app.history.skipped")) }
-    }
-
-    func perform(_ action: Action, on explicit: WindowTarget? = nil) {
-        guard settings.running else { return notify(settings.status) }
-        if let explicit, !explicit.canParticipate { return }
-        if action == .undo { return undo() }
-        let direct = action.tile != nil || action == .solo || action == .restore || action == .nextDisplay
-        if direct, let pid = explicit?.pid ?? NSWorkspace.shared.frontmostApplication?.processIdentifier,
-            pid != getpid(), !options.excludes(pid) {
-            // Pin the candidate frames at invocation. Resolve the focused AX
-            // window off the input thread, without retargeting a different app.
-            let candidates: [WindowStack.Surface]
-            if let explicit {
-                candidates = explicit.currentFrame.map { [(explicit, $0)] } ?? []
-            } else {
-                candidates = WindowTarget.visible().filter { $0.target.pid == pid }
-            }
-            advance()
-            let ticket = token
-            pendingLookup = Task { [weak self] in
-                let lookup = await Task.detached(priority: .userInitiated) { () -> PlacementLookup? in
-                    let target = explicit ?? SystemWindow.application(pid).element(kAXFocusedWindowAttribute)
-                        .flatMap { WindowTarget($0) }
-                    guard let target, let old = candidates.first(where: { $0.target == target }) else { return nil }
-                    guard let result = PlacementLookup.resolve(target, at: old.frame),
-                        result.window.target == target else { return nil }
-                    return result
-                }.value
-                guard !Task.isCancelled, let self, self.token == ticket else { return }
-                self.pendingLookup = nil
-                guard self.settings.running, explicit != nil || NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-                    let lookup, let target = lookup.window.target, lookup.isCurrent(target),
-                    let screen = NSScreen.owning(lookup.frame)
-                else { return self.notify(L10n.text("app.tiling.select")) }
-                self.perform(action, target: target, window: lookup.window, old: lookup.frame, screen: screen, direct: true)
-            }
-            return
-        }
-        guard let target = explicit ?? SettingsWindow.focusedTarget ?? SystemWindow.frontmost(), !options.excludes(target),
-            let old = target.currentFrame, let window = target.resolve(at: old), let screen = NSScreen.owning(old)
-        else { return notify(L10n.text("app.tiling.select")) }
-        advance()
-        perform(action, target: target, window: window, old: old, screen: screen, direct: direct)
-    }
-
-    private func perform(_ action: Action, target: WindowTarget, window w: Window, old: CGRect,
-                         screen: NSScreen, direct: Bool) {
-        let area = options.tilingArea(on: screen)
-        let dest: CGRect
-        let restoringSolo = action == .solo && (old.matchesPlacement(Tile.full.frame(area, gap: options.spacing))
-            || soloSlots[target]?.placed.matchesPlacement(old) == true)
-        if let tile = action.tile {
-            dest = tile.frame(area, gap: options.spacing)
-        } else {
-            switch action {
-            case .solo:
-                let full = Tile.full.frame(area, gap: options.spacing)
-                if restoringSolo {
-                    guard
-                        let saved = soloSlots[target]?.original
-                            ?? history.saved(for: target, at: old)?.original
-                    else { return notify(L10n.text("app.tiling.noTile")) }
-                    dest = NSScreen.owning(saved) == nil ? saved.centered(in: area) : saved
-                } else {
-                    dest = full
-                }
-            case .center: dest = old.centered(in: area)
-            case .restore:
-                guard let slot = history.saved(for: target, at: old) else {
-                    return notify(L10n.text("app.tiling.noPosition"))
-                }
-                dest = NSScreen.owning(slot.original) == nil ? slot.original.centered(in: area) : slot.original
-            case .nextDisplay:
-                let displays = NSScreen.screens
-                guard displays.count > 1, let i = displays.firstIndex(of: screen) else {
-                    return notify(L10n.text("app.tiling.oneDisplay"))
-                }
-                dest = old.transferred(
-                    from: area, to: options.tilingArea(on: displays[(i + 1) % displays.count]),
-                    gap: options.spacing)
-            case .pair:
-                let stack = WindowTarget.visible(including: SettingsAccess.current)
-                let visible = stack.filter {
-                    $0.target != target && !options.excludes($0.target) && NSScreen.owning($0.frame) == screen
-                        && ($0.target.isSettings || $0.target.owner?.activationPolicy == .regular)
-                }
-                let ticket = token
-                let recent = recents()
-                pendingLookup = WindowTarget.checkHelpers(in: stack, candidates: Set(visible.map(\.target))) {
-                    [weak self] ids in
-                    guard let self, self.token == ticket else { return }
-                    self.pendingLookup = nil
-                    guard self.settings.running, !self.settings.secure else { return }
-                    let other = recent.first(where: ids.contains) ?? visible.first { ids.contains($0.target) }?.target
-                    guard let other, let item = visible.first(where: { $0.target == other }) else {
-                        return self.notify(L10n.text("app.tiling.noOther"))
-                    }
-                    self.pair(source: other, selected: target, direction: .left, expected: (item.frame, old))
-                }
-                return
-            default: return
-            }
-        }
-        place(w, at: dest, original: old, title: action.title, mark: action != .restore,
-              commandFrame: direct ? old : nil) { [weak self] actual in
-            guard let self, action == .solo, let actual else { return }
-            if restoringSolo {
-                self.soloSlots[target] = nil
-            } else {
-                if self.soloSlots.count >= 64 { self.soloSlots.removeAll(keepingCapacity: true) }
-                self.soloSlots[target] = .init(original: old, placed: actual)
-            }
-        }
-    }
-}
-
-// The worker relinquishes the AX handle before the main actor uses it.
-// No activation, raise or frame write is allowed on the lookup task.
-struct PlacementLookup: @unchecked Sendable {
-    let window: Window
-    let frame: CGRect
-
-    static func resolve(_ target: WindowTarget, at frame: CGRect) -> PlacementLookup? {
-        guard let window = target.resolve(at: frame) else { return nil }
-        return PlacementLookup(window: window, frame: frame)
-    }
-
-    func isCurrent(_ target: WindowTarget) -> Bool {
-        window.pid == target.pid && (!SystemWindow.supportsNumbers || window.identity == target)
-            && target.currentFrame == frame
-    }
-
-    @MainActor
-    static func run<Value: Sendable>(
-        attempts: Int = 1, frame: @escaping @Sendable () -> CGRect?,
-        followSelection: Bool = false,
-        read: @escaping @Sendable (CGRect) async -> Value?,
-        completion: @escaping @MainActor @Sendable (Value?) -> Void
-    ) -> Task<Void, Never> {
-        Task.detached(priority: .userInitiated) {
-            var initial: CGRect?
-            for attempt in 0..<attempts {
-                if attempt > 0 {
-                    try? await Task.sleep(for: .milliseconds(90))
-                }
-                guard !Task.isCancelled else { return }
-                guard let current = frame() else { continue }
-                if !followSelection, let initial, current != initial { break }
-                initial = current
-                guard !Task.isCancelled, let result = await read(current) else { continue }
-                let delivered = await MainActor.run {
-                    guard !Task.isCancelled else { return true }
-                    if followSelection, frame() != current { return false }
-                    completion(result)
-                    return true
-                }
-                if delivered { return }
-            }
-            await MainActor.run {
-                if !Task.isCancelled { completion(nil) }
-            }
-        }
     }
 }

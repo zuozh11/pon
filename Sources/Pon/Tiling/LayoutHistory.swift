@@ -19,6 +19,10 @@ struct LayoutHistory {
         var after: CGRect
         let previous: Slot?
         let display: Display?
+
+        func stillPlaced(at frame: CGRect) -> Bool {
+            frame.matchesPlacement(after, tolerance: 2)
+        }
     }
     struct Step: Equatable {
         let token: Int
@@ -30,7 +34,7 @@ struct LayoutHistory {
         func undoingDrag(_ source: WindowTarget, start: CGRect, released: CGRect) -> [Change] {
             var plan = Array(changes.reversed())
             if let i = plan.firstIndex(where: { $0.target == source }) {
-                if plan[i].after.matchesPlacement(start, tolerance: 2) {
+                if plan[i].stillPlaced(at: start) {
                     plan[i].after = released
                 } else {
                     plan.remove(at: i)
@@ -42,7 +46,7 @@ struct LayoutHistory {
         func canUndo(in snapshot: [WindowSwap.Surface], excluding: (WindowTarget) -> Bool) -> Bool {
             changes.contains { change in
                 !excluding(change.target) && snapshot.contains {
-                    $0.target == change.target && $0.frame.matchesPlacement(change.after, tolerance: 2)
+                    $0.target == change.target && change.stillPlaced(at: $0.frame)
                 }
             }
         }

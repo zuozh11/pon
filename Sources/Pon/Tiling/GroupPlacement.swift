@@ -72,4 +72,79 @@ extension Placement {
         else { return interrupted() }
         return accepted
     }
+
+    func exchange(_ window: Window, swap: WindowSwap, hit: WindowSwap.Surface, controlled: Bool) {
+        pendingLookup = nil
+        let source = swap.source
+        guard !options.excludes(hit.target), let released = swap.liveSource(for: hit),
+            controlled || !released.matchesPlacement(source.frame)
+        else { return }
+        let ticket = token
+        let sourceHelper = swap.helpers[source.target].flatMap { swap.pairs[$0] }
+        let targetHelper = swap.helpers[hit.target].flatMap { swap.pairs[$0] }
+        pendingLookup = PlacementLookup.run(frame: { hit.frame }) { frame -> PlacementLookup? in
+            // The source is already on its way across the seam. Revalidate
+            // the released frame, but keep the press frame for rollback/undo.
+            guard let other = PlacementLookup.resolve(hit.target, at: frame) else { return nil }
+            guard other.window.target == hit.target,
+                let live = PlacementLookup.resolve(source.target, at: released),
+                live.window.target == source.target,
+                sourceHelper?.verify(window: live.window, at: released) != false,
+                targetHelper?.verify(window: other.window) != false else { return nil }
+            return other
+        } completion: { [weak self] result in
+            guard let self, self.token == ticket else { return }
+            self.pendingLookup = nil
+            guard let other = result?.window, !window.same(as: other),
+                self.settings.running, !self.settings.secure, NSEvent.pressedMouseButtons == 0,
+                window.identity == source.target,
+                swap.liveSource(for: hit) == released
+            else { return }
+            let first = source.frame
+            guard let frames = self.applyTogether([
+                Change(window, source.target, before: first, after: hit.frame, atWrite: released),
+                Change(other, hit.target, before: hit.frame, after: first)
+            ]) else { return }
+            self.record(window, before: first, after: frames[0], title: L10n.text("app.history.swap"), landed: true)
+            self.record(other, before: hit.frame, after: frames[1], title: L10n.text("app.history.swap"), landed: true)
+
+            // The pointer is now over the source. Keep the exact destination
+            // handle from the swap, even for two windows of the same process.
+            let pointer = MainLoop.pointer
+            guard self.token == ticket, !self.settings.secure, NSEvent.pressedMouseButtons == 0,
+                hit.frame.contains(pointer) else { return }
+            self.didExchange?(pointer)
+            hit.target.focus(other.element, verifyOnFailure: false)
+        }
+    }
+
+    @discardableResult
+    func pair(
+        source: WindowTarget, selected: WindowTarget, direction: Direction, expected: (CGRect, CGRect)? = nil
+    ) -> Bool {
+        guard source != selected, !options.excludes(source), !options.excludes(selected) else { return false }
+        let frames = WindowStack.visibleFrames([source, selected], local: SettingsAccess.current)
+        guard let f1 = frames[source], let f2 = frames[selected],
+            expected.map({ $0.0 == f1 && $0.1 == f2 }) ?? true,
+            let screen = NSScreen.owning(f2), NSScreen.owning(f1)?.displayID == screen.displayID,
+            let a = source.resolve(at: f1), let b = selected.resolve(at: f2)
+        else {
+            notify(L10n.text("app.tiling.selectPair"))
+            return false
+        }
+        advance()
+        let area = options.tilingArea(on: screen)
+        let first = direction.tiles.source.frame(area, gap: options.spacing)
+        let second = direction.tiles.selected.frame(area, gap: options.spacing)
+        guard let frames = applyTogether([
+            Change(a, source, before: f1, after: first),
+            Change(b, selected, before: f2, after: second)
+        ], pair: true) else { return false }
+        let landed = f1 != frames[0] || f2 != frames[1]
+        record(a, before: f1, after: frames[0], title: L10n.text("app.history.pair"), landed: landed)
+        record(b, before: f2, after: frames[1], title: L10n.text("app.history.pair"), landed: landed)
+        a.raise()
+        selected.focus(b.element)
+        return true
+    }
 }
