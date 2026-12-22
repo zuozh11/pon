@@ -119,7 +119,7 @@ extension SwitchGesture {
 }
 
 struct ScreenHistory {
-    struct Entry {
+    struct Entry: Equatable {
         let current: WindowTarget
         let hasHistory: Bool
         let recent: [WindowTarget]

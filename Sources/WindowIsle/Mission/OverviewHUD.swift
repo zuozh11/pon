@@ -3,8 +3,24 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class OverviewHUD {
+    // Window geometry is compared with the snapshot already held for input.
+    // Keep only the remaining visual inputs here, never a second AX tree.
+    private struct Layout: Equatable {
+        let entries: [CGDirectDisplayID: ScreenHistory.Entry]
+        let selection, cross: WindowTarget?
+        let display: CGDirectDisplayID?
+        let external: Bool?
+        let options: Preferences
+        let motion, dark, wallpaperOnly: Bool
+        let backdropRevision: Int?
+        let pointer: CGPoint?
+    }
+    private var layout: Layout?
     var backdrop: MissionBackdrop? {
-        didSet { if backdrop != nil { stopExit() } }
+        didSet {
+            layout = nil
+            if backdrop != nil { stopExit() }
+        }
     }
     private var exiting: [OverviewPanel] = []
     private var exitTimer: Timer?
@@ -31,6 +47,7 @@ final class OverviewHUD {
     }
 
     func clear(fadeWallpaper: Bool) {
+        layout = nil
         if !fadeWallpaper { stopExit() }
         for panel in panels.values {
             if fadeWallpaper && panel.beginExit() { exiting.append(panel) }
@@ -64,7 +81,7 @@ final class OverviewHUD {
     }
 
     func render(
-        _ snapshot: OverviewSnapshot, entries: [CGDirectDisplayID: ScreenHistory.Entry],
+        _ snapshot: OverviewSnapshot, sameGeometry: Bool, entries: [CGDirectDisplayID: ScreenHistory.Entry],
         selection: WindowTarget?, navigation: (display: CGDirectDisplayID, external: Bool)?,
         cross: WindowTarget?, options: Preferences, wallpaperOnly: Bool
     ) {
@@ -78,6 +95,16 @@ final class OverviewHUD {
             clear(fadeWallpaper: options.motion)
             return
         }
+        let motion = options.motion
+        let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let pointer = backdrop.map { _ in MainLoop.pointer }
+        let next = Layout(
+            entries: entries, selection: selection, cross: cross, display: navigation?.display,
+            external: navigation?.external, options: options, motion: motion, dark: dark,
+            wallpaperOnly: wallpaperOnly, backdropRevision: backdrop?.revision, pointer: pointer)
+        if sameGeometry && next == layout { return }
+        if layout?.dark != dark { hint = nil }
+        layout = next
         if !exiting.isEmpty { stopExit() }
         if options.appIcons && grouped == nil {
             let dock = UserDefaults.standard.persistentDomain(forName: "com.apple.dock")
@@ -85,7 +112,6 @@ final class OverviewHUD {
         }
         let badges = options.appIcons && grouped == false
         if caption?.target != selection { caption = nil }
-        let motion = options.motion
         let screens = NSScreen.screens
         for id in panels.keys where !screens.contains(where: { $0.displayID == id }) {
             panels.removeValue(forKey: id)?.orderOut(nil)
@@ -116,10 +142,9 @@ final class OverviewHUD {
                 return others
             }
             backdrop?.prepare(on: id, screen: area, items: items, entry: entries[id])
-            if let backdrop, let desktop = backdrop.screens[id], desktop.frame == area,
+            if let backdrop, let pointer, let desktop = backdrop.screens[id], desktop.frame == area,
                 let weights = backdrop.blends[id], !weights.isEmpty
             {
-                let pointer = MainLoop.pointer
                 for item in items {
                     guard let weight = weights[item.target] else { continue }
                     // AX can publish the destination while WindowServer still reports
@@ -184,7 +209,6 @@ final class OverviewHUD {
             }
             if let navigation, navigation.display == id, !items.isEmpty {
                 if hint?.external != navigation.external {
-                    let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
                     hint = (navigation.external, ShortcutHint(external: navigation.external, dark: dark))
                 }
                 if let view = hint?.view,

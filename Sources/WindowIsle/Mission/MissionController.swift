@@ -267,7 +267,7 @@ final class MissionController {
             entrySignal = .display
             // A display shell is not a usable overview. Keep probing without
             // consuming the desktop snapshot or starting an empty session.
-            if !snapshot.pendingHelpers.isEmpty, entryRetry?.isValid != true {
+            if !snapshot.helpers.pending.isEmpty, entryRetry?.isValid != true {
                 retryNativeEntry()
                 return
             }
@@ -286,7 +286,7 @@ final class MissionController {
                 run.engine = snapshot.process
                 run.mouse = true
                 run.originalPoint = MainLoop.pointer
-                captureEntry(run, screen: screen, overview: true, checked: FixedHelpers.inspect(snapshot.stack))
+                captureEntry(run, screen: screen, overview: true, checked: snapshot.helpers)
                 runs.append(run)
                 overview(run, now: now, initial: snapshot)
             } else {
@@ -775,6 +775,9 @@ final class MissionController {
             visibilityChanged?()
         }
         overviewPID = snapshot.process
+        // Only drawing may be reused. Refresh the live AX handles and the
+        // pointer hit even when every thumbnail is exactly where it was.
+        let stable = snapshot.sameGeometry(as: actions.recent)
         actions.update(snapshot)
         var entries: [CGDirectDisplayID: ScreenHistory.Entry] = [:]
         var selection: WindowTarget?
@@ -794,7 +797,7 @@ final class MissionController {
             if !waiting { navigation = (run.display, run.gesture.external) }
         }
         hud.render(
-            snapshot, entries: entries, selection: selection, navigation: navigation,
+            snapshot, sameGeometry: stable, entries: entries, selection: selection, navigation: navigation,
             cross: actions.cross?.target, options: options, wallpaperOnly: waiting)
     }
 

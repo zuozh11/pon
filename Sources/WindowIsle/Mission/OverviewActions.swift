@@ -8,7 +8,7 @@ final class OverviewActions {
     private(set) var cross: OverviewItem?
     private var pressed: OverviewItem?
     private var pending: DispatchWorkItem?
-    private var recent: OverviewSnapshot?
+    private(set) var recent: OverviewSnapshot?
     var needsMouseTap: Bool { cross != nil || pressed != nil }
     var changed: (() -> Void)?
 
@@ -35,7 +35,7 @@ final class OverviewActions {
         let target =
             settings.options.closeControls && !SystemWindow.secureInput
             ? snapshot.cross(at: MainLoop.pointer, previous: cross) : nil
-        if let target, !snapshot.pendingHelpers.contains(target.target), target.target.allowsOverview(settings.options, settings: SettingsWindow.visibleTarget),
+        if let target, !snapshot.helpers.pending.contains(target.target), target.target.allowsOverview(settings.options, settings: SettingsWindow.visibleTarget),
             min(target.frame.width, target.frame.height) >= 18
         {
             cross = target
@@ -71,7 +71,7 @@ final class OverviewActions {
             closing: closing, actionable: enabled && !repeated, knownVisible: knownVisible || recent != nil,
             present: OverviewSnapshot.isPresent(), snapshot: recent ?? OverviewSnapshot.read()
         ) { snapshot in
-            if let item = snapshot.hovered(MainLoop.pointer, exact: true), !snapshot.pendingHelpers.contains(item.target) {
+            if let item = snapshot.hovered(MainLoop.pointer, exact: true), !snapshot.helpers.pending.contains(item.target) {
                 request(item, quit: code == 12, click: false)
             }
         }
@@ -93,7 +93,7 @@ final class OverviewActions {
     private func stillPointedAt(_ item: OverviewItem, click: Bool) -> Bool {
         let point = MainLoop.pointer
         guard !click || item.containsCross(point), let fresh = OverviewSnapshot.read() else { return false }
-        guard !fresh.pendingHelpers.contains(item.target) else { return false }
+        guard !fresh.helpers.pending.contains(item.target) else { return false }
         let checked = click ? fresh.cross(at: point, previous: item) : fresh.hovered(point, exact: true)
         return item.matches(checked) && !SystemWindow.secureInput
     }

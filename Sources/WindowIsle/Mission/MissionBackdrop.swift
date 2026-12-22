@@ -39,6 +39,8 @@ final class MissionBackdrop {
     private let order: [WindowTarget]
     private let verifyFrames: Bool
     private var participants: [CGDirectDisplayID: Set<WindowTarget>] = [:]
+    // Weights and images can finish after the last thumbnail moved.
+    private(set) var revision = 0
     private(set) var blends: [CGDirectDisplayID: [WindowTarget: CGFloat]] = [:]
     private(set) var screens: [CGDirectDisplayID: Screen] = [:]
 
@@ -90,6 +92,7 @@ final class MissionBackdrop {
             guard let self, participants[id] == targets else { return }
             for target in targets { self.originalFrames[target] = frames[target] }
             blends[id] = weights
+            revision += 1
         }
     }
 
@@ -154,6 +157,7 @@ final class MissionBackdrop {
                         Self.textures[id] = Texture(url: url, size: frame.size, modified: modified, image: image)
                     }
                     screens[id] = Screen(frame: frame, image: image)
+                    revision += 1
                 }
             }
         }

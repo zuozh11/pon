@@ -42,8 +42,12 @@ struct OverviewSnapshot {
     let process: pid_t
     let root: AXUIElement
     let items: [OverviewItem]
-    var stack: [WindowSwap.Surface] = []
-    var pendingHelpers = Set<WindowTarget>()
+    let helpers: FixedHelpers
+
+    func sameGeometry(as previous: Self?) -> Bool {
+        guard let previous, process == previous.process else { return false }
+        return items.elementsEqual(previous.items) { $0.matches($1) && $0.live == $1.live }
+    }
 
     static func children(of element: AXUIElement) -> [AXUIElement] {
         let list = (attribute(element, "AXChildren") as? [AXUIElement]) ?? []
@@ -123,7 +127,7 @@ struct OverviewSnapshot {
                         live: surface.frame, display: displayID))
             }
         }
-        return OverviewSnapshot(process: pid, root: root, items: items, stack: visible, pendingHelpers: checked.pending)
+        return OverviewSnapshot(process: pid, root: root, items: items, helpers: checked)
     }
 
     func item(_ target: WindowTarget?) -> OverviewItem? {
