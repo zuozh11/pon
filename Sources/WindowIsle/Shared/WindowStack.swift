@@ -75,7 +75,7 @@ enum WindowStack {
     typealias Surface = (target: WindowTarget, frame: CGRect)
 
     // Stay on the main actor: a concurrent WindowServer read can wait on
-    // this same process's pending Core Animation commit. Query only fading tiles.
+    // this same process's pending Core Animation commit. IDs cannot prove z-order.
     @MainActor static func visibleFrames(
         _ targets: Set<WindowTarget>, local: WindowTarget?,
         describe: (CFArray) -> CFArray? = { CGWindowListCreateDescriptionFromArray($0) }

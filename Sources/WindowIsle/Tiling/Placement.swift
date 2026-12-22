@@ -31,16 +31,16 @@ final class Placement {
     private var regrab: (target: WindowTarget, slot: LayoutHistory.Slot)?
     private var flights: [WindowTarget: Flight] = [:]
     private var corrections = Set<WindowTarget>()
-    var exchangeLookup: Task<Void, Never>? {
-        willSet { exchangeLookup?.cancel() }
+    private var pendingLookup: Task<Void, Never>? {
+        willSet { pendingLookup?.cancel() }
     }
-    var correcting: Bool { !corrections.isEmpty || exchangeLookup != nil }
+    var correcting: Bool { !corrections.isEmpty || pendingLookup != nil }
 
     // The chord owns down before it knows if a drag will follow. Invalidate
     // outstanding selections without joining AX writes or settling a flight.
     func controlPressed(hit: WindowTarget? = nil) {
         if let hit, let target = held?.target { held?.other = target != hit }
-        exchangeLookup = nil
+        pendingLookup = nil
         corrections.removeAll(keepingCapacity: true)
         // Also invalidate a released driver's afterUpdates callback. Once a
         // flight has started its token is needed for the normal settle path.
@@ -108,7 +108,7 @@ final class Placement {
     }
 
     func advance(settle: Bool = true, pressing: Bool = false) {
-        exchangeLookup = nil
+        pendingLookup = nil
         regrab = nil
         if pressing { holdSnap() }
         let previous = flights
@@ -415,7 +415,7 @@ final class Placement {
 
     private func applyTogether(_ changes: [Change]) -> Bool {
         let ticket = token
-        guard !changes.isEmpty, settings.running, AXIsProcessTrusted(),
+        guard !changes.isEmpty, settings.running, !settings.secure, AXIsProcessTrusted(),
             changes.allSatisfy({ $0.window.target == $0.target && !options.excludes($0.target) && $0.after.isUsable })
         else { return false }
         let result = Self.applyGroup(changes, read: { $0.frame }, write: { $0.apply($1) },
@@ -437,7 +437,7 @@ final class Placement {
     }
 
     func exchange(_ window: Window, swap: WindowSwap, hit: WindowSwap.Surface, controlled: Bool) {
-        exchangeLookup = nil
+        pendingLookup = nil
         let source = swap.source
         guard !options.excludes(hit.target), let released = swap.liveSource(for: hit),
             controlled || !released.matchesPlacement(source.frame)
@@ -445,7 +445,7 @@ final class Placement {
         let ticket = token
         let sourceHelper = swap.helpers[source.target].flatMap { swap.pairs[$0] }
         let targetHelper = swap.helpers[hit.target].flatMap { swap.pairs[$0] }
-        exchangeLookup = PlacementLookup.run(frame: { hit.frame }) { frame -> PlacementLookup? in
+        pendingLookup = PlacementLookup.run(frame: { hit.frame }) { frame -> PlacementLookup? in
             // The source is already on its way across the seam. Revalidate
             // the released frame, but keep the press frame for rollback/undo.
             guard let other = PlacementLookup.resolve(hit.target, at: frame) else { return nil }
@@ -457,7 +457,7 @@ final class Placement {
             return other
         } completion: { [weak self] result in
             guard let self, self.token == ticket else { return }
-            self.exchangeLookup = nil
+            self.pendingLookup = nil
             guard let other = result?.window, !window.same(as: other),
                 self.settings.running, !self.settings.secure, NSEvent.pressedMouseButtons == 0,
                 window.identity == source.target,
@@ -515,7 +515,7 @@ final class Placement {
         let ticket = token
         typealias Member = (change: LayoutHistory.Change, hit: PlacementLookup)
         // Share the cancellation path with exchanges, including Esc and a new press.
-        exchangeLookup = PlacementLookup.run(attempts: 2, frame: { source.presentedFrame }) { released -> [Member]? in
+        pendingLookup = PlacementLookup.run(attempts: 2, frame: { source.presentedFrame }) { released -> [Member]? in
             guard let plan = step.undoingDrag(source, start: start, released: released) else { return nil }
             let frames = await MainActor.run {
                 WindowStack.visibleFrames(Set(plan.map(\.target)), local: SettingsAccess.current)
@@ -531,7 +531,7 @@ final class Placement {
             return resolved
         } completion: { [weak self] result in
             guard let self, self.token == ticket else { return }
-            self.exchangeLookup = nil
+            self.pendingLookup = nil
             guard self.history.last == step, self.settings.running, !self.settings.secure,
                   NSEvent.pressedMouseButtons == 0, let result else { return }
             let visible = WindowStack.visibleFrames(Set(result.map { $0.change.target }), local: SettingsAccess.current)
@@ -551,9 +551,30 @@ final class Placement {
     func undo() {
         guard let step = history.last else { return notify(L10n.text("app.history.empty")) }
         advance()
+        undo(step, allowPresentationDelay: true)
+    }
+
+    private func undo(_ step: LayoutHistory.Step, allowPresentationDelay: Bool) {
+        guard history.last == step, settings.running, !settings.secure, AXIsProcessTrusted() else { return }
         let visible = WindowStack.visibleFrames(Set(step.changes.map(\.target)), local: SettingsAccess.current)
         var changes: [Change] = []
         for item in step.changes.reversed() {
+            // Immediately after a swap the app can already report the new
+            // bounds while the compositor still shows the release frame.
+            // Keep the record for one frame only if AX confirms the same ID.
+            if allowPresentationDelay, let current = visible[item.target],
+                !current.matchesPlacement(item.after, tolerance: 2), !options.excludes(item.target),
+                item.target.resolve(at: item.after)?.identity == item.target {
+                let ticket = token
+                pendingLookup = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(SnapMotion.interval))
+                    guard let self, !Task.isCancelled, token == ticket else { return }
+                    pendingLookup = nil
+                    guard NSEvent.pressedMouseButtons == 0, !SystemWindow.secureInput else { return }
+                    undo(step, allowPresentationDelay: false)
+                }
+                return
+            }
             guard let current = visible[item.target],
                 current.matchesPlacement(item.after, tolerance: 2),
                 !options.excludes(item.target), NSScreen.owning(item.before) != nil,
@@ -593,7 +614,7 @@ final class Placement {
             }
             advance()
             let ticket = token
-            exchangeLookup = Task { [weak self] in
+            pendingLookup = Task { [weak self] in
                 let lookup = await Task.detached(priority: .userInitiated) { () -> PlacementLookup? in
                     let target = explicit ?? SystemWindow.application(pid).element(kAXFocusedWindowAttribute)
                         .flatMap { WindowTarget($0) }
@@ -603,7 +624,7 @@ final class Placement {
                     return result
                 }.value
                 guard !Task.isCancelled, let self, self.token == ticket else { return }
-                self.exchangeLookup = nil
+                self.pendingLookup = nil
                 guard self.settings.running, explicit != nil || NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
                     let lookup, let target = lookup.window.target, lookup.isCurrent(target),
                     let screen = NSScreen.owning(lookup.frame)
@@ -662,10 +683,10 @@ final class Placement {
                 }
                 let ticket = token
                 let recent = recents()
-                exchangeLookup = WindowTarget.checkHelpers(in: stack, candidates: Set(visible.map(\.target))) {
+                pendingLookup = WindowTarget.checkHelpers(in: stack, candidates: Set(visible.map(\.target))) {
                     [weak self] ids in
                     guard let self, self.token == ticket else { return }
-                    self.exchangeLookup = nil
+                    self.pendingLookup = nil
                     guard self.settings.running, !self.settings.secure else { return }
                     let other = recent.first(where: ids.contains) ?? visible.first { ids.contains($0.target) }?.target
                     guard let other, let item = visible.first(where: { $0.target == other }) else {
