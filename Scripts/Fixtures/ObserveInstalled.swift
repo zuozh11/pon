@@ -235,10 +235,11 @@ func observe(folder: URL) throws {
         forKey: "Pull.preferences.v1")
     {
         try require(
-            ["controlDrag", "controlSnap", "quickIsland", "edge", "divider", "commandTab", "partnerTab"]
+            ["quickIsland", "edge", "divider", "commandTab"]
                 .allSatisfy {
                     prefs[$0] as? Bool != false
-                } && (prefs["gap"] as? Double ?? 10) == 10 && (prefs["holdDelay"] as? Double ?? 0.18) > 0.09,
+                } && (prefs["gap"] as? Double ?? 10) == 10
+                && (prefs["dragModifiers"] as? [String] ?? ["control"]) == ["control"],
             "requires default drag, island, snap, gap and Command-Tab settings")
     }
     print("installed app pid=\(app.processIdentifier) release observer")
@@ -370,19 +371,22 @@ func observe(folder: URL) throws {
             return box
         }
     }
-    input.mouse(.leftMouseDragged, CGPoint(x: main.frame.midX, y: 6))
-    run(0.12)
-    guard let row = overlays().first(where: { $0.width == 252 && $0.height == 32 }) else {
-        throw Failure("missing drag actions")
+    // Exercise a real layout selection. The transparent island canvas stays
+    // constant while the visible controls expand and shrink inside it.
+    let entrance = CGPoint(x: main.frame.midX, y: 6)
+    input.mouse(.leftMouseDragged, entrance)
+    try awaitState("island at top center") {
+        overlays().contains { $0.contains(entrance) && $0.height < main.frame.height / 2 }
     }
-    input.mouse(.leftMouseDragged, CGPoint(x: row.minX + 17, y: row.minY + 16))
-    run(0.49)
-    try Usage(app).report("quick island", since: beforeIsland)
-    let picker = overlays()
-    print("Presets overlay", picker)
-    try require(
-        picker.contains { $0.width > 580 && $0.height < 270 && $0.minY >= 0 }, "Presets did not show a nearby island")
+    let inset = max(26, main.safeAreaInsets.top, main.frame.maxY - main.visibleFrame.maxY)
+    let leftCell = CGPoint(x: main.frame.midX - 214, y: inset + 54)
+    input.mouse(.leftMouseDragged, leftCell)
+    try awaitState("island layout preview") {
+        overlays().contains { $0.size == main.frame.size }
+    }
     try checkActive()
+    try require(canvas.frame == original, "preview moved another window")
+    try Usage(app).report("quick island", since: beforeIsland)
     let escStart = now()
     input.key(53)
     try awaitState("Esc reverted exact frame") { notes.frame == b }
@@ -390,29 +394,8 @@ func observe(folder: URL) throws {
     try awaitState("island dismissal") { overlays().isEmpty }
     print(String(format: "island offscreen %.2f ms", (now() - escStart) * 1000))
     try require(canvas.frame == original, "peer moved")
-    print("OK Presets near pointer, Esc restores exact source without moving peer")
+    print("OK top layout preview keeps focus, Esc restores source without moving peer")
     let edge = CGPoint(x: 1, y: q.y)
-    // Make the peer the most recently focused candidate. Preview only. Pull
-    // back to the safe interior before releasing even if cancellation failed.
-    try canvas.focus()
-    try notes.focus()
-    try input.begin(notes, q)
-    input.mouse(.leftMouseDragged, edge)
-    run(0.40)
-    try checkActive()
-    let single = overlays().filter { $0.width > 400 && $0.height > 320 }
-    let beforePartner = try Usage(app)
-    input.key(48)
-    run(0.55)
-    let double = overlays().filter { $0.width > 400 && $0.height > 320 }
-    let stayed = notes.app.isActive && canvas.frame == original
-    if notes.app.isActive && !IsSecureEventInputEnabled() { input.key(53) }
-    input.mouse(.leftMouseDragged, q)
-    input.end()
-    try Usage(app).report("Tab preview and cancel", since: beforePartner)
-    try require(single.count == 1 && double.count == 2 && stayed, "preview or focus changed before drop")
-    try awaitState("partner cancellation") { notes.frame == b && canvas.frame == original && overlays().isEmpty }
-    print("OK two preview surfaces, focus and candidate geometry preserved, cancellation restored source")
     try input.begin(notes, q)
     let beforePreview = try Usage(app)
     input.mouse(.leftMouseDragged, edge)
@@ -473,7 +456,12 @@ func observe(folder: URL) throws {
     let joint = CGPoint(x: left.maxX + 5, y: floor(left.midY))
     let away = CGPoint(x: left.midX, y: left.midY)
     func gripPresent() -> Bool {
-        overlays(minWidth: 10).contains { $0.width == 28 && $0.height == 84 && $0.contains(joint) }
+        let local = NSPoint(x: joint.x, y: main.frame.maxY - joint.y)
+        let hit = NSWindow.windowNumber(at: local, belowWindowWithWindowNumber: 0)
+        guard hit > 0, let row = (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(hit))
+                as? [[String: Any]])?.first else { return false }
+        return row[kCGWindowOwnerPID as String] as? pid_t == app.processIdentifier
+            && row[kCGWindowIsOnscreen as String] as? Bool == true
     }
     let beforeSeam = try Usage(app)
     var grips: [Double] = []
@@ -508,6 +496,7 @@ func observe(folder: URL) throws {
     run(0.07)
     input.mouse(.leftMouseDragged, shifted)
     run(0.09)
+    try require(notes.frame == left && canvas.frame == right, "divider preview moved a real window")
     input.mouse(.leftMouseUp, shifted)
     let expanded = CGRect(x: left.minX, y: left.minY, width: left.width + shift, height: left.height)
     let narrowed = CGRect(x: right.minX + shift, y: right.minY, width: right.width - shift, height: right.height)
