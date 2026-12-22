@@ -17,13 +17,11 @@ enum CandidateLabels {
 private struct Candidate {
     let owner: NSRunningApplication
     let target: WindowTarget
-    let icon: NSImage?
 }
 
 private final class ChoicePanel: NSPanel {
     override var canBecomeKey: Bool { true }
     var dismiss: (() -> Void)?
-    var lookup: Task<Void, Never>?
     var reservedHeight: CGFloat = 0
     override func cancelOperation(_ sender: Any?) { dismiss?() }
     override func mouseDown(with event: NSEvent) { dismiss?() }
@@ -147,7 +145,16 @@ final class Companion {
     var options = Preferences()
     var recents: [WindowTarget] = []
     private var focus: (panel: Int, card: Int)?
-    private var panels: [ChoicePanel] = []
+    // One slot owns its selection until completion. A one-window drop
+    // normally finishes without allocating an AppKit panel at all.
+    private final class Slot {
+        let frame: CGRect
+        var panel: ChoicePanel?
+        var pending: WindowTarget?
+        var lookup: Task<Void, Never>?
+        init(_ frame: CGRect) { self.frame = frame }
+    }
+    private var slots: [Slot] = []
     var active: Bool { !choices.isEmpty }
     private var choices: [Candidate] = []
     private var canPreview = false
@@ -157,15 +164,15 @@ final class Companion {
     var dismiss: (() -> Void)?
     // Lock one destination and one window at a time. Other slots remain usable
     // while a slow application acknowledges the previous selection.
-    private var pending: [ObjectIdentifier: WindowTarget] = [:]
-    private var availablePanels: [ChoicePanel] { panels.filter { pending[ObjectIdentifier($0)] == nil } }
-    private var availableChoices: [Candidate] { choices.filter { !pending.values.contains($0.target) } }
+    private var availableSlots: [Slot] { slots.filter { $0.pending == nil } }
+    private var availableChoices: [Candidate] {
+        choices.filter { candidate in !slots.contains { $0.pending == candidate.target } }
+    }
     private func refreshAvailability() {
         setFocus(nil)
-        let busy = Set(pending.values.map { Int($0.number) })
-        for panel in panels {
-            for case let card as Card in panel.contentView?.subviews ?? [] {
-                let available = pending[ObjectIdentifier(panel)] == nil && !busy.contains(card.tag)
+        for slot in slots {
+            for case let card as Card in slot.panel?.contentView?.subviews ?? [] {
+                let available = slot.pending == nil && !slots.contains { $0.pending?.number == CGWindowID(card.tag) }
                 card.isEnabled = available
                 card.alphaValue = available ? 1 : 0.35
             }
@@ -178,19 +185,19 @@ final class Companion {
     private var checking: Task<Void, Never>?
     private var thumbnails: Task<Void, Never>?
     private var titles: Task<Void, Never>?
-    var visible: Bool { panels.contains { $0.isVisible } }
-    var reservedSlots: [CGRect] { panels.map { flip($0.frame) } }
+    var visible: Bool { slots.contains { $0.panel?.isVisible == true } }
+    var reservedSlots: [CGRect] { slots.map(\.frame) }
     func handle(code: UInt16, shift: Bool) -> Bool {
         if code == 53 && active {
             cancel()
             return true
         }
-        if (code == 36 || code == 76), focus == nil, panels.contains(where: { $0.lookup != nil }) {
+        if (code == 36 || code == 76), focus == nil, slots.contains(where: { $0.lookup != nil }) {
             return true
         }
-        let panels = availablePanels
+        let available = availableSlots
         let choices = availableChoices
-        guard visible, !choices.isEmpty, !panels.isEmpty else { return false }
+        guard visible, !choices.isEmpty, !available.isEmpty else { return false }
         let previous = focus
         var current = previous ?? (panel: 0, card: 0)
         func wrap(_ n: Int, _ size: Int) -> Int { ((n % size) + size) % size }
@@ -199,9 +206,9 @@ final class Companion {
             let step = (code == 123 || (code == 48 && shift)) ? -1 : 1
             current.card = wrap(previous == nil ? (step < 0 ? -1 : 0) : current.card + step, choices.count)
         case 125, 126:
-            current.panel = wrap(current.panel + (code == 125 ? 1 : -1), panels.count)
+            current.panel = wrap(current.panel + (code == 125 ? 1 : -1), available.count)
         case 36, 76:
-            choose(choices[current.card], in: panels[current.panel])
+            choose(choices[current.card], in: available[current.panel])
             return true
         default: return false
         }
@@ -212,9 +219,9 @@ final class Companion {
     private func setFocus(_ new: (panel: Int, card: Int)?) {
         focus = new
         let choices = availableChoices
-        let panels = availablePanels
-        for (i, panel) in panels.enumerated() {
-            for case let card as Card in panel.contentView?.subviews ?? [] {
+        let available = availableSlots
+        for (i, slot) in available.enumerated() {
+            for case let card as Card in slot.panel?.contentView?.subviews ?? [] {
                 card.focused =
                     new.map {
                         $0.panel == i && choices.indices.contains($0.card)
@@ -232,15 +239,14 @@ final class Companion {
         thumbnails = nil
         titles?.cancel()
         titles = nil
-        for panel in panels {
-            panel.lookup?.cancel()
-            panel.orderOut(nil)
+        for slot in slots {
+            slot.lookup?.cancel()
+            slot.panel?.orderOut(nil)
         }
-        panels = []
+        slots = []
         choices = []
         unresolvedSource = nil
         select = nil
-        pending.removeAll(keepingCapacity: true)
     }
     var requestPreviewSetup: (() -> Void)?
     @objc private func requestPreviews() {
@@ -248,76 +254,73 @@ final class Companion {
         requestPreviewSetup?()
     }
     @objc private func choose(_ sender: NSButton) {
-        guard let panel = sender.window as? ChoicePanel,
+        guard let panel = sender.window, let slot = slots.first(where: { $0.panel === panel }),
             let candidate = choices.first(where: { $0.target.number == sender.tag })
         else { return }
-        choose(candidate, in: panel)
+        choose(candidate, in: slot)
     }
-    // With more than one empty slot the user still needs to choose a position.
+
     private var automaticChoice: Candidate? {
-        guard pending.isEmpty, options.autoFill, panels.count == 1, choices.count == 1,
-            let candidate = choices.first,
-            candidate.target.pid != unresolvedSource
-        else { return nil }
+        guard slots.count == 1, slots[0].pending == nil, choices.count == 1,
+              let candidate = choices.first, candidate.target.pid != unresolvedSource else { return nil }
         return candidate
     }
-    @discardableResult
+
     private func fillLastSlot() -> Bool {
-        guard let candidate = automaticChoice, let panel = panels.first else { return false }
-        panel.orderOut(nil)
-        choose(candidate, in: panel)
+        guard let candidate = automaticChoice else { return false }
+        slots[0].panel?.orderOut(nil)
+        choose(candidate, in: slots[0])
         return true
     }
-    private func choose(_ candidate: Candidate, in panel: ChoicePanel) {
-        // A thumbnail can outlive the geometry it was captured at. Match the
-        // same on-screen window again and allow AX to catch up before dismissing.
-        let key = ObjectIdentifier(panel)
-        guard pending[key] == nil, !pending.values.contains(candidate.target),
-            panels.contains(panel), choices.contains(where: { $0.target == candidate.target })
-        else { return }
-        if candidate.owner.isTerminated { return removeChoice(candidate.target) }
+
+    private func choose(_ candidate: Candidate, in slot: Slot) {
         let target = candidate.target
-        setFocus(nil)
-        pending[key] = target
-        refreshAvailability()
-        panel.lookup = PlacementLookup.run(attempts: 3, frame: { target.currentFrame }) { frame in
+        guard slot.pending == nil, !slots.contains(where: { $0.pending == target }) else { return }
+        if candidate.owner.isTerminated { return removeChoice(target) }
+        if focus != nil { setFocus(nil) }
+        slot.pending = target
+        if slot.panel != nil { refreshAvailability() }
+        slot.lookup = PlacementLookup.run(attempts: 3, frame: { target.currentFrame }) { frame in
             PlacementLookup.resolve(target, at: frame)
-        } completion: { [weak self, weak panel] result in
-            guard let self, let panel, self.panels.contains(panel), self.pending[key] == target else { return }
-            panel.lookup = nil
+        } completion: { [weak self, weak slot] result in
+            guard let self, let slot, slot.pending == target else { return }
+            slot.lookup = nil
             guard let result, !candidate.owner.isTerminated, !self.options.excludes(target),
-                result.isCurrent(target), AXIsProcessTrusted()
-            else {
-                self.pending[key] = nil
-                self.refreshAvailability()
-                if candidate.owner.isTerminated { return self.removeChoice(target) }
-                if panel.isVisible { NSSound.beep() } else { panel.orderFrontRegardless() }
-                return
+                  result.isCurrent(target), AXIsProcessTrusted() else {
+                return self.retryManually(candidate, in: slot)
             }
-            self.commit(candidate, in: panel, window: result.window, frame: result.frame)
+            self.commit(candidate, in: slot, window: result.window, frame: result.frame)
         }
     }
 
-    private func commit(_ candidate: Candidate, in panel: ChoicePanel, window: Window, frame: CGRect) {
+    // A rejected auto-fill must not start the same auto-fill again.
+    private func retryManually(_ candidate: Candidate, in slot: Slot) {
+        slot.pending = nil
+        if candidate.owner.isTerminated {
+            removeChoice(candidate.target)
+            refreshAvailability()
+            return
+        }
+        if slot.panel == nil { buildCards() }
+        refreshAvailability()
+        if slot.panel?.isVisible == true { NSSound.beep() }
+        else { slot.panel?.orderFrontRegardless() }
+    }
+
+    private func commit(_ candidate: Candidate, in slot: Slot, window: Window, frame: CGRect) {
         guard let select else { return }
-        let key = ObjectIdentifier(panel)
-        let destination = flip(panel.frame)
-        panel.orderOut(nil)
+        slot.panel?.orderOut(nil)
         candidate.owner.activate(options: [])
         window.raise()
-        select(window, candidate.target, frame, destination) { [weak self, weak panel] success in
-            guard let self, let panel, self.panels.contains(panel),
-                self.pending[key] == candidate.target
-            else { return }
-            self.pending[key] = nil
-            self.refreshAvailability()
-            guard success else {
-                panel.orderFrontRegardless()
-                return
-            }
-            self.panels.removeAll { $0 === panel }
+        select(window, candidate.target, frame, slot.frame) { [weak self, weak slot] success in
+            guard let self, let slot, slot.pending == candidate.target else { return }
+            guard success else { return self.retryManually(candidate, in: slot) }
+            self.slots.removeAll { $0 === slot }
             self.removeChoice(candidate.target)
-            self.fillLastSlot()
+            if !self.slots.isEmpty {
+                self.refreshAvailability()
+                _ = self.fillLastSlot()
+            }
         }
     }
 
@@ -325,10 +328,11 @@ final class Companion {
         guard let index = choices.firstIndex(where: { $0.target == target }) else { return }
         setFocus(nil)
         choices.remove(at: index)
-        if panels.isEmpty || choices.isEmpty {
+        if slots.isEmpty || choices.isEmpty {
             close()
         } else {
-            for remaining in panels {
+            for slot in slots {
+                guard let remaining = slot.panel else { continue }
                 remaining.contentView?.viewWithTag(Int(target.number))?.removeFromSuperview()
                 layoutCards(in: remaining)
             }
@@ -353,34 +357,34 @@ final class Companion {
                 let owner = NSRunningApplication(processIdentifier: target.pid),
                 (target.isSettings || owner.activationPolicy == .regular), !options.excludes(target)
             else { continue }
-            choices.append(Candidate(owner: owner, target: target, icon: owner.icon))
+            choices.append(Candidate(owner: owner, target: target))
         }
         guard !choices.isEmpty else { return }
         choices.sort {
             (recents.firstIndex(of: $0.target) ?? Int.max) < (recents.firstIndex(of: $1.target) ?? Int.max)
         }
-        panels = slots.map {
-            ChoicePanel(
-                contentRect: flip($0), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered,
-                defer: false)
-        }
+        self.slots = slots.map(Slot.init)
         checking = WindowTarget.checkHelpers(in: stack, candidates: Set(choices.map(\.target))) { [weak self] ids in
             guard let self else { return }
             self.checking = nil
             self.choices.removeAll { !ids.contains($0.target) }
             guard !self.choices.isEmpty else { return self.close() }
-            self.buildCards()
+            if self.automaticChoice == nil { self.buildCards() }
             if self.select != nil { self.presentChoices() }
         }
     }
 
     private func buildCards() {
-        // The hidden panel holds the destination and any retry until placement is confirmed.
+        guard !slots.isEmpty, slots[0].panel == nil else { return }
         let authorized = CGPreflightScreenCaptureAccess()
         canPreview = authorized && options.thumbnails
-        if #available(macOS 14, *), canPreview && automaticChoice == nil { loadPreviews() }
+        if #available(macOS 14, *), canPreview { loadPreviews() }
         let groups = Dictionary(grouping: choices.map(\.target), by: \.pid)
-        for p in panels {
+        let icons = choices.map { $0.owner.icon }
+        for slot in slots {
+            let p = ChoicePanel(contentRect: flip(slot.frame), styleMask: [.nonactivatingPanel, .borderless],
+                                backing: .buffered, defer: false)
+            slot.panel = p
             p.appearance = options.appearance.value
             let rect = p.frame
             p.dismiss = { [weak self] in self?.cancel() }
@@ -408,7 +412,7 @@ final class Companion {
                 bg.addSubview(button)
                 p.reservedHeight = 80
             }
-            let hint = ShortcutHint(several: panels.count > 1, dark: dark)
+            let hint = ShortcutHint(several: slots.count > 1, dark: dark)
             if rect.width > hint.frame.width + 24, rect.height > 250 {
                 let bottom: CGFloat = p.reservedHeight > 0 ? 55 : 14
                 hint.setFrameOrigin(.init(x: floor((rect.width - hint.frame.width) / 2), y: bottom))
@@ -416,7 +420,7 @@ final class Companion {
                 p.reservedHeight = bottom + hint.frame.height + 4
             }
             var counters: [pid_t: Int] = [:]
-            for c in choices {
+            for (c, icon) in zip(choices, icons) {
                 let card = Card(frame: .zero)
                 card.target = self
                 card.action = #selector(choose(_:))
@@ -427,7 +431,7 @@ final class Companion {
                     counters[c.target.pid, default: 0] += 1
                     label += " · " + String(counters[c.target.pid] ?? 1)
                 }
-                card.configure(name: label, icon: c.icon)
+                card.configure(name: label, icon: icon)
                 bg.addSubview(card)
             }
             layoutCards(in: p)
@@ -467,8 +471,8 @@ final class Companion {
         else { return }
         for (target, caption) in CandidateLabels.distinct(names, app: app, total: groupSize)
         where choices.contains(where: { $0.target == target }) {
-            for panel in panels {
-                let card = panel.contentView?.viewWithTag(Int(target.number)) as? Card
+            for slot in slots {
+                let card = slot.panel?.contentView?.viewWithTag(Int(target.number)) as? Card
                 card?.identify(caption)
             }
         }
@@ -487,15 +491,16 @@ final class Companion {
                 unresolvedSource = nil
             }
         }
-        guard !panels.isEmpty else { return }
+        guard !slots.isEmpty else { return }
         select = action
         if checking == nil { presentChoices() }
     }
 
     private func presentChoices() {
         if fillLastSlot() { return }
-        for p in panels { p.orderFrontRegardless() }
-        panels.first?.makeKey()
+        buildCards()
+        for slot in slots { slot.panel?.orderFrontRegardless() }
+        slots.first?.panel?.makeKey()
     }
 
     private func layoutCards(in panel: ChoicePanel) {
@@ -552,8 +557,8 @@ final class Companion {
     @MainActor private func display(_ cg: CGImage, for number: CGWindowID) {
         guard !Task.isCancelled else { return }
         let image = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
-        for panel in panels {
-            let card = panel.contentView?.viewWithTag(Int(number)) as? Card
+        for slot in slots {
+            let card = slot.panel?.contentView?.viewWithTag(Int(number)) as? Card
             card?.showPreview(image)
         }
     }
