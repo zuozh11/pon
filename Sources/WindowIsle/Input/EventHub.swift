@@ -320,7 +320,7 @@ final class EventHub {
         if mission.switching {
             mission.moved(event)
         } else if !mission.showing && !drag.active {
-            tiling.pointerMoved(at: event.location)
+            tiling.pointerMoved()
         }
     }
 

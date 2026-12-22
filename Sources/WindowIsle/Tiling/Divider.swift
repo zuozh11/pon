@@ -426,7 +426,7 @@ final class Divider {
     private var spareHints: [ContactHint] = []
     private var layout = LayoutArrival()
     private var landingCheck: Task<Void, Never>?
-    private var landedHints: [SeamArrival.Pair: (channel: ContactHint, expiry: Timer)] = [:]
+    private var landedHints: [SeamArrival.Pair: (channel: ContactHint, band: CGRect, expiry: Timer)] = [:]
     private var originalsRead = false
     private var releaseTimer: Timer?
     private var departure: Task<Void, Never>?
@@ -918,32 +918,19 @@ final class Divider {
         panel.animationBehavior = .none
         panel.collectionBehavior = [.transient, .ignoresCycle, .moveToActiveSpace]
     }
-    // A recent band is a scheduling hint only. Re-entry still goes through
-    // VisibleSplit.at, and only the freshly drawn ink can catch a press.
-    private var recentBand: (frame: CGRect, until: CFTimeInterval)?
-
-    func moved(at point: CGPoint) {
+    func moved() {
         guard drag == nil, pendingHover == nil else { return }
         if visible != nil { return follow(MainLoop.pointer) }
         if timer == nil {
             tracking = true
             timer = MainLoop.timer(0.075) { [weak self] _ in self?.update() }
         }
-        if let recentBand, CACurrentMediaTime() >= recentBand.until { self.recentBand = nil }
-        guard recentBand?.frame.contains(point) == true
-            || landedHints.values.contains(where: { $0.channel.connected?.hoverFrame.contains(point) == true })
-            || contacts.values.contains(where: { $0.hint.celebrating && $0.connected?.hoverFrame.contains(point) == true })
-        else { return }
-        recentBand = nil
-        // Advance this probe once, outside the event tap. Never postpone a
-        // probe already due on this turn, even on a stream of mouse moves.
-        if let timer, timer.fireDate.timeIntervalSinceNow > 0 { timer.fireDate = .distantPast }
-    }
-
-    private func leaveBand(_ split: VisibleSplit) {
-        hideInteractive()
-        if NSEvent.pressedMouseButtons == 0 {
-            recentBand = (split.hoverFrame, CACurrentMediaTime() + 0.35)
+        // A landing only brings the scheduled probe forward. Recheck the
+        // current stack outside the event tap before making any ink clickable.
+        guard !landedHints.isEmpty, let timer, timer.fireDate.timeIntervalSinceNow > 0 else { return }
+        let point = MainLoop.pointer
+        if landedHints.values.contains(where: { $0.band.contains(point) }) {
+            timer.fireDate = .distantPast
         }
     }
 
@@ -960,7 +947,7 @@ final class Divider {
     fileprivate func leaveHover() {
         guard drag == nil, let split = visible else { return }
         let point = MainLoop.pointer
-        guard split.hoverFrame.contains(point) else { return leaveBand(split) }
+        guard split.hoverFrame.contains(point) else { return hideInteractive() }
         syncGrip(at: point)
     }
 
@@ -1001,7 +988,7 @@ final class Divider {
         guard drag == nil, let split = visible else { return }
         guard NSEvent.pressedMouseButtons == 0, split.contains(probe(point)),
               let handle = split.hoverHandle(at: point) else {
-            return leaveBand(split)
+            return hideInteractive()
         }
         showHover(handle, in: split)
         syncGrip(at: point, recheck: entering)
@@ -1086,7 +1073,6 @@ final class Divider {
     }
 
     func hideInteractive() {
-        recentBand = nil
         cursorSession = nil
         stopRetiring()
         pendingHover?.cancelPending()
@@ -1295,8 +1281,7 @@ extension Divider {
         let key = SeamArrival.Pair(split)
         guard visible.map(SeamArrival.Pair.init) != key else { return }
         let channel = spareHints.popLast() ?? ContactHint()
-        channel.source = nil
-        channel.connect(split, tint: options.tint.color)
+        channel.hint.celebrate(split, tint: options.tint.color, from: split)
         // A channel can be reused for the same pair before its first expiry.
         let hold = PonMotion.duration + 0.06
         let expiry = MainLoop.timer(hold) { [weak self] timer in
@@ -1304,14 +1289,13 @@ extension Divider {
             self.retireLanding(key, animated: self.options.motion)
         }
         expiry.fireDate = Date(timeIntervalSinceNow: hold)
-        landedHints[key] = (channel, expiry)
+        landedHints[key] = (channel, split.hoverFrame, expiry)
     }
 
     private func retireLanding(_ key: SeamArrival.Pair, animated: Bool) {
-        guard let (channel, expiry) = landedHints.removeValue(forKey: key) else { return }
+        guard let (channel, _, expiry) = landedHints.removeValue(forKey: key) else { return }
         expiry.invalidate()
         let keep = spareHints.count < 4
-        channel.connected = nil
         channel.hint.hide(animated: animated && keep)
         if keep { spareHints.append(channel) }
     }

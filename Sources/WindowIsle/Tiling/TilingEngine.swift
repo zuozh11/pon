@@ -336,17 +336,17 @@ final class TilingEngine {
         }
     }
 
-    func pointerMoved(at point: CGPoint) {
+    func pointerMoved() {
         guard settings.running, move?.controlled != true else { return }
         if move != nil || pending != nil { return health() }
-        if options.divider && !companion.active { divider.moved(at: point) }
+        if options.divider && !companion.active { divider.moved() }
     }
 
     /// Ordinary mouse events are observed after delivery. No click or text
     /// selection is intercepted by this path. Movement must be verified first.
     func ordinary(_ event: NSEvent) {
         guard settings.running, move?.controlled != true else { return }
-        if event.type == .mouseMoved { return pointerMoved(at: event.cgEvent?.location ?? MainLoop.pointer) }
+        if event.type == .mouseMoved { return pointerMoved() }
         if event.modifierFlags.contains(.control) || options.matchesDrag(CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))) {
             divider.hide()
             cancelMove()
