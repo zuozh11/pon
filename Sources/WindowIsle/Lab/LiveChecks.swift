@@ -383,7 +383,7 @@
                 observed(.leftMouseDragged, over)
                 // A listen-only move can outrun the AppKit monitor's queued up.
                 // The system button is already up when these callbacks arrive.
-                hub.tiling.pointerMoved()
+                hub.tiling.pointerMoved(at: MainLoop.pointer)
                 observed(.leftMouseUp, over)
                 observed(.mouseMoved, over)
                 await pause(360)

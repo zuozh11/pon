@@ -895,7 +895,7 @@ final class Divider {
             guard let self, self.visible != nil, self.drag == nil else { return }
             self.footprint = ink
             self.grip.ink = ink?.local(to: flip(self.panel.frame))
-            self.syncGrip(at: self.pointer)
+            self.syncGrip(at: MainLoop.pointer)
         }
         panel.contentView = grip
         panel.acceptsMouseMovedEvents = true
@@ -918,19 +918,35 @@ final class Divider {
         panel.animationBehavior = .none
         panel.collectionBehavior = [.transient, .ignoresCycle, .moveToActiveSpace]
     }
-    private var pointer: CGPoint {
-        let loc = NSEvent.mouseLocation
-        return CGPoint(x: loc.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - loc.y)
-    }
-    func moved() {
+    // A recent band is a scheduling hint only. Re-entry still goes through
+    // VisibleSplit.at, and only the freshly drawn ink can catch a press.
+    private var recentBand: (frame: CGRect, until: CFTimeInterval)?
+
+    func moved(at point: CGPoint) {
         guard drag == nil, pendingHover == nil else { return }
-        if visible != nil { return follow(pointer) }
-        guard timer == nil else { return }
-        tracking = true
-        timer = MainLoop.timer(0.075, repeats: false) { [weak self] _ in
-            self?.update()
+        if visible != nil { return follow(MainLoop.pointer) }
+        if timer == nil {
+            tracking = true
+            timer = MainLoop.timer(0.075) { [weak self] _ in self?.update() }
+        }
+        if let recentBand, CACurrentMediaTime() >= recentBand.until { self.recentBand = nil }
+        guard recentBand?.frame.contains(point) == true
+            || landedHints.values.contains(where: { $0.channel.connected?.hoverFrame.contains(point) == true })
+            || contacts.values.contains(where: { $0.hint.celebrating && $0.connected?.hoverFrame.contains(point) == true })
+        else { return }
+        recentBand = nil
+        // Advance this probe once, outside the event tap. Never postpone a
+        // probe already due on this turn, even on a stream of mouse moves.
+        if let timer, timer.fireDate.timeIntervalSinceNow > 0 { timer.fireDate = .distantPast }
+    }
+
+    private func leaveBand(_ split: VisibleSplit) {
+        hideInteractive()
+        if NSEvent.pressedMouseButtons == 0 {
+            recentBand = (split.hoverFrame, CACurrentMediaTime() + 0.35)
         }
     }
+
     // A white bar can extend a few pixels beyond a flush seam.
     private func probe(_ point: CGPoint) -> CGPoint {
         guard let split = visible, split.targets.count != 3, footprint?.contains(point) == true,
@@ -943,8 +959,8 @@ final class Divider {
 
     fileprivate func leaveHover() {
         guard drag == nil, let split = visible else { return }
-        let point = pointer
-        guard split.hoverFrame.contains(point) else { return hideInteractive() }
+        let point = MainLoop.pointer
+        guard split.hoverFrame.contains(point) else { return leaveBand(split) }
         syncGrip(at: point)
     }
 
@@ -968,7 +984,7 @@ final class Divider {
     fileprivate func renewHoverCursor() -> Bool {
         guard options.divider, drag == nil, pendingHover == nil, panel.isVisible,
               let split = visible, NSEvent.pressedMouseButtons == 0 else { return false }
-        let point = pointer
+        let point = MainLoop.pointer
         guard !panel.ignoresMouseEvents, footprint?.contains(point) == true,
               split.contains(probe(point)), split.hoverHandle(at: point) != nil else { return false }
         grip.ensureCursor(recheck: true)
@@ -978,14 +994,14 @@ final class Divider {
     // Queued tracking events can straddle both edges of a 5 pt bar.
     // Only clicks and drags need historical event coordinates.
     fileprivate func followPointer(entering: Bool = false) {
-        follow(pointer, entering: entering)
+        follow(MainLoop.pointer, entering: entering)
     }
 
     private func follow(_ point: CGPoint, entering: Bool = false) {
         guard drag == nil, let split = visible else { return }
         guard NSEvent.pressedMouseButtons == 0, split.contains(probe(point)),
               let handle = split.hoverHandle(at: point) else {
-            return hideInteractive()
+            return leaveBand(split)
         }
         showHover(handle, in: split)
         syncGrip(at: point, recheck: entering)
@@ -1006,7 +1022,7 @@ final class Divider {
     private func update(resuming expected: VisibleSplit? = nil) {
         timer = nil
         guard drag == nil else { return }
-        let point = pointer
+        let point = MainLoop.pointer
         guard options.divider, NSEvent.pressedMouseButtons == 0, !options.matchesDrag(CGEventFlags(rawValue: UInt64(NSEvent.modifierFlags.rawValue))),
             let split = VisibleSplit.at(probe(point), options: options),
             expected == nil || split == expected,
@@ -1070,6 +1086,7 @@ final class Divider {
     }
 
     func hideInteractive() {
+        recentBand = nil
         cursorSession = nil
         stopRetiring()
         pendingHover?.cancelPending()
@@ -1278,7 +1295,8 @@ extension Divider {
         let key = SeamArrival.Pair(split)
         guard visible.map(SeamArrival.Pair.init) != key else { return }
         let channel = spareHints.popLast() ?? ContactHint()
-        channel.hint.celebrate(split, tint: options.tint.color, from: split)
+        channel.source = nil
+        channel.connect(split, tint: options.tint.color)
         // A channel can be reused for the same pair before its first expiry.
         let hold = PonMotion.duration + 0.06
         let expiry = MainLoop.timer(hold) { [weak self] timer in
@@ -1293,6 +1311,7 @@ extension Divider {
         guard let (channel, expiry) = landedHints.removeValue(forKey: key) else { return }
         expiry.invalidate()
         let keep = spareHints.count < 4
+        channel.connected = nil
         channel.hint.hide(animated: animated && keep)
         if keep { spareHints.append(channel) }
     }

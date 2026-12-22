@@ -141,7 +141,7 @@
             a.focus()
             _ = await within { a.currentFrame == left && b.currentFrame == right }
             CGWarpMouseCursorPosition(CGPoint(x: (left.maxX + right.minX) / 2, y: left.midY))
-            hub.tiling.divider.moved()
+            hub.tiling.divider.moved(at: MainLoop.pointer)
             await pause(235)
             try await save("grip") {
                 $0 === self.hub.tiling.divider.gripPanel && !$0.ignoresMouseEvents
