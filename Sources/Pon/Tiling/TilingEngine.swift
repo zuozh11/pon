@@ -22,88 +22,14 @@ final class TilingEngine {
     }
     private var pending: Press?
 
-    private final class Move {
-        let window: Window
-        let start: CGRect
-        let press: CGPoint
-        var swap: WindowSwap?
-        var checks: [Task<Void, Never>]?
-        var ready: [WindowSwap.Invitation] = []
-        struct Offer: Equatable {
-            let count: Int
-            let hovered: WindowTarget?
-            let armed: Bool
-            let compact: CGRect?
-        }
-        var drawn: Offer?
-        var unavailable = Set<WindowTarget>()
-        let controlled: Bool
-        private var surfaces: [WindowSwap.Surface]?
-        private var pressStack: WindowSwap.Stack?
-
-        // Reuse the press snapshot for smart fill and undo when available.
-        @MainActor
-        func snapshot() -> [WindowSwap.Surface] {
-            if let surfaces { return surfaces }
-            let visible = WindowTarget.visible(including: SettingsAccess.current)
-            surfaces = visible
-            return visible
-        }
-
-        var neighbors: [CGRect]?
-        var confirmed = false
-        var trail = DragTrail()
-        var measuring: Task<Void, Never>?
-        var screen: NSScreen?
-        var tilingArea = CGRect.zero
-        var shelf: DragShelf?
-        var dwell: Timer?
-        var landing = DragDwell()
-        var rawEdge = Hover()
-        var deadline: TimeInterval? { landing.deadline }
-        var undoStep: LayoutHistory.Step?
-        var exposure: Task<Void, Never>?
-        var verifiedHelper: WindowTarget?
-        var checked = Set<WindowTarget>()
-        var point: CGPoint
-        var bypass = false
-        var hover = Hover()
-        var exchange: WindowSwap.Surface? { landing.exchangePreview(in: ready) }
-        var candidate: WindowSwap.Surface? { landing.armed ? exchange : nil }
-
-        @MainActor
-        init(
-            _ window: Window, _ frame: CGRect, _ press: CGPoint, controlled: Bool,
-            atPress: WindowSwap.Stack? = nil, nativeSnapshot: [WindowSwap.Surface]? = nil
-        ) {
-            self.window = window
-            self.start = frame
-            self.press = press
-            self.point = press
-            self.controlled = controlled
-            surfaces = nativeSnapshot ?? atPress?.windows
-            pressStack = atPress
-        }
-
-        @MainActor func confirm(options: Preferences) {
-            confirmed = true
-            // Keep the original order for offers even if the new frontmost
-            // window now covers a destination. Undo uses the resolved surfaces.
-            if options.swap, let pressStack {
-                swap = WindowSwap(window, frame: start, down: press, atPress: pressStack, options: options)
-            }
-            pressStack = nil
-        }
-    }
-
     let placement: Placement
     let hud = HUD()
     let companion = Companion()
     let divider: Divider
     private let settings: Settings
     private var options: Preferences { settings.options }
-    private var move: Move?
-    private weak var pendingUndo: Move?
+    private var move: WindowDrag?
+    private weak var pendingUndo: WindowDrag?
     private var retry: DispatchWorkItem?
     private var releaseRecheck: Timer?
     private var localTracking: Timer?
@@ -188,10 +114,7 @@ final class TilingEngine {
         localTracking = nil
         releaseRecheck?.invalidate()
         releaseRecheck = nil
-        move?.dwell?.invalidate()
-        move?.exposure?.cancel()
-        move?.measuring?.cancel()
-        move?.checks?.forEach { $0.cancel() }
+        move?.cancel()
         move = nil
         retry?.cancel()
         retry = nil
@@ -210,7 +133,7 @@ final class TilingEngine {
             guard SettingsAccess.accepts(point, target: front.target), let window = Window(settings: front.target) else { return }
             divider.hints.prepareNative(at: point, in: stack)
             if options.tileDrag {
-                move = Move(window, front.frame, point, controlled: false,
+                move = WindowDrag(window, front.frame, point, controlled: false,
                             atPress: (stack, floating, clipped), nativeSnapshot: stack)
             }
             trackSettings(window, from: front.frame)
@@ -274,7 +197,7 @@ final class TilingEngine {
                     press.release == nil || CACurrentMediaTime() - began < 0.18,
                     accepted, let window = hit, window.allowed(by: self.options)
                 else { return }
-                let drag = Move(
+                let drag = WindowDrag(
                     window, front.frame, point, controlled: false,
                     atPress: (stack, floating, clipped), nativeSnapshot: snapshot)
                 self.move = drag
@@ -382,7 +305,7 @@ final class TilingEngine {
         follow(drag, point: point, released: event.type == .leftMouseUp, at: event.timestamp)
     }
 
-    private func follow(_ drag: Move, point: CGPoint, released: Bool, at time: TimeInterval) {
+    private func follow(_ drag: WindowDrag, point: CGPoint, released: Bool, at time: TimeInterval) {
         if released {
             if !drag.confirmed, drag.point != drag.press,
                 drag.window.followsPointer(from: drag.start, down: drag.press, to: point, trail: drag.trail)
@@ -432,7 +355,7 @@ final class TilingEngine {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.028, execute: item)
     }
 
-    private func confirm(_ drag: Move, at p: CGPoint) {
+    private func confirm(_ drag: WindowDrag, at p: CGPoint) {
         retry?.cancel()
         retry = nil
         drag.measuring?.cancel()
@@ -459,7 +382,7 @@ final class TilingEngine {
     func beginControl(_ driver: AXFrameApplier, atPress: WindowSwap.Stack?) {
         interrupt()
         guard driver.target == .move, let window = driver.placementWindow else { return }
-        let drag = Move(window, driver.initial, driver.press, controlled: true, atPress: atPress)
+        let drag = WindowDrag(window, driver.initial, driver.press, controlled: true, atPress: atPress)
         drag.confirm(options: options)
         if atPress != nil { prepareUndo(drag) }
         move = drag
@@ -475,7 +398,6 @@ final class TilingEngine {
         guard let drag = move, drag.controlled, drag.window.target == target,
             WindowSwap.neighbor(of: helper, in: drag.snapshot()) == target else { return }
         drag.verifiedHelper = helper
-        drag.neighbors = nil
         if !drag.bypass, drag.screen != nil { update(drag, point: drag.point) }
     }
 
@@ -527,26 +449,26 @@ final class TilingEngine {
         }
     }
 
-    private func prepareUndo(_ drag: Move) {
+    private func prepareUndo(_ drag: WindowDrag) {
         guard options.quickIsland else { return }
         if let step = placement.history.last, step.canUndo(in: drag.snapshot(), excluding: options.excludes) {
             drag.undoStep = step
         }
     }
 
-    private func checkExposure(_ drag: Move) {
-        guard drag.exposure == nil, let swap = drag.swap, !swap.covered.isEmpty else { return }
+    private func checkExposure(_ drag: WindowDrag) {
+        guard drag.offers.exposure == nil, let swap = drag.offers.swap, !swap.covered.isEmpty else { return }
         let target = swap.source.target
         let screens = NSScreen.screensHaveSeparateSpaces && NSScreen.screens.count > 1
             ? NSScreen.screens.map { FocusStack.Screen(flip($0.frame), top: flip($0.visibleFrame).minY, id: $0.displayID) }
             : []
-        drag.exposure = Task { @MainActor [weak self, weak drag] in
+        drag.offers.exposure = Task { @MainActor [weak self, weak drag] in
             // One single-window observation per burst of motion. A stationary
             // pointer gets one final check for a trailing compositor update.
             var sampled: CGPoint?
             defer {
                 if let self, let drag, self.move === drag {
-                    drag.exposure = nil
+                    drag.offers.exposure = nil
                     if !drag.bypass, sampled != drag.point { self.checkExposure(drag) }
                 }
             }
@@ -559,18 +481,17 @@ final class TilingEngine {
                     return FocusStack.Screen.visible(frame, separate: screens) { FocusDisplay.owner(of: target.number) }
                 }.value
                 guard !Task.isCancelled, self.move === drag else { return }
-                if let frame, let revealed = drag.swap?.reveal(afterMovingSourceTo: frame), !revealed.isEmpty {
-                    drag.ready += revealed.filter { drag.checked.contains($0.item.target) }
+                if let frame, drag.offers.reveal(afterMovingSourceTo: frame) {
                     if !drag.bypass, drag.screen != nil {
                         self.update(drag, point: drag.point)
                     }
                 }
-                if sampled != drag.point || drag.swap?.covered.isEmpty == true { return }
+                if sampled != drag.point || drag.offers.swap?.covered.isEmpty == true { return }
             }
         }
     }
 
-    private func scheduleDwell(_ drag: Move) {
+    private func scheduleDwell(_ drag: WindowDrag) {
         drag.dwell?.invalidate()
         drag.dwell = nil
         guard let deadline = drag.deadline else { return }
@@ -585,189 +506,90 @@ final class TilingEngine {
         }
     }
 
-    private func update(_ drag: Move, point: CGPoint, released: Bool = false, at now: TimeInterval = CACurrentMediaTime()) {
+    private func update(_ drag: WindowDrag, point: CGPoint, released: Bool = false, at now: TimeInterval = CACurrentMediaTime()) {
         drag.point = point
         guard !drag.bypass, options.tileDrag, let screen = NSScreen.at(point) else {
-            drag.dwell?.invalidate()
-            drag.dwell = nil
-            drag.hover = Hover()
-            drag.landing = DragDwell()
-            drag.rawEdge = Hover()
-            drag.screen = nil
-            drag.drawn = nil
-            drag.shelf?.update(point, blocked: true)
+            drag.enter(nil, options: options)
             hud.hide()
             return
         }
-        if drag.screen?.displayID != screen.displayID {
-            // A screen crossing abandons the old island and both dwell
-            // targets, even if the next event is a release.
-            if options.quickIsland && !released {
-                let inset = max(screen.safeAreaInsets.top, screen.frame.maxY - screen.visibleFrame.maxY)
-                drag.shelf = DragShelf(in: flip(screen.frame), topInset: inset, notch: screen.safeAreaInsets.top > 0,
-                                       canUndo: drag.undoStep != nil)
-            } else {
-                drag.shelf = nil
-            }
-            drag.landing = DragDwell()
-            drag.rawEdge = Hover()
-            drag.dwell?.invalidate()
-            drag.dwell = nil
-            drag.hover = Hover()
-            drag.screen = screen
-            drag.tilingArea = options.tilingArea(on: screen)
-            drag.drawn = nil
-        }
+        drag.enter(screen, options: options, released: released)
         if !released { checkExposure(drag) }
-        let destination = drag.swap?.destination(at: point)
-        let hit = destination.flatMap { drag.unavailable.contains($0.target) ? nil : $0 }
-        let bounds = flip(screen.frame)
         let oldDeadline = drag.deadline
-        let priorShelf = drag.shelf
-        drag.shelf?.update(point, blocked: !options.quickIsland, releasing: released)
-        let insideIsland = drag.shelf?.visible == true
-        // No change in the visible tile or Undo. The existing layer flight
-        // and preview already own their destination, even on release.
-        if let shelf = drag.shelf, insideIsland, priorShelf == shelf, drag.hover.expanded,
-           shelf.island.index(at: point) == drag.hover.index { return }
-        drag.rawEdge.updateEdge(point, screen: bounds, enabled: options.edge && !insideIsland)
-        let target: DragDwell.Target?
-        if let tile = drag.rawEdge.tile {
-            target = .edge(tile)
-        } else if !insideIsland, let hit, drag.checked.contains(hit.target), options.swap {
-            target = .exchange(hit.target)
-        } else {
-            target = nil
-        }
-        drag.landing.update(target, at: now, releasing: released)
+        guard drag.updatePreview(in: flip(screen.frame), at: now, released: released, options: options) else { return }
         if oldDeadline != drag.deadline || (drag.dwell == nil && drag.deadline != nil) { scheduleDwell(drag) }
-        drag.hover = drag.landing.armed ? drag.rawEdge : Hover()
-        if let shelf = drag.shelf, shelf.visible { drag.hover.select(point, in: shelf.island) }
-        if drag.hover.previewsEdge, let tile = drag.hover.tile,
-            Tile.halves.contains(tile) || Tile.quarters.contains(tile) || tile == .top || tile == .bottom
-        {
-            if drag.neighbors == nil {
-                drag.neighbors = exposedNeighbors(for: drag)
-            }
-            drag.hover.fitted = tile.smartFill(
-                in: drag.tilingArea, gap: options.spacing, neighbors: drag.neighbors ?? [])
-        }
-        let offer = options.swap && drag.hover.allowsSwap && drag.shelf?.visible != true
-        if !released, offer, drag.checks == nil, let swap = drag.swap {
-            if let helper = swap.helpers[swap.source.target], drag.controlled, drag.verifiedHelper != helper {
-                return draw(drag)
-            }
-            let pairs = swap.pairs
-            let owners = Dictionary(grouping: swap.invitations, by: { $0.item.target.pid })
-            drag.checks = owners.values.map { group in
-                SwapProbe.run(Set(group.map { $0.item.target }), probe: {
-                    SwapProbe.read($0, pairs: pairs)
-                }) { [weak self, weak drag] replies in
-                    guard let self, let drag, self.move === drag else { return }
-                    let count = drag.ready.count
-                    for invitation in group {
-                        let target = invitation.item.target
-                        guard replies[target] != nil else { continue }
-                        if let actual = drag.swap?.accepted(invitation, replies: replies) {
-                            drag.checked.insert(actual.item.target)
-                            if drag.swap?.covered.contains(actual.item.target) == false { drag.ready.append(actual) }
-                        } else {
-                            drag.unavailable.insert(target)
-                        }
-                    }
-                    guard drag.ready.count > count, !drag.bypass, drag.hover.allowsSwap,
-                        drag.shelf?.visible != true, drag.screen != nil else { return }
-                    if group.contains(where: { $0.zone.swapContains(drag.point) }) {
-                        self.update(drag, point: drag.point)
-                    } else {
-                        self.draw(drag)
-                    }
+        if !released, options.swap, drag.preview.allowsSwap {
+            drag.offers.verify(controlled: drag.controlled, helper: drag.verifiedHelper) { [weak self, weak drag] group in
+                guard let self, let drag, self.move === drag, !drag.bypass,
+                    drag.preview.allowsSwap, drag.screen != nil else { return }
+                if group.contains(where: { $0.zone.swapContains(drag.point) }) {
+                    self.update(drag, point: drag.point)
+                } else {
+                    self.draw(drag)
                 }
             }
         }
         draw(drag)
     }
 
-    private func draw(_ drag: Move) {
-        let offer = options.swap && drag.hover.allowsSwap && drag.shelf?.visible != true
+    private func draw(_ drag: WindowDrag) {
+        let offer = options.swap && drag.preview.allowsSwap
         let exchange = offer ? drag.exchange : nil
         // Plain movement inside the same screen doesn't change a swap
         // preview. Edge and island selection keep their normal pointer updates.
-        let state = offer ? Move.Offer(count: drag.ready.count, hovered: exchange?.target,
-                                       armed: exchange != nil && drag.landing.armed, compact: drag.shelf?.compact) : nil
-        if let state, drag.drawn == state { return }
-        if drag.controlled, exchange != nil, drag.drawn?.hovered == nil { onControlSwapPreview?() }
-        drag.drawn = state
-        hud.showInvitations(offer ? drag.ready : [], source: drag.swap?.source.target,
+        let state = offer ? SwapOffers.Offer(count: drag.offers.ready.count, hovered: exchange?.target,
+                                       armed: exchange != nil && drag.preview.landing.armed, compact: drag.shelf?.compact) : nil
+        if let state, drag.offers.drawn == state { return }
+        if drag.controlled, exchange != nil, drag.offers.drawn?.hovered == nil { onControlSwapPreview?() }
+        drag.offers.drawn = state
+        hud.showInvitations(offer ? drag.offers.ready : [], source: drag.offers.swap?.source.target,
                             over: state?.hovered, armed: state?.armed == true)
         hud.draw(drag.hover, area: drag.tilingArea, cursor: drag.point,
-                 source: drag.swap?.source, swap: exchange, shelf: drag.shelf)
-    }
-
-    private func exposedNeighbors(for drag: Move) -> [CGRect] {
-        guard let source = drag.window.target ?? drag.swap?.source.target else { return [] }
-        return Self.exposedNeighbors(in: drag.snapshot(), source: source, helper: drag.verifiedHelper, options: options)
-    }
-
-    static func exposedNeighbors(in stack: [WindowSwap.Surface], source: WindowTarget,
-                                 helper: WindowTarget?, options: Preferences) -> [CGRect] {
-        let controls = helper.flatMap { FixedHelpers.Pair.candidate($0, in: stack) }?.controls ?? []
-        let others = stack.filter { row in
-            row.target != source && row.target != helper && !controls.contains { $0.target == row.target }
-        }
-        // WindowServer lists front to back. Even excluded apps obscure other windows.
-        return others.indices.compactMap { i in
-            let item = others[i]
-            guard !others[..<i].contains(where: { $0.frame.intersects(item.frame) }),
-                !options.excludes(item.target)
-            else { return nil }
-            return item.frame
-        }
+                 source: drag.offers.swap?.source, swap: exchange, shelf: drag.shelf)
     }
 
     @discardableResult
-    private func finish(_ drag: Move, driver: AXFrameApplier? = nil) -> Bool {
+    private func finish(_ drag: WindowDrag, driver: AXFrameApplier? = nil) -> Bool {
         defer { cancelMove() }
-        guard drag.confirmed, let screen = drag.screen, !drag.bypass,
-            drag.hover.tile != nil || drag.candidate != nil || drag.shelf?.undoSelected == true
-        else { return false }
+        guard let drop = drag.drop(options: options) else { return false }
         divider.hints.stop()
         hud.hide(released: true)
         let ticket = placement.token
-        if drag.shelf?.undoSelected == true { pendingUndo = drag }
+        if case .undo = drop { pendingUndo = drag }
         let apply: @MainActor @Sendable () -> Void = { [weak self] in
             guard let self, self.placement.token == ticket, self.settings.running else { return }
-            if drag.shelf?.undoSelected == true {
-                guard self.pendingUndo === drag, let step = drag.undoStep else { return }
+            switch drop {
+            case .undo(let step):
+                guard self.pendingUndo === drag else { return }
                 self.pendingUndo = nil
                 self.placement.undoDrag(step, window: drag.window, start: drag.start)
-            } else if let tile = drag.hover.tile {
-                let area = drag.tilingArea
-                let dest = drag.hover.fitted ?? tile.frame(area, gap: self.options.spacing)
-                let slots = drag.hover.remaining.map { $0.frame(area, gap: self.options.spacing) }
-                let assist = self.options.companions && !slots.isEmpty
-                let accepted = self.placement.place(
-                    drag.window, at: dest, original: drag.start,
-                    title: assist ? L10n.text("app.history.fill") : L10n.text("app.history.snap"),
-                    tileDrag: true
-                ) { [weak self] actual in
-                    guard let self, assist else { return }
-                    guard let actual else { return self.companion.close() }
-                    let adjacent = slots.count == 1 && actual == dest ? (drag.window, actual) : nil
-                    self.companion.show(afterPlacingAt: actual, planned: dest) { [weak self] other, target, before, slot, done in
-                        self?.placement.placeSelection(
-                            other, target: target, original: before, at: slot, beside: adjacent, completion: done)
-                    }
-                }
-                if accepted && assist {
-                    self.companion.recents = self.placement.recents()
-                    self.companion.prepare(slots, excluding: drag.window, screen: flip(screen.frame))
-                }
-            } else if let swap = drag.swap, let hit = drag.candidate {
+            case .tile(let frame, let slots, let screen):
+                self.place(drag, at: frame, slots: slots, screen: screen)
+            case .exchange(let swap, let hit):
                 self.placement.exchange(drag.window, swap: swap, hit: hit, controlled: drag.controlled)
             }
         }
         if let driver { driver.endForPlacement(apply) } else { apply() }
         return true
+    }
+
+    private func place(_ drag: WindowDrag, at frame: CGRect, slots: [CGRect], screen: CGRect) {
+        let assist = !slots.isEmpty
+        let accepted = placement.place(
+            drag.window, at: frame, original: drag.start,
+            title: assist ? L10n.text("app.history.fill") : L10n.text("app.history.snap"), tileDrag: true
+        ) { [weak self, window = drag.window] actual in
+            guard let self, assist else { return }
+            guard let actual else { return self.companion.close() }
+            let adjacent = slots.count == 1 && actual == frame ? (window, actual) : nil
+            self.companion.show(afterPlacingAt: actual, planned: frame) { [weak self] other, target, before, slot, done in
+                self?.placement.placeSelection(other, target: target, original: before, at: slot,
+                                               beside: adjacent, completion: done)
+            }
+        }
+        if accepted && assist {
+            companion.recents = placement.recents()
+            companion.prepare(slots, excluding: drag.window, screen: screen)
+        }
     }
 }
