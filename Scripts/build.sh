@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 mode="${1:-release}"
 case "$mode" in
     debug|release) flags=(-c "$mode") ;;
-    lab) flags=(-c release --scratch-path "$PWD/.build/lab" -Xswiftc -DISLE_LAB) ;;
+    lab) flags=(-c release --scratch-path "$PWD/.build/lab" -Xswiftc -DPON_LAB) ;;
     *) echo "Usage: $0 [debug|release|lab]" >&2; exit 2;;
 esac
 identity="${PULL_SIGN_IDENTITY:-Zuozhi Local Signing}"
@@ -20,9 +20,9 @@ if [[ "$identity" != "-" ]] && ! security find-identity -p codesigning | grep -F
     echo "未找到签名身份 $identity。可以用 PULL_SIGN_IDENTITY 指定本机已有证书。" >&2
     exit 1
 fi
-export PULL_PACKAGE_UPDATES=0
+export PON_PACKAGE_UPDATES=0
 if [[ "$mode" == release && "$bundle" == local.zuozhi.Pull ]]; then
-    export PULL_PACKAGE_UPDATES=1
+    export PON_PACKAGE_UPDATES=1
 fi
 swift build -j 3 "${flags[@]}"
 dir="$(swift build -j 3 "${flags[@]}" --show-bin-path)"
@@ -33,8 +33,9 @@ stage="$(mktemp -d "$output/stage.XXXXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 candidate="$stage/Pull.app"
 mkdir -p "$candidate/Contents/"{MacOS,Resources}
-cp "$dir/Pull" "$candidate/Contents/MacOS/"
-if [[ "$mode" == release ]] && LC_ALL=C grep -aEq -- '--(simulate-no-taps|showcase|verify-windows|gallery|setup-film|setup-gallery|check-guide|live-guide|inspect-overview)|local.windowisle.fixture' "$candidate/Contents/MacOS/Pull"; then
+# Keep the installed path, executable and designated signing requirement stable across upgrades.
+cp "$dir/Pon" "$candidate/Contents/MacOS/Pull"
+if [[ "$mode" == release ]] && LC_ALL=C grep -aEq -- '--(simulate-no-taps|showcase|verify-windows|gallery|setup-film|setup-gallery|check-guide|live-guide|inspect-overview)|local.pon.fixture' "$candidate/Contents/MacOS/Pull"; then
     echo "正式版意外包含验收工具，已停止打包。" >&2
     exit 1
 fi
@@ -46,7 +47,7 @@ cp Resources/Info.plist "$candidate/Contents/"
 plutil -replace CFBundleIdentifier -string "$bundle" "$candidate/Contents/Info.plist"
 cp LICENSE "$candidate/Contents/Resources/Pon!-LICENSE.txt"
 cp Resources/*LICENSE* "$candidate/Contents/Resources/"
-cp -R Sources/WindowIsle/Localization/*.lproj "$candidate/Contents/Resources/"
+cp -R Sources/Pon/Localization/*.lproj "$candidate/Contents/Resources/"
 # Icon Composer supplies the system icon. In-app artwork uses the transparent double-window mark.
 cp Resources/{BrandMark.png,MenuBar.svg,GitHub.svg} "$candidate/Contents/Resources/"
 if xcrun -f actool >/dev/null 2>&1 && [[ "$(xcodebuild -version | awk '/^Xcode / {print int($2)}')" -ge 26 ]]; then
@@ -57,7 +58,7 @@ if xcrun -f actool >/dev/null 2>&1 && [[ "$(xcodebuild -version | awk '/^Xcode /
 else
     cp Resources/AppIcon.icns "$candidate/Contents/Resources/"
 fi
-if [[ "$PULL_PACKAGE_UPDATES" == 1 ]]; then
+if [[ "$PON_PACKAGE_UPDATES" == 1 ]]; then
     framework="$candidate/Contents/Frameworks/Sparkle.framework"
     mkdir -p "$candidate/Contents/Frameworks"
     ditto --noextattr --noqtn "$dir/Sparkle.framework" "$framework"

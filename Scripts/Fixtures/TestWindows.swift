@@ -21,7 +21,7 @@ final class TestWindow: NSWindow {
         tabbingMode = .disallowed
         minSize = NSSize(width: 280, height: 200)
 
-        let notes = name == "IsleNotes"
+        let notes = name == "PonNotes"
         let accent: NSColor = notes ? .systemBlue : .systemOrange
         backgroundColor = NSColor.windowBackgroundColor.blended(withFraction: 0.10, of: accent)
         let heading = NSTextField(labelWithString: title)
@@ -131,7 +131,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let name = ProcessInfo.processInfo.processName
         let area = screen.visibleFrame
-        let offset: CGFloat = name == "IsleNotes" ? -100 : 100
+        let offset: CGFloat = name == "PonNotes" ? -100 : 100
         for number in 1...count {
             let delta = (CGFloat(number) - (CGFloat(count) + 1) / 2) * 44
             let frame = NSRect(

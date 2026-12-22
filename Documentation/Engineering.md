@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `App` | 生命周期、接管旧工具、偏好、菜单栏、登录项、软件更新 | 启动失败时保留设置入口，监听失效时交还旧工具 |
 | `Input` | 键盘、修饰键拖动、原生点击回放、串行窗口更新 | 不截取普通鼠标移动，按键和松手顺序不能颠倒 |
+| `PonLayout` | 独立 SwiftPM 目标，计算分屏、接缝、坐标与尺寸 | 只依赖 Foundation 和 CoreGraphics，不能访问应用窗口、偏好或输入队列 |
 | `Tiling` | 吸附、岛、配对、联动、换位、撤销 | 真正落位前再次核对窗口，同一次操作合并为一组 |
 | `Mission` | 同屏焦点历史、原生调度中心、选择与关闭 | 只在对象唯一且仍被指向时执行，保持系统原生行为 |
 | `Settings` | 设置与交互预览、快捷键录制、权限引导 | 关闭窗口后停止演示并解除临时监听 |
@@ -14,9 +15,19 @@
 
 侧栏有八个入口。概览展示自由拖放、智能平铺、调度中心 Plus，偏好设置包括快捷键、应用例外、通用、关于 Pon!。整段演示播放完后开放交互，功能页可点播具体动作。默认值和依赖见[设置清单](SettingsInventory.md)。
 
+## 从改动找到入口
+
+| 想改什么 | 先看哪里 | 需要保持的行为 |
+|---|---|---|
+| 分屏比例、接缝、最小尺寸 | [PonLayout](../Sources/PonLayout) 的 [Tile](../Sources/PonLayout/Tile.swift)、[SplitSeam](../Sources/PonLayout/SplitSeam.swift)、[WindowDestination](../Sources/PonLayout/WindowDestination.swift) | 同一组屏幕坐标的计算可离线重放，实窗读写留在应用层 |
+| 拖动与松手 | [WindowDrag](../Sources/Pon/Tiling/WindowDrag.swift)、[SwapOffers](../Sources/Pon/Tiling/SwapOffers.swift)、[TilingEngine](../Sources/Pon/Tiling/TilingEngine.swift) | 换屏时清空原来的停留状态，松手后固定目标，后到的事件不重选窗口 |
+| 白色平铺把手 | [Divider](../Sources/Pon/Tiling/Divider.swift)、[DividerAppearance](../Sources/Pon/Tiling/DividerAppearance.swift)、[DividerHints](../Sources/Pon/Tiling/DividerHints.swift) | 只有交互把手接鼠标。动画结束不能覆盖新按下的操作 |
+| 窗口执行、菜单、撤回 | [Placement](../Sources/Pon/Tiling/Placement.swift)、[GroupPlacement](../Sources/Pon/Tiling/GroupPlacement.swift)、[LayoutCommands](../Sources/Pon/Tiling/LayoutCommands.swift)、[LayoutUndo](../Sources/Pon/Tiling/LayoutUndo.swift) | 按实际落位记账，换位复核两端，撤销逐窗处理 |
+| 调度中心选窗 | [MissionSession](../Sources/Pon/Mission/MissionSession.swift)、[MissionController](../Sources/Pon/Mission/MissionController.swift) | 会话决定选谁，控制器独立处理事件投递和焦点转移 |
+
 ## 关键取舍
 
-- 菜单栏左右键共用 `NSStatusItem.menu`。打开时按进程和窗口编号绑定目标，延迟执行前核实操作编号。更新可用时置顶显示更新入口。手动退出走 `confirmPullQuit()`，不改变系统注销、安装升级和服务交还流程。
+- 菜单栏左右键共用 `NSStatusItem.menu`。打开时按进程和窗口编号绑定目标，延迟执行前核实操作编号。更新可用时置顶显示更新入口。手动退出走 `confirmPonQuit()`，不改变系统注销、安装升级和服务交还流程。
 
 - 「调度中心 Plus」的 `commandTab` 控制按窗切换和原生调度中心增强。`smartQuickSwitch` 默认优先找被挡住的同屏窗口。轻按快切，按住 ⌘ 达 180 毫秒进入调度中心。自动聚焦独立。窗口景深由 `depthStrength` 控制，默认 1。设为 0 时跳过壁纸合成，保留独立的图标、四角标记和蓝色遮罩。
 - 调度中心每帧更新窗口和指针命中。窗口顺序、缩略图位置、实际窗口位置、选择、悬停、入口、外观和景深都没变化时复用标记布局。壁纸和权重异步到达会让下一帧重排。关闭或退出前另行核实。仅调整主题或强调色时保留当前输入监听。
@@ -38,7 +49,7 @@
 
 ## 多语言与兼容升级
 
-SwiftPM 产品与可执行文件名为 Pull。源码沿用 `Sources/WindowIsle` 目录，减少对已有脚本和历史索引的影响。常规应用包从 `Bundle.main` 加载语言，SwiftPM 开发构建从 `Bundle.module` 读取同一套资源。开发语言为英语。语义键的第一段是对应的表名，包括 `app`、`gestures` 与 `settings`。新增文案需要同步编辑全部支持的 .lproj 目录。命令、窗口和设置页用稳定 ID 关联。旧偏好的中文枚举值仅用于兼容存储。
+SwiftPM 包、产品、目标与源码目录统一使用 `Pon`，显示名称始终是 Pon!。仅在打包时把可执行文件放到 `Pull.app/Contents/MacOS/Pull`，保留签名、权限、登录项和更新兼容性。保留旧版偏好键、颜色原始值、单实例锁和跨进程通知。常规应用包从 `Bundle.main` 加载语言，SwiftPM 开发构建从 `Bundle.module` 读取同一套资源。开发语言为英语。语义键的第一段是对应的表名，包括 `app`、`gestures` 与 `settings`。新增文案需要同步编辑全部支持的 .lproj 目录。命令、窗口和设置页用稳定 ID 关联。旧偏好的中文枚举值仅用于兼容存储。
 
 - 选择国际化语言时遵循 macOS 应用语言优先级。开发时用 `-AppleLanguages '(en)'` 或 `-AppleLanguages '(zh-Hans)'` 作为进程参数，无需修改系统偏好。
 - 首次迁移读取旧域中的 Pull 偏好，再考虑 1.0 旧键。已有的 Pull 数据优先，旧版 `Pull.layouts.v1` 原样保留，运行时不再解析或应用。不迁移旧工具的运行清单、接管、登录或欢迎页状态。
@@ -46,7 +57,7 @@ SwiftPM 产品与可执行文件名为 Pull。源码沿用 `Sources/WindowIsle` 
 
 ## 仓库维护
 
-日常改动遵循[贡献指南](../CONTRIBUTING.md)。PR 的 `Swift tests` 保留原检查名，使用 macOS 26 托管机的默认 Xcode 构建应用并检查独立验收程序能否编译。按改动做针对性验证，不维护常驻单元测试套件。不要给外部 PR 提供签名凭据、桌面权限或自托管的个人 Mac。正式打包在确认过的提交上单独进行。
+日常改动遵循[贡献指南](../CONTRIBUTING.md)。PR 的 `Swift tests` 保留原检查名，在 macOS 26 托管机上先执行 `Scripts/format.sh --check`，再构建应用并检查独立验收程序能否编译。`Scripts/format.sh` 会按根目录的 `.swift-format` 自动整理 Swift 包、源码和脚本，使用 4 个空格、每行 116 列，保留有意义的手动换行。按改动做针对性验证，不维护常驻单元测试套件。不要给外部 PR 提供签名凭据、桌面权限或自托管的个人 Mac。正式打包在确认过的提交上单独进行。
 
 合并自己提交的 PR 时，先确认仓库的 `git config --local user.email` 是本人 GitHub 隐私邮箱。GitHub 合并时可能使用账户邮箱，可用 `gh pr merge <编号> --squash --author-email "$(git config --local user.email)" --match-head-commit <已验证的提交哈希>` 指定邮箱和已检查的版本。合并外部 PR 时保留贡献者身份。
 
@@ -97,7 +108,7 @@ Scripts/measure-idle.sh 60
 
 `OverviewPage` 与三个功能页共用 `MiniDesktop`，使用示例窗口。页面关闭或不可见时停止播放。滑杆拖动期间只把草稿值传给预览，松手再提交偏好，避免反复重配输入监听。
 
-[首页](../README.md)沿用 [Scripts/Media/export.sh](../Scripts/Media/export.sh) 导出的示例动图，文件位于 `Documentation/Media`。平铺把手示例可用 `Scripts/Media/export.sh resize-together` 重新生成。
+[首页](../README.md)沿用 [Scripts/Media/export.sh](../Scripts/Media/export.sh) 导出的示例动图，文件位于 `Documentation/Media`。导出脚本复用设置页的 `WindowDemo`，可单独指定 `resize-together` 或 `switch-windows`。本地检查时设置 `MEDIA_OUTPUT` 为临时目录，避免覆盖首页文件。
 
 [历史验证记录](Verification.md)只对应所列版本。旧版离线指南生成工具随 1.4.3 源码归档。
 

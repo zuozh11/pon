@@ -8,7 +8,8 @@ func generate() throws {
     let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Resources")
     guard let image = NSImage(contentsOf: resources.appendingPathComponent("AppIcon.png")),
-          let rgb = CGColorSpace(name: CGColorSpace.sRGB) else { throw CocoaError(.fileReadCorruptFile) }
+        let rgb = CGColorSpace(name: CGColorSpace.sRGB)
+    else { throw CocoaError(.fileReadCorruptFile) }
 
     let fm = FileManager.default
     let temp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -17,18 +18,20 @@ func generate() throws {
     defer { try? fm.removeItem(at: temp) }
 
     func render(_ image: NSImage, pixels: Int, to url: URL) throws {
-        guard let bitmap = CGContext(
-            data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
-            space: rgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        guard
+            let bitmap = CGContext(
+                data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
+                space: rgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { throw CocoaError(.fileWriteUnknown) }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: bitmap, flipped: false)
         NSGraphicsContext.current?.imageInterpolation = .high
-        image.draw(in: CGRect(x: 0, y: 0, width: pixels, height: pixels),
-                   from: .zero, operation: .copy, fraction: 1)
+        image.draw(
+            in: CGRect(x: 0, y: 0, width: pixels, height: pixels),
+            from: .zero, operation: .copy, fraction: 1)
         NSGraphicsContext.restoreGraphicsState()
         guard let rendered = bitmap.makeImage(),
-              let output = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
+            let output = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
         else { throw CocoaError(.fileWriteUnknown) }
         CGImageDestinationAddImage(output, rendered, nil)
         guard CGImageDestinationFinalize(output) else { throw CocoaError(.fileWriteUnknown) }

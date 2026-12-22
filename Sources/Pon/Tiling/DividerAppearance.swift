@@ -1,0 +1,300 @@
+import AppKit
+import PonLayout
+
+// The system can replace a background panel's cursor without changing
+// NSCursor.current in Pon!. Check the cursor seed, never the cursor image.
+struct GripCursor {
+    private var vertical: Bool?
+    private var seed: UInt32?
+    private var nextCheck: TimeInterval = 0
+
+    mutating func release(read: () -> UInt32?, current: () -> Bool, restore: () -> Void) {
+        defer { self = GripCursor() }
+        guard vertical != nil else { return }
+        if let seed, let live = read() {
+            if seed == live { restore() }
+        } else if current() {
+            restore()
+        }
+    }
+
+    mutating func ensure(
+        vertical: Bool, now: TimeInterval, recheck: Bool = false,
+        read: () -> UInt32?, current: () -> Bool, install: () -> Void
+    ) {
+        if self.vertical == vertical {
+            guard recheck || now >= nextCheck else { return }
+            nextCheck = now + 1.0 / 120
+            if let seed, let live = read() {
+                if seed == live { return }
+            } else if current() {
+                return
+            }
+        }
+        install()
+        self.vertical = vertical
+        seed = read()
+        nextCheck = now + 1.0 / 120
+    }
+}
+
+// Hovering a seam and grabbing the rendered capsule are different actions.
+struct GripFootprint: Equatable {
+    let frame: CGRect
+
+    func canStart(at point: CGPoint, buttonsDown: Bool) -> Bool {
+        !buttonsDown && contains(point)
+    }
+
+    func contains(_ p: CGPoint) -> Bool {
+        guard frame.contains(p) else { return false }
+        let r = min(frame.width, frame.height) / 2
+        let dx = max(0, frame.minX + r - p.x, p.x - (frame.maxX - r))
+        let dy = max(0, frame.minY + r - p.y, p.y - (frame.maxY - r))
+        return dx * dx + dy * dy <= r * r
+    }
+
+    func local(to canvas: CGRect) -> CGRect {
+        CGRect(
+            x: frame.minX - canvas.minX, y: canvas.maxY - frame.maxY,
+            width: frame.width, height: frame.height)
+    }
+}
+
+// Independent from the interactive panel so previewing cannot change the
+// cursor, steal a native edge press or start a linked resize.
+@MainActor
+final class LiveGrip {
+    private let panel = NSPanel(
+        contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    enum State: CGFloat {
+        case hidden = 40
+        case preview = 50
+        case hover = 54
+        case pressed = 62
+    }
+
+    private static let normalColor = NSColor(white: 241.0 / 255, alpha: 1).cgColor
+    private static let pressedColor = NSColor(white: 250.0 / 255, alpha: 1).cgColor
+    private let bar = CALayer()
+    private var state = State.hidden
+    var hoverInkChanged: ((GripFootprint?) -> Void)?
+    private var transition: Timer?
+    private lazy var burstCanvas = PonCanvas()
+    private var burst: PonCanvas?
+    private var landing: Timer?
+    private var destination = CGPoint.zero
+    private var group: SeamArrival.Pair?
+    var celebrating: Bool { burst != nil }
+    private var length = State.hidden.rawValue
+    private var vertical = true
+    private var center = CGPoint.zero
+
+    init() {
+        let view = NSView()
+        view.wantsLayer = true
+        bar.cornerRadius = 2.5
+        bar.borderWidth = 0.5
+        bar.borderColor = NSColor.black.withAlphaComponent(0.18).cgColor
+        bar.shadowColor = NSColor.black.cgColor
+        bar.shadowOpacity = 0.24
+        bar.shadowRadius = 4
+        bar.shadowOffset = .zero
+        view.layer?.addSublayer(bar)
+        panel.contentView = view
+        panel.ignoresMouseEvents = true
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.animationBehavior = .none
+        panel.collectionBehavior = [.transient, .ignoresCycle, .moveToActiveSpace]
+        panel.alphaValue = 0
+    }
+
+    func display(_ split: VisibleSplit?, animated: Bool, pressed: Bool = false) {
+        guard let split else { return hide(animated: animated) }
+        if burst?.smokeOnly == true { hide(animated: false) }
+        let next = SeamArrival.Pair(split)
+        destination = split.hintCenter
+        let regroup =
+            group.map {
+                $0.targets.count != next.targets.count && SeamArrival.continuous($0, next)
+            } ?? false
+        group = next
+        if animated, !pressed, regroup {
+            let origin = flip(panel.frame).center
+            landing?.invalidate()
+            landing = nil
+            if hypot(destination.x - origin.x, destination.y - origin.y) > 2 {
+                let began = CACurrentMediaTime()
+                // Move the existing burst/grip, never cross-fade two bars.
+                landing = MainLoop.timer(1.0 / 60, repeats: true) { [weak self] timer in
+                    guard let self, self.landing === timer else { return timer.invalidate() }
+                    let t = min(1, (CACurrentMediaTime() - began) / 0.16)
+                    let k = t * t * (3 - 2 * t)
+                    let p = CGPoint(
+                        x: origin.x + (self.destination.x - origin.x) * k,
+                        y: origin.y + (self.destination.y - origin.y) * k)
+                    self.panel.setFrameOrigin(
+                        flip(CGRect(x: p.x - 130, y: p.y - 130, width: 260, height: 260)).origin)
+                    if t >= 1 {
+                        timer.invalidate()
+                        self.landing = nil
+                    }
+                }
+                return place(origin, vertical: split.seam.vertical, pressed: pressed, animated: animated)
+            }
+        }
+        if landing == nil {
+            place(destination, vertical: split.seam.vertical, pressed: pressed, animated: animated)
+        }
+    }
+
+    private func place(_ center: CGPoint, vertical: Bool, pressed: Bool, animated: Bool) {
+        let frame = CGRect(x: center.x - 130, y: center.y - 130, width: 260, height: 260)
+        show(pressed ? .pressed : .preview, vertical: vertical, frame: frame, at: center, animated: animated)
+    }
+
+    func show(_ next: State, vertical: Bool, frame: CGRect, at point: CGPoint, animated: Bool) {
+        self.vertical = vertical
+        center = CGPoint(x: point.x - frame.minX, y: frame.maxY - point.y)
+        let screenFrame = flip(frame)
+        if panel.frame.size != screenFrame.size {
+            panel.setFrame(screenFrame, display: false)
+        } else if panel.frame.origin != screenFrame.origin {
+            panel.setFrameOrigin(screenFrame.origin)
+        }
+        if !panel.isVisible { panel.orderFrontRegardless() }
+        animate(to: next, animated: animated)
+        draw()
+    }
+
+    func celebrate(_ split: VisibleSplit, tint: NSColor, from local: VisibleSplit) {
+        hide(animated: false)
+        display(local, animated: false)
+        if local.targets != split.targets {
+            display(split, animated: true)
+        }
+        guard let parent = panel.contentView else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        bar.isHidden = true
+        let canvas = burstCanvas
+        canvas.frame = parent.bounds
+        parent.addSubview(canvas)
+        burst = canvas
+        canvas.smokeOnly = false
+        canvas.display(0, vertical: vertical, tint: tint)
+        canvas.displayIfNeeded()
+        CATransaction.commit()
+        let start = CACurrentMediaTime()
+        transition = MainLoop.timer(1.0 / 60, repeats: true) { [weak self] timer in
+            guard let self, self.transition === timer else { return timer.invalidate() }
+            let elapsed = CACurrentMediaTime() - start
+            if self.burst?.smokeOnly == true, elapsed >= PonMotion.smokeTailEnd {
+                self.hide(animated: false)
+            } else if elapsed < PonMotion.duration {
+                self.burst?.display(elapsed, vertical: self.vertical, tint: tint)
+            } else {
+                timer.invalidate()
+                self.transition = nil
+                self.endBurst()
+            }
+        }
+    }
+
+    // Keep only the opening puffs for a brief pass. A cancellation uses
+    // hide directly, so no timer or decoration survives a new gesture.
+    func withdraw() {
+        guard let burst, burst.elapsed < PonMotion.smokeTailEnd else { return hide(animated: true) }
+        landing?.invalidate()
+        landing = nil
+        group = nil
+        if !burst.smokeOnly {
+            burst.smokeOnly = true
+            burst.needsDisplay = true
+            burst.displayIfNeeded()
+        }
+    }
+
+    private func endBurst() {
+        guard let burst else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        burst.removeFromSuperview()
+        self.burst = nil
+        bar.isHidden = false
+        CATransaction.commit()
+    }
+
+    func hide(animated: Bool) {
+        landing?.invalidate()
+        landing = nil
+        group = nil
+        animate(to: .hidden, animated: animated && !celebrating)
+    }
+
+    // Reverse from the current opacity and length, including a press during fade-in.
+    private func animate(to next: State, animated: Bool) {
+        guard state != next || (!animated && transition != nil) else { return }
+        state = next
+        endBurst()
+        transition?.invalidate()
+        transition = nil
+        let end: CGFloat = next == .hidden ? 0 : 1
+        guard animated else {
+            panel.alphaValue = end
+            length = next.rawValue
+            if next == .hidden { panel.orderOut(nil) }
+            return
+        }
+        let initial = panel.alphaValue
+        let initialLength = length
+        let start = CACurrentMediaTime()
+        transition = MainLoop.timer(1.0 / 60, repeats: true) { [weak self] timer in
+            guard let self else { return timer.invalidate() }
+            let t = min(1, (CACurrentMediaTime() - start) / 0.14)
+            let remaining = pow(1 - t, 3)
+            self.panel.alphaValue = end + (initial - end) * remaining
+            self.length = next.rawValue + (initialLength - next.rawValue) * remaining
+            self.draw()
+            if t >= 1 {
+                timer.invalidate()
+                self.transition = nil
+                if next == .hidden { self.panel.orderOut(nil) }
+            }
+        }
+    }
+
+    private func draw() {
+        let size = vertical ? CGSize(width: 5, height: length) : CGSize(width: length, height: 5)
+        let frame = CGRect(
+            x: center.x - size.width / 2, y: center.y - size.height / 2,
+            width: size.width, height: size.height)
+        if state == .hover, let hoverInkChanged {
+            let canvas = flip(panel.frame)
+            let ink = CGRect(
+                x: canvas.minX + frame.minX, y: canvas.maxY - frame.maxY,
+                width: frame.width, height: frame.height)
+            hoverInkChanged(panel.alphaValue > 0 && !bar.isHidden ? GripFootprint(frame: ink) : nil)
+        }
+        let color = state == .pressed ? Self.pressedColor : Self.normalColor
+        let frameChanged = bar.frame != frame
+        let colorChanged = bar.backgroundColor != color
+        guard frameChanged || colorChanged else { return }
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        if frameChanged { bar.frame = frame }
+        if colorChanged { bar.backgroundColor = color }
+        if bar.shadowPath?.boundingBoxOfPath.size != size {
+            bar.shadowPath = CGPath(roundedRect: bar.bounds, cornerWidth: 2.5, cornerHeight: 2.5, transform: nil)
+        }
+    }
+}
+
+// The four sides of a moving window can settle independently. Only the
+// passive panels are per contact. Sampling and AX verification stay shared.

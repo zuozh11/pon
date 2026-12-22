@@ -4,7 +4,7 @@
 
 ## 组合设置与旧偏好
 
-[模式读写](../Sources/WindowIsle/Settings/WindowOptions.swift)沿用 `Pull.preferences.v1`。下表按键名顺序列值，「保留」表示不改原值。
+[模式读写](../Sources/Pon/Settings/WindowOptions.swift)沿用 `Pull.preferences.v1`。下表按键名顺序列值，「保留」表示不改原值。
 
 | 设置入口 | 偏好键 | 选项与写入值 |
 | --- | --- | --- |
@@ -175,7 +175,7 @@
 
 ## 源码索引
 
-相对 [Sources/WindowIsle](../Sources/WindowIsle/) 列出。以下为主要用户偏好，使用 `Pull.preferences.v1` 保存。
+相对 [Sources/Pon](../Sources/Pon/) 列出。以下为主要用户偏好，使用 `Pull.preferences.v1` 保存。
 
 | 范围 | Preferences 字段 |
 | --- | --- |
@@ -187,15 +187,15 @@
 
 | 核对内容 | 文件 |
 | --- | --- |
-| 默认值、动作与菜单 | [Preferences](../Sources/WindowIsle/App/Preferences.swift)、[Commands](../Sources/WindowIsle/App/Commands.swift)、[StatusPopover](../Sources/WindowIsle/App/StatusPopover.swift)、[ApplicationDelegate](../Sources/WindowIsle/App/ApplicationDelegate.swift) |
-| 设置与快捷键录制 | [SettingsView](../Sources/WindowIsle/Settings/SettingsView.swift)、[SettingsWindow](../Sources/WindowIsle/Settings/SettingsWindow.swift)、[PreferencesPages](../Sources/WindowIsle/Settings/PreferencesPages.swift)、[WindowPages](../Sources/WindowIsle/Settings/WindowPages.swift)、[OverviewPage](../Sources/WindowIsle/Settings/OverviewPage.swift)、[MiniDesktop](../Sources/WindowIsle/Settings/MiniDesktop.swift) |
-| 输入、聚焦和缩放 | [EventHub](../Sources/WindowIsle/Input/EventHub.swift)、[ControlDrag](../Sources/WindowIsle/Input/ControlDrag.swift)、[DragGesture](../Sources/WindowIsle/Input/DragGesture.swift)、[NativeResize](../Sources/WindowIsle/Input/NativeResize.swift)、[ResizeModel](../Sources/WindowIsle/Input/ResizeModel.swift)、[SmartFocus](../Sources/WindowIsle/Input/SmartFocus.swift) |
-| 手势、吸附与接缝 | [TilingEngine](../Sources/WindowIsle/Tiling/TilingEngine.swift)、[Geometry](../Sources/WindowIsle/Tiling/Geometry.swift)、[DragShelf](../Sources/WindowIsle/Tiling/DragShelf.swift)、[SmartFill](../Sources/WindowIsle/Tiling/SmartFill.swift)、[Divider](../Sources/WindowIsle/Tiling/Divider.swift) |
-| 预览与补位 | [Companion](../Sources/WindowIsle/Tiling/Companion.swift) |
-| 摆放与撤销 | [Placement](../Sources/WindowIsle/Tiling/Placement.swift)、[LayoutHistory](../Sources/WindowIsle/Tiling/LayoutHistory.swift) |
-| 选窗与保护 | [MissionController](../Sources/WindowIsle/Mission/MissionController.swift)、[SwitchGesture](../Sources/WindowIsle/Mission/SwitchGesture.swift)、[OverviewSnapshot](../Sources/WindowIsle/Mission/OverviewSnapshot.swift)、[OverviewHUD](../Sources/WindowIsle/Mission/OverviewHUD.swift)、[OverviewActions](../Sources/WindowIsle/Mission/OverviewActions.swift) |
-| 权限、接管及迁移 | [SetupFlow](../Sources/WindowIsle/App/SetupFlow.swift)、[SetupController](../Sources/WindowIsle/Settings/SetupController.swift)、[SetupGuide](../Sources/WindowIsle/Settings/SetupGuide.swift)、[LegacySession](../Sources/WindowIsle/App/LegacySession.swift)、[Upgrade](../Sources/WindowIsle/App/Upgrade.swift) |
-| 中文界面 | [app.strings](../Sources/WindowIsle/Localization/zh-Hans.lproj/app.strings)、[settings.strings](../Sources/WindowIsle/Localization/zh-Hans.lproj/settings.strings)、[gestures.strings](../Sources/WindowIsle/Localization/zh-Hans.lproj/gestures.strings) |
+| 默认值、动作与菜单 | [Preferences](../Sources/Pon/App/Preferences.swift)、[Commands](../Sources/Pon/App/Commands.swift)、[StatusPopover](../Sources/Pon/App/StatusPopover.swift)、[ApplicationDelegate](../Sources/Pon/App/ApplicationDelegate.swift) |
+| 设置与快捷键录制 | [SettingsView](../Sources/Pon/Settings/SettingsView.swift)、[SettingsWindow](../Sources/Pon/Settings/SettingsWindow.swift)、[PreferencesPages](../Sources/Pon/Settings/PreferencesPages.swift)、[WindowPages](../Sources/Pon/Settings/WindowPages.swift)、[OverviewPage](../Sources/Pon/Settings/OverviewPage.swift)、[MiniDesktop](../Sources/Pon/Settings/MiniDesktop.swift) |
+| 输入、聚焦和缩放 | [EventHub](../Sources/Pon/Input/EventHub.swift)、[ControlDrag](../Sources/Pon/Input/ControlDrag.swift)、[DragGesture](../Sources/Pon/Input/DragGesture.swift)、[NativeResize](../Sources/Pon/Input/NativeResize.swift)、[ResizeModel](../Sources/Pon/Input/ResizeModel.swift)、[SmartFocus](../Sources/Pon/Input/SmartFocus.swift) |
+| 手势、吸附与接缝 | [TilingEngine](../Sources/Pon/Tiling/TilingEngine.swift)、[Geometry](../Sources/PonLayout/Geometry.swift)、[DragShelf](../Sources/Pon/Tiling/DragShelf.swift)、[SmartFill](../Sources/PonLayout/SmartFill.swift)、[Divider](../Sources/Pon/Tiling/Divider.swift) |
+| 预览与补位 | [Companion](../Sources/Pon/Tiling/Companion.swift) |
+| 摆放与撤销 | [Placement](../Sources/Pon/Tiling/Placement.swift)、[LayoutHistory](../Sources/Pon/Tiling/LayoutHistory.swift) |
+| 选窗与保护 | [MissionController](../Sources/Pon/Mission/MissionController.swift)、[SwitchGesture](../Sources/Pon/Mission/SwitchGesture.swift)、[OverviewSnapshot](../Sources/Pon/Mission/OverviewSnapshot.swift)、[OverviewHUD](../Sources/Pon/Mission/OverviewHUD.swift)、[OverviewActions](../Sources/Pon/Mission/OverviewActions.swift) |
+| 权限、接管及迁移 | [SetupFlow](../Sources/Pon/App/SetupFlow.swift)、[SetupController](../Sources/Pon/Settings/SetupController.swift)、[SetupGuide](../Sources/Pon/Settings/SetupGuide.swift)、[LegacySession](../Sources/Pon/App/LegacySession.swift)、[Upgrade](../Sources/Pon/App/Upgrade.swift) |
+| 中文界面 | [app.strings](../Sources/Pon/Localization/zh-Hans.lproj/app.strings)、[settings.strings](../Sources/Pon/Localization/zh-Hans.lproj/settings.strings)、[gestures.strings](../Sources/Pon/Localization/zh-Hans.lproj/gestures.strings) |
 
 旧版 `Pull.layouts.v1` 数据保留，不再用于窗口操作。接管偏好和交还记录分别使用 `Pull.manageLegacy`、`Pull.legacySession.v1`。向导使用 `Pull.welcome`、`Pull.setup.inProgress`。`Pull.didImportWindowIsle1` 仅标记一次性迁移，旧字段不另列功能。登录项、语言、权限、减少动态效果及调度中心分组由系统管理。布局撤销和窗口匹配记录不作为长期偏好保存。
 

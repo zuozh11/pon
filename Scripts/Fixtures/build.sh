@@ -13,7 +13,7 @@ trap 'rm -rf "$stage"' EXIT
 MACOSX_DEPLOYMENT_TARGET=13.0 swiftc "$(dirname "$0")/TestWindows.swift" -o "$stage/TestWindows"
 
 build_app() {
-    local name="$1" id="local.windowisle.fixture.$2"
+    local name="$1" id="local.pon.fixture.$2"
     local app="$stage/$name.app" dest="$out/$name.app"
     mkdir -p "$app/Contents/MacOS"
     cp "$stage/TestWindows" "$app/Contents/MacOS/$name"
@@ -47,5 +47,5 @@ PLIST
     echo "$dest"
 }
 
-build_app IsleNotes notes
-build_app IsleCanvas canvas
+build_app PonNotes notes
+build_app PonCanvas canvas

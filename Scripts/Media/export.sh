@@ -7,8 +7,8 @@ mkdir -p "$output"
 tmp=$(mktemp -d "$PWD/.film.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 # Build with the renderer as the only entry point. Keep complete product types,
-# including the drawing helpers in GestureStudio and all preference defaults.
-src=Sources/WindowIsle
+# including the same WindowDemo scenes and preference defaults used in Settings.
+src=Sources/Pon
 sources=()
 for file in "$src"/*/*.swift; do
     case "$file" in
@@ -17,8 +17,12 @@ for file in "$src"/*/*.swift; do
     sources+=("$file")
 done
 
-swiftc -swift-version 6 -j 3 "${sources[@]}" Scripts/Media/Render.swift -o "$tmp/render"
-if [[ $# -eq 0 ]]; then set -- pair-windows resize-together switch-windows restore-layout; fi
+swiftc -swift-version 6 -j 3 -parse-as-library -package-name Pon -module-name PonLayout \
+    -emit-module -emit-module-path "$tmp/PonLayout.swiftmodule" -emit-object -whole-module-optimization \
+    Sources/PonLayout/*.swift -o "$tmp/PonLayout.o"
+swiftc -swift-version 6 -j 3 -package-name Pon -I "$tmp" "$tmp/PonLayout.o" \
+    "${sources[@]}" Scripts/Media/Render.swift -o "$tmp/render"
+if [[ $# -eq 0 ]]; then set -- resize-together switch-windows; fi
 for name in "$@"; do
     "$tmp/render" "$name" | ffmpeg -nostdin -v error -f rawvideo -pixel_format bgra -video_size 840x480 -framerate 20 -i - \
         -filter_complex 'split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle' \

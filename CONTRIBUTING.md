@@ -8,13 +8,13 @@
 ## 第一次提交
 
 1. 将仓库 Fork 到自己的账号，从最新的 `main` 新建分支，例如 `fix/window-snap`、`feat/new-gesture`、`docs/setup` 或 `chore/build`。有写入权限的维护者可以直接在本仓库开分支。
-2. 每个 PR 只解决一个问题。代码改动可在 macOS 上使用 Xcode 26.6 或 27，在仓库根目录运行 `swift build`。按需针对改动验证一条真实操作，有回归风险时再覆盖失败路径。编译无需安装应用或配置签名证书。
+2. 每个 PR 只解决一个问题。代码改动可在 macOS 上使用 Xcode 26.6 或 27，在仓库根目录运行 `Scripts/format.sh` 自动格式化，再运行 `swift build`。只检查格式时使用 `Scripts/format.sh --check`，CI 执行相同检查。按需针对改动验证一条真实操作，有回归风险时再覆盖失败路径。编译无需安装应用或配置签名证书。
 3. 向本仓库的 `main` 提交 PR，说明改动原因和验证结果。收到反馈后，继续向同一个分支提交修改即可。
 
 ## 交互和隐私
 
 - 改动手势时，检查取消操作和普通点击是否仍然正常。涉及分屏预览时，检查焦点和其他窗口位置。
-- 新增界面文案时，同步更新 [en 和 zh-Hans](Sources/WindowIsle/Localization) 中相应的 `app`、`settings` 或 `gestures` 表。
+- 新增界面文案时，同步更新 [en 和 zh-Hans](Sources/Pon/Localization) 中相应的 `app`、`settings` 或 `gestures` 表。
 - 复现问题请使用自建测试窗口。请勿提交密钥、签名文件、真实窗口标题、键入内容或私人桌面画面。
 
 ## 合并与发布
