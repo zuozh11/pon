@@ -1,15 +1,32 @@
 import AppKit
+import ImageIO
 import SwiftUI
 
 enum UI {
-    @MainActor static let icon: NSImage = {
-        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "png"),
-            let image = NSImage(contentsOf: url)
-        {
-            return image
+    // Pre-filter the large mark before SwiftUI composites the small icon.
+    @MainActor private static func mark(_ points: Int) -> NSImage {
+        guard let url = Bundle.main.url(forResource: "BrandMark", withExtension: "png"),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return NSApp.applicationIconImage }
+        let image = NSImage(size: NSSize(width: points, height: points))
+        for scale in 1...2 {
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: points * scale
+            ]
+            guard let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+            else { return NSApp.applicationIconImage }
+            let rep = NSBitmapImageRep(cgImage: thumb)
+            rep.size = image.size
+            image.addRepresentation(rep)
         }
-        return NSApp.applicationIconImage
-    }()
+        return image
+    }
+
+    @MainActor static let sidebarIcon = mark(49)
+    @MainActor static let aboutIcon = mark(64)
+    @MainActor static let icon = mark(79)
+    @MainActor static let smallIcon = mark(25)
+    @MainActor static let guideIcon = mark(42)
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.2"
     static let canvas = Color(nsColor: .windowBackgroundColor)
 }
@@ -104,15 +121,20 @@ struct LineItem<Accessory: View>: View {
     let detail: String
     let symbol: String?
     var glyph: Color?
+    let titleSymbol: String?
+    let demo: WindowDemo?
     @ViewBuilder let accessory: Accessory
     init(
         _ title: String, _ detail: String = "", symbol: String? = nil, color: Color? = nil,
+        titleSymbol: String? = nil, demo: WindowDemo? = nil,
         @ViewBuilder accessory: () -> Accessory
     ) {
         self.title = title
         self.detail = detail
         self.symbol = symbol
         self.glyph = color
+        self.titleSymbol = titleSymbol
+        self.demo = demo
         self.accessory = accessory()
     }
 
@@ -127,7 +149,18 @@ struct LineItem<Accessory: View>: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 13.5, weight: .medium))
+                HStack(spacing: 5) {
+                    Text(title).font(.system(size: 13.5, weight: .medium))
+                    if let titleSymbol {
+                        Image(systemName: titleSymbol)
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, Color(white: 0.11))
+                            .font(.system(size: 16, weight: .medium))
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.25), lineWidth: 0.5))
+                            .accessibilityHidden(true)
+                    }
+                    if let demo { DemoButton(title: title, demo: demo) }
+                }
                 if !detail.isEmpty {
                     Text(detail).font(.system(size: 12)).foregroundStyle(.secondary)
                         .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
@@ -147,16 +180,21 @@ struct OptionRow: View {
     var title: String
     var detail: String
     var symbol: String?
+    let titleSymbol: String?
+    let demo: WindowDemo?
     @Binding var isOn: Bool
     init(_ title: String, _ value: Binding<Bool>) { self.init(title, "", value) }
-    init(_ title: String, _ detail: String, symbol: String? = nil, _ value: Binding<Bool>) {
+    init(_ title: String, _ detail: String, symbol: String? = nil, titleSymbol: String? = nil,
+         demo: WindowDemo? = nil, _ value: Binding<Bool>) {
         self.title = title
         self.detail = detail
         self.symbol = symbol
         self._isOn = value
+        self.titleSymbol = titleSymbol
+        self.demo = demo
     }
     var body: some View {
-        LineItem(title, detail, symbol: symbol) {
+        LineItem(title, detail, symbol: symbol, titleSymbol: titleSymbol, demo: demo) {
             Toggle(title, isOn: $isOn)
                 .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(tint.fill)
                 .accessibilityLabel(title).accessibilityHint(detail)
@@ -178,36 +216,54 @@ enum SliderUnit {
 }
 
 struct ValueSlider: View {
+    @Environment(\.windowTint) private var tint
     @Binding var amount: Double
     let range: ClosedRange<Double>
     let step: Double
     let label: String
     let unit: SliderUnit
-    @State private var draft: Double?
+    let initial: Double
+    @Binding var draft: Double?
     @State private var editing = false
 
     private var value: Binding<Double> {
         Binding(
             get: { draft ?? amount },
             set: { value in
-                if editing { draft = value } else { amount = value }
+                let rounded = range.lowerBound + ((value - range.lowerBound) / step).rounded() * step
+                let snapped = min(range.upperBound, max(range.lowerBound, rounded))
+                if editing { draft = snapped } else { amount = snapped }
             })
     }
     private var current: String { unit.label(draft ?? amount) }
 
     var body: some View {
         HStack(spacing: 10) {
-            Slider(value: value, in: range, step: step) { changed in
+            // macOS uses a neutral ticked track for stepped sliders.
+            Slider(value: value, in: range) { changed in
                 editing = changed
                 if !changed {
                     if let draft { amount = draft }
                     draft = nil
                 }
             }
+            .tint(tint.fill)
             .controlSize(.small).frame(width: 144)
+            .accessibilityAdjustableAction { direction in
+                value.wrappedValue += direction == .increment ? step : -step
+            }
             .accessibilityLabel(label).accessibilityValue(current)
             Text(current).monospacedDigit().font(.system(size: 12, weight: .medium))
-                .frame(minWidth: 51, alignment: .trailing).foregroundStyle(.secondary)
+                .frame(minWidth: 44, alignment: .trailing).foregroundStyle(.secondary)
+            Button {
+                amount = initial
+            } label: {
+                Image(systemName: "arrow.counterclockwise").imageScale(.small)
+            }
+            .buttonStyle(PlainIcon())
+            .help(L10n.text("settings.slider.reset", label, unit.label(initial)))
+            .accessibilityLabel(L10n.text("settings.slider.reset", label, unit.label(initial)))
+            .disabled(editing || abs(amount - initial) < 0.0001)
         }
     }
 }
@@ -278,38 +334,5 @@ struct StatusDot: View {
         let color = on ? Color(red: 0.13, green: 0.72, blue: 0.43) : Color.orange
         Circle().fill(color).frame(width: 7, height: 7).padding(3)
             .background(color.opacity(0.13), in: Circle()).accessibilityHidden(true)
-    }
-}
-
-struct MiniLayout: View {
-    @Environment(\.windowTint) private var tint
-    var frames: [CGRect]
-    var active: Int? = nil
-    var dark = false
-
-    var body: some View {
-        GeometryReader { proxy in
-            let size = proxy.size
-            ForEach(frames.indices, id: \.self) { i in
-                let item = frames[i]
-                let color =
-                    active == i
-                    ? tint.fill : (dark ? Color.white.opacity(0.32) : Color.primary.opacity(0.18))
-                RoundedRectangle(cornerRadius: min(4, size.width / 11), style: .continuous)
-                    .fill(color)
-                    .frame(
-                        width: max(1, item.width * size.width - 2), height: max(1, item.height * size.height - 2)
-                    )
-                    .position(x: item.midX * size.width, y: item.midY * size.height)
-            }
-        }
-    }
-
-    static func units(_ tiles: [Tile]) -> [CGRect] {
-        tiles.map {
-            let rect = $0.frame(CGRect(x: 0, y: 0, width: 600, height: 300), gap: 0)
-            return CGRect(
-                x: rect.minX / 600, y: rect.minY / 300, width: rect.width / 600, height: rect.height / 300)
-        }
     }
 }

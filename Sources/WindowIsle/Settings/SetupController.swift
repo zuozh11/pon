@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 final class SetupController: NSObject, NSWindowDelegate {
     static let pending = "Pull.setup.inProgress"
-    static let welcomed = "Pull.welcome"
+    nonisolated static let welcomed = "Pull.welcome"
     private let settings: Settings
     private let defaults: UserDefaults
     private let recheck: () -> Void

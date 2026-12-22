@@ -1,0 +1,150 @@
+"app.appearance.system" = "システムに合わせる";
+"app.appearance.light" = "ライト";
+"app.appearance.dark" = "ダーク";
+
+"app.tint.pull" = "Pon! イエロー";
+"app.tint.sea" = "オーシャン";
+"app.tint.iris" = "アイリス";
+"app.tint.lagoon" = "ラグーン";
+"app.tint.dusk" = "サンセット";
+"app.tint.system" = "システム";
+
+
+"app.status.waiting" = "引き継ぎ待ち";
+"app.status.paused" = "一時停止中";
+"app.status.access" = "ウインドウ操作の許可が必要です";
+"app.status.suspended" = "セッション停止中";
+"app.status.secure" = "セキュア入力中";
+"app.status.reconnecting" = "入力監視を再開中";
+"app.status.running" = "実行中";
+
+"app.login.error" = "ログイン項目を更新できません。「システム設定」→「一般」→「ログイン項目と機能拡張」を確認してください。";
+
+"app.list.separator" = "、";
+
+"app.takeover.restored" = "ウインドウサービスを復元しました。%@ はいつでも再開できます。";
+"app.takeover.partial" = "一部のウインドウサービスを復元できません。状態を確認してください。";
+"app.takeover.detected" = "ほかのウインドウ管理アプリが動作中です。%@ に切り替えると、終了時に元の状態に戻ります。";
+"app.takeover.access" = "キーボードまたはマウスを使用できません。アクセス許可ガイドを確認してください。";
+"app.takeover.conflict" = "別のアプリがジェスチャを使用中です。ウインドウサービスを確認してください。";
+"app.takeover.failed" = "一部のサービスを復元できません。設定を確認してください。";
+"app.takeover.revoked" = "ウインドウ操作の権限が変わりました。再開するにはもう一度許可してください。";
+"app.takeover.stopped" = "キーボードまたはマウスに接続できないため、ウインドウ管理を停止しました。アクセス許可ガイドを確認してください。";
+
+"app.menu.about" = "%@ について";
+"app.menu.settings" = "設定…";
+"app.menu.quit" = "%@ を終了";
+"app.menu.edit" = "編集";
+"app.menu.undo" = "取り消す";
+"app.menu.redo" = "やり直す";
+"app.menu.cut" = "カット";
+"app.menu.copy" = "コピー";
+"app.menu.paste" = "ペースト";
+"app.menu.selectAll" = "すべてを選択";
+"app.menu.update" = "%@ をアップデート…";
+"app.menu.quit.confirm" = "%@ を終了しますか？";
+"app.menu.quit.detail" = "%@ を開き直すとジェスチャとショートカットが再開します。";
+"app.menu.cancel" = "キャンセル";
+
+"app.action.left" = "左半分";
+"app.action.right" = "右半分";
+"app.action.top" = "上半分";
+"app.action.bottom" = "下半分";
+"app.action.upperLeft" = "左上";
+"app.action.upperRight" = "右上";
+"app.action.lowerLeft" = "左下";
+"app.action.lowerRight" = "右下";
+"app.action.first" = "左 1/3";
+"app.action.middle" = "中央 1/3";
+"app.action.last" = "右 1/3";
+"app.action.leading" = "左 2/3";
+"app.action.trailing" = "右 2/3";
+"app.action.maximize" = "画面に合わせる";
+"app.action.center" = "中央に移動";
+"app.action.restore" = "ウインドウを元に戻す";
+"app.action.nextDisplay" = "次のディスプレイに移動";
+"app.action.pair" = "前のウインドウと並べる";
+"app.action.solo" = "単独表示を切り替える";
+"app.action.undo" = "直前の配置を取り消す";
+
+"app.key.unknown" = "キー %ld";
+"app.key.space" = "スペース";
+"app.key.semicolon" = ";";
+"app.key.grave" = "`";
+"app.key.quote" = "'";
+
+"app.mission.previous" = "前へ";
+"app.mission.switch" = "切り替え";
+"app.mission.cancel" = "キャンセル";
+"app.mission.canceled" = "キャンセルしました";
+"app.mission.pointer" = "ポインタが画面の外にあります";
+"app.mission.noOther" = "この画面にほかのウインドウがありません";
+"app.mission.unavailable" = "一時的にウインドウを使用できません";
+"app.mission.moved" = "ウインドウが移動しました";
+"app.mission.notStarted" = "Mission Control を開けませんでした";
+"app.mission.exited" = "Mission Control を終了しました";
+"app.mission.openTimeout" = "Mission Control の起動がタイムアウトしました";
+"app.mission.restarted" = "Mission Control が再起動しました";
+"app.mission.closed" = "選択したウインドウが閉じました";
+"app.mission.noWindows" = "この画面に選べるウインドウがありません";
+"app.mission.closeTimeout" = "Mission Control の終了がタイムアウトしました";
+"app.mission.switched" = "ウインドウを切り替えました";
+"app.mission.focusFailed" = "選択したウインドウにフォーカスできません";
+
+"app.window.fallback" = "ウインドウ";
+
+
+"app.preview.swapHere" = "ドラッグで入れ替え";
+"app.preview.swap" = "放して入れ替え";
+
+"app.choice.window" = "選択";
+"app.choice.slot" = "配置先";
+"app.choice.place" = "配置";
+"app.choice.end" = "完了";
+"app.choice.previews" = "ウインドウプレビューを有効にする…";
+"app.choice.permission" = "アクセス許可ガイドでプレビューを設定してください。";
+
+"app.history.linked" = "まとめてサイズ変更";
+"app.history.fill" = "空き枠に配置";
+"app.history.snap" = "ウインドウを整列";
+"app.history.swap" = "ウインドウを入れ替え";
+"app.history.pair" = "2つのウインドウを並べる";
+"app.history.empty" = "取り消せる配置がありません";
+"app.history.skipped" = "ウインドウが変わったため取り消せません";
+"app.history.undone" = "「%@」を取り消しました";
+
+"app.tiling.limited" = "サイズ制限のため、元の位置への復元を試みました。";
+"app.tiling.noFit" = "この位置にウインドウが収まりません。";
+"app.tiling.groupNoFit" = "ウインドウが収まらないため、配置の復元を試みました。";
+"app.tiling.moved" = "ウインドウが移動したため、配置の復元を試みました。";
+"app.tiling.selectPair" = "同じ画面でサイズ変更できるウインドウを2つ選んでください。";
+"app.tiling.select" = "サイズ変更できるウインドウを選んでください。";
+"app.tiling.noTile" = "元に戻せる配置がありません。";
+"app.tiling.noPosition" = "このウインドウの位置は保存されていません。";
+"app.tiling.oneDisplay" = "接続中のディスプレイは1台だけです。";
+"app.tiling.noOther" = "この画面に使用できるほかのウインドウがありません。";
+
+
+"app.update.check" = "アップデートを確認…";
+"app.update.checks" = "アップデートを自動的に確認";
+"app.update.installs" = "アップデートを自動的にインストール";
+"app.update.installs.detail" = "次回の起動に備えて、バックグラウンドでアップデートを準備します。";
+"app.update.unavailable" = "このバージョンはアップデートに対応していません。";
+"app.update.failed" = "アップデートの確認またはインストールができません。あとでお試しください。";
+"app.update.offline" = "オフラインです。再接続してお試しください。";
+"app.update.current" = "Pon! は最新です。";
+"app.update.available" = "Pon! %@ が利用できます。";
+"app.update.ready" = "次回の起動時に Pon! %@ が利用できます。";
+
+"app.support.entry" = "%ld秒前 · %@";
+"app.support.windowLookupTimeout" = "ドラッグ開始時のウインドウ検索がタイムアウトしました。";
+"app.support.listenerTimeout" = "入力監視がタイムアウトしました。";
+"app.support.listenerUnavailable" = "入力監視を利用できませんでした。";
+"app.support.listenerRestored" = "入力監視を再開しました。";
+
+"app.support.input.builtIn" = "内蔵%@";
+"app.support.input.usb" = "USB %@インターフェイス";
+"app.support.input.bluetooth" = "Bluetooth %@インターフェイス";
+"app.support.input.keyboard" = "キーボード";
+"app.support.input.trackpad" = "トラックパッド";
+"app.support.input.mouse" = "マウス";

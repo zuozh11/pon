@@ -26,6 +26,16 @@ final class MissionGeometryTests: XCTestCase {
             [partial, neighbor])
     }
 
+    func testNavigationHintStaysOnScreenAndClearOfWindowsAndBadges() throws {
+        let size = CGSize(width: 320, height: 28)
+        let display = CGRect(x: -1200, y: 150, width: 1200, height: 800)
+        let rect = try XCTUnwrap(MissionMarks.hint(size: size, in: display, avoiding: []))
+        XCTAssertEqual(rect.midX, display.midX)
+        XCTAssertEqual(rect.maxY, display.maxY - 10)
+        XCTAssertNil(MissionMarks.hint(size: size, in: display, avoiding: [rect.offsetBy(dx: 0, dy: -18)]))
+        XCTAssertNil(MissionMarks.hint(size: size, in: CGRect(x: 0, y: 0, width: 300, height: 500), avoiding: []))
+    }
+
     func testPreviousMarkerFollowsDefaultWithKnownDistinctSource() {
         let source = WindowTarget(pid: 10, number: 1)
         let previous = WindowTarget(pid: 10, number: 2)
@@ -64,6 +74,65 @@ final class MissionGeometryTests: XCTestCase {
             MissionGeometry.wallpaperProgress(from: start, live: start.insetBy(dx: 200 * t, dy: 150 * t), to: end)
         }
         XCTAssertEqual(progress, [0, 0.15625, 0.5, 0.5, 0.15625, 0.84375, 1])
+    }
+
+    @MainActor
+    func testWallpaperKeepsNearlyVisibleTileOnOffsetDisplay() throws {
+        let screen = CGRect(x: -1512, y: 487, width: 1512, height: 982)
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 16, height: 9, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let desktop = MissionBackdrop.Screen(frame: screen, image: try XCTUnwrap(context.makeImage()))
+        let front = WindowTarget(pid: 42, number: 1)
+        let stack = [
+            (front, CGRect(x: -1501, y: 523, width: 1492, height: 929)),
+            (WindowTarget(pid: 43, number: 2), CGRect(x: -1502, y: 530, width: 1492, height: 929)),
+            (WindowTarget(pid: 44, number: 3), CGRect(x: -1430, y: 520, width: 1400, height: 949)),
+        ]
+        XCTAssertEqual(MissionGeometry.wallpaperWeights(stack: stack, screen: screen)[front], 0.6)
+        let live = CGRect(x: -1492, y: 1006.5, width: 751, height: 467.5)
+        let tile = try XCTUnwrap(desktop.localTile(live))
+        XCTAssertEqual(tile, CGRect(x: 20, y: 519.5, width: 751, height: 467.5))
+        XCTAssertEqual(tile.maxY - screen.height, 5)
+        let crop = desktop.crop(tile)
+        XCTAssertEqual(crop.minY, tile.minY / screen.height, accuracy: 0.0001)
+        XCTAssertEqual(crop.height, tile.height / screen.height, accuracy: 0.0001)
+        XCTAssertNil(desktop.localTile(CGRect(x: -5, y: 700, width: 751, height: 467.5)))
+    }
+
+    @MainActor
+    func testWallpaperReentryRetriesOnlyMissingOwnerBeforeAcceptingATie() async {
+        let a = WindowTarget(pid: 42, number: 1)
+        let b = WindowTarget(pid: 43, number: 2)
+        let screen = CGRect(x: -1000, y: 480, width: 1000, height: 800)
+        let left = CGRect(x: -1000, y: 500, width: 500, height: 760)
+        let tiles = [a: left, b: left.offsetBy(dx: 500, dy: 0)]
+        let (frames, weights) = await MissionBackdrop.resolve(
+            ordered: [a, b], screen: screen, original: tiles, verify: true
+        ) { requested in
+            XCTAssertFalse(Thread.isMainThread)
+            if requested == [a, b] { return [a: left] }
+            XCTAssertEqual(requested, [b])
+            return [b: left]
+        }
+        XCTAssertEqual(frames[b], left)
+        XCTAssertEqual(weights, [a: 0.6])
+
+        let (_, tied) = await MissionBackdrop.resolve(
+            ordered: [a, b], screen: screen, original: frames, verify: true
+        ) { requested in
+            XCTAssertEqual(requested, [a, b])
+            return tiles
+        }
+        XCTAssertTrue(tied.isEmpty)
+
+        let c = WindowTarget(pid: 44, number: 3)
+        let (_, overlapping) = await MissionBackdrop.resolve(
+            ordered: [a, b, c], screen: screen, original: tiles, verify: false
+        ) { _ in
+            [a: left, b: left.offsetBy(dx: 500, dy: 0), c: left.offsetBy(dx: 250, dy: 0)]
+        }
+        XCTAssertEqual(overlapping, [a: 0.6, b: 0.6])
     }
 
     func testWallpaperContrastKeepsTheBrightEndpointAndClearsTies() {

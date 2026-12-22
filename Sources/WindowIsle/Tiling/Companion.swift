@@ -23,57 +23,10 @@ private struct Candidate {
 private final class ChoicePanel: NSPanel {
     override var canBecomeKey: Bool { true }
     var dismiss: (() -> Void)?
-    var selectionRetry: DispatchWorkItem?
+    var lookup: Task<Void, Never>?
     var reservedHeight: CGFloat = 0
     override func cancelOperation(_ sender: Any?) { dismiss?() }
     override func mouseDown(with event: NSEvent) { dismiss?() }
-}
-/// The hint stays legible over both bright and dark material, and never
-/// competes with the preview cards for keyboard focus.
-private final class ChoiceHint: NSView {
-    init(several: Bool, dark: Bool) {
-        super.init(frame: .zero)
-        wantsLayer = true
-        layer?.cornerRadius = 14
-        let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-        layer?.backgroundColor = NSColor(white: dark ? 0.08 : 0.98, alpha: solid ? 1 : 0.84).cgColor
-        layer?.borderColor = NSColor(white: dark ? 1 : 0, alpha: 0.1).cgColor
-        layer?.borderWidth = 0.5
-        var parts = [("Tab", L10n.text("app.choice.window"))]
-        if several { parts.append(("↑ ↓", L10n.text("app.choice.slot"))) }
-        parts += [("↩", L10n.text("app.choice.place")), ("esc", L10n.text("app.choice.end"))]
-        var x: CGFloat = 10
-        let ink = NSColor(white: dark ? 0.96 : 0.12, alpha: 1)
-        for (key, action) in parts {
-            let cap = NSTextField(labelWithString: key)
-            cap.font = .systemFont(ofSize: key == "↩" ? 13 : 11.5, weight: .semibold)
-            cap.textColor = ink
-            cap.alignment = .center
-            cap.sizeToFit()
-            let width = max(22, ceil(cap.frame.width) + 6)
-            let plate = NSView(frame: .init(x: x, y: 5, width: width, height: 18))
-            plate.wantsLayer = true
-            plate.layer?.cornerRadius = 4.5
-            plate.layer?.backgroundColor = NSColor(white: dark ? 1 : 0, alpha: dark ? 0.13 : 0.075).cgColor
-            plate.layer?.borderColor = NSColor(white: dark ? 1 : 0, alpha: 0.16).cgColor
-            plate.layer?.borderWidth = 0.5
-            cap.frame = CGRect(x: 0, y: floor((18 - cap.frame.height) / 2), width: width, height: cap.frame.height)
-            plate.addSubview(cap)
-            addSubview(plate)
-            x += width + 3
-            let label = NSTextField(labelWithString: action)
-            label.font = .systemFont(ofSize: 12, weight: .medium)
-            label.textColor = ink
-            label.sizeToFit()
-            label.setFrameOrigin(.init(x: x, y: floor((28 - label.frame.height) / 2)))
-            addSubview(label)
-            x += ceil(label.frame.width) + 11
-        }
-        setFrameSize(.init(width: x - 1, height: 28))
-    }
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-    override var allowsVibrancy: Bool { false }
 }
 
 private final class Card: NSButton {
@@ -165,6 +118,30 @@ private final class Card: NSButton {
         needsDisplay = true
     }
 }
+// Inspect the original stack before any exclusions. Filtering out a source
+// or an ignored app first can make unrelated windows look adjacent.
+extension WindowTarget {
+    @MainActor static func checkHelpers(
+        in stack: [WindowSwap.Surface], candidates: Set<WindowTarget>,
+        filter: @escaping @Sendable ([WindowSwap.Surface]) -> [WindowSwap.Surface] = withoutFixedHelpers,
+        then deliver: @escaping @MainActor @Sendable (Set<WindowTarget>) -> Void
+    ) -> Task<Void, Never>? {
+        guard stack.indices.contains(where: {
+            candidates.contains(stack[$0].target) && FixedHelpers.Pair.candidate(in: stack, at: $0) != nil
+        }) else {
+            deliver(candidates)
+            return nil
+        }
+        return Task.detached(priority: .userInitiated) {
+            guard !Task.isCancelled else { return }
+            let verified = candidates.intersection(filter(stack).map(\.target))
+            await MainActor.run {
+                if !Task.isCancelled { deliver(verified) }
+            }
+        }
+    }
+}
+
 @MainActor
 final class Companion {
     var options = Preferences()
@@ -188,7 +165,7 @@ final class Companion {
         let busy = Set(pending.values.map { Int($0.number) })
         for panel in panels {
             for case let card as Card in panel.contentView?.subviews ?? [] {
-                let available = !busy.contains(card.tag)
+                let available = pending[ObjectIdentifier(panel)] == nil && !busy.contains(card.tag)
                 card.isEnabled = available
                 card.alphaValue = available ? 1 : 0.35
             }
@@ -198,12 +175,17 @@ final class Companion {
     private func cancel() {
         if let dismiss { dismiss() } else { close() }
     }
+    private var checking: Task<Void, Never>?
     private var thumbnails: Task<Void, Never>?
     private var titles: Task<Void, Never>?
     var visible: Bool { panels.contains { $0.isVisible } }
+    var reservedSlots: [CGRect] { panels.map { flip($0.frame) } }
     func handle(code: UInt16, shift: Bool) -> Bool {
         if code == 53 && active {
             cancel()
+            return true
+        }
+        if (code == 36 || code == 76), focus == nil, panels.contains(where: { $0.lookup != nil }) {
             return true
         }
         let panels = availablePanels
@@ -219,8 +201,7 @@ final class Companion {
         case 125, 126:
             current.panel = wrap(current.panel + (code == 125 ? 1 : -1), panels.count)
         case 36, 76:
-            panels[current.panel].selectionRetry?.cancel()
-            choose(choices[current.card], in: panels[current.panel], attemptsLeft: 3)
+            choose(choices[current.card], in: panels[current.panel])
             return true
         default: return false
         }
@@ -245,12 +226,14 @@ final class Companion {
 
     func close() {
         focus = nil
+        checking?.cancel()
+        checking = nil
         thumbnails?.cancel()
         thumbnails = nil
         titles?.cancel()
         titles = nil
         for panel in panels {
-            panel.selectionRetry?.cancel()
+            panel.lookup?.cancel()
             panel.orderOut(nil)
         }
         panels = []
@@ -268,8 +251,7 @@ final class Companion {
         guard let panel = sender.window as? ChoicePanel,
             let candidate = choices.first(where: { $0.target.number == sender.tag })
         else { return }
-        panel.selectionRetry?.cancel()
-        choose(candidate, in: panel, attemptsLeft: 3)
+        choose(candidate, in: panel)
     }
     // With more than one empty slot the user still needs to choose a position.
     private var automaticChoice: Candidate? {
@@ -283,11 +265,10 @@ final class Companion {
     private func fillLastSlot() -> Bool {
         guard let candidate = automaticChoice, let panel = panels.first else { return false }
         panel.orderOut(nil)
-        panel.selectionRetry?.cancel()
-        choose(candidate, in: panel, attemptsLeft: 3)
+        choose(candidate, in: panel)
         return true
     }
-    private func choose(_ candidate: Candidate, in panel: ChoicePanel, attemptsLeft: Int) {
+    private func choose(_ candidate: Candidate, in panel: ChoicePanel) {
         // A thumbnail can outlive the geometry it was captured at. Match the
         // same on-screen window again and allow AX to catch up before dismissing.
         let key = ObjectIdentifier(panel)
@@ -295,29 +276,35 @@ final class Companion {
             panels.contains(panel), choices.contains(where: { $0.target == candidate.target })
         else { return }
         if candidate.owner.isTerminated { return removeChoice(candidate.target) }
-        guard let frame = candidate.target.currentFrame,
-            let window = candidate.target.resolve(at: frame)
-        else {
-            guard attemptsLeft > 1 else {
+        let target = candidate.target
+        setFocus(nil)
+        pending[key] = target
+        refreshAvailability()
+        panel.lookup = PlacementLookup.run(attempts: 3, frame: { target.currentFrame }) { frame in
+            PlacementLookup.resolve(target, at: frame)
+        } completion: { [weak self, weak panel] result in
+            guard let self, let panel, self.panels.contains(panel), self.pending[key] == target else { return }
+            panel.lookup = nil
+            guard let result, !candidate.owner.isTerminated, !self.options.excludes(target),
+                result.isCurrent(target), AXIsProcessTrusted()
+            else {
+                self.pending[key] = nil
+                self.refreshAvailability()
+                if candidate.owner.isTerminated { return self.removeChoice(target) }
                 if panel.isVisible { NSSound.beep() } else { panel.orderFrontRegardless() }
                 return
             }
-            let retry = DispatchWorkItem { [weak self, weak panel] in
-                guard let self, let panel else { return }
-                self.choose(candidate, in: panel, attemptsLeft: attemptsLeft - 1)
-            }
-            panel.selectionRetry = retry
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.09, execute: retry)
-            return
+            self.commit(candidate, in: panel, window: result.window, frame: result.frame)
         }
-        setFocus(nil)
+    }
+
+    private func commit(_ candidate: Candidate, in panel: ChoicePanel, window: Window, frame: CGRect) {
         guard let select else { return }
+        let key = ObjectIdentifier(panel)
         let destination = flip(panel.frame)
         panel.orderOut(nil)
-        pending[key] = candidate.target
-        refreshAvailability()
         candidate.owner.activate(options: [])
-        AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
+        window.raise()
         select(window, candidate.target, frame, destination) { [weak self, weak panel] success in
             guard let self, let panel, self.panels.contains(panel),
                 self.pending[key] == candidate.target
@@ -350,12 +337,13 @@ final class Companion {
     // Start only after a drop. Keep the panels hidden until placement is confirmed.
     func prepare(_ slots: [CGRect], excluding w: Window, screen: CGRect) {
         close()
-        var pid: pid_t = 0
-        guard AXUIElementGetPid(w.element, &pid) == .success else { return }
-        let current = w.frame
+        let pid = w.pid
+        guard pid > 0 else { return }
         let original = w.target
+        let current = original == nil ? w.frame : nil
         unresolvedSource = original == nil ? pid : nil
-        for (target, f) in WindowTarget.visible() {
+        let stack = WindowTarget.visible(including: SettingsAccess.current)
+        for (target, f) in stack {
             if target == original { continue }
             if original == nil, target.pid == pid, let current, f.matchesPlacement(current, tolerance: 2) {
                 unresolvedSource = nil
@@ -363,7 +351,7 @@ final class Companion {
             }
             guard f.width > 100, f.height > 70, screen.contains(CGPoint(x: f.midX, y: f.midY)),
                 let owner = NSRunningApplication(processIdentifier: target.pid),
-                owner.activationPolicy == .regular, !options.excludes(target.pid)
+                (target.isSettings || owner.activationPolicy == .regular), !options.excludes(target)
             else { continue }
             choices.append(Candidate(owner: owner, target: target, icon: owner.icon))
         }
@@ -376,6 +364,17 @@ final class Companion {
                 contentRect: flip($0), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered,
                 defer: false)
         }
+        checking = WindowTarget.checkHelpers(in: stack, candidates: Set(choices.map(\.target))) { [weak self] ids in
+            guard let self else { return }
+            self.checking = nil
+            self.choices.removeAll { !ids.contains($0.target) }
+            guard !self.choices.isEmpty else { return self.close() }
+            self.buildCards()
+            if self.select != nil { self.presentChoices() }
+        }
+    }
+
+    private func buildCards() {
         // The hidden panel holds the destination and any retry until placement is confirmed.
         let authorized = CGPreflightScreenCaptureAccess()
         canPreview = authorized && options.thumbnails
@@ -409,7 +408,7 @@ final class Companion {
                 bg.addSubview(button)
                 p.reservedHeight = 80
             }
-            let hint = ChoiceHint(several: panels.count > 1, dark: dark)
+            let hint = ShortcutHint(several: panels.count > 1, dark: dark)
             if rect.width > hint.frame.width + 24, rect.height > 250 {
                 let bottom: CGFloat = p.reservedHeight > 0 ? 55 : 14
                 hint.setFrameOrigin(.init(x: floor((rect.width - hint.frame.width) / 2), y: bottom))
@@ -482,7 +481,7 @@ final class Companion {
         // AX may still report the previous position at mouse-up. Only in that case,
         // use the confirmed destination to exclude the dragged window.
         if let pid = unresolvedSource {
-            for (target, frame) in WindowTarget.visible()
+            for (target, frame) in WindowTarget.visible(including: SettingsAccess.current)
             where target.pid == pid && frame.matchesPlacement(destination) {
                 removeChoice(target)
                 unresolvedSource = nil
@@ -490,6 +489,10 @@ final class Companion {
         }
         guard !panels.isEmpty else { return }
         select = action
+        if checking == nil { presentChoices() }
+    }
+
+    private func presentChoices() {
         if fillLastSlot() { return }
         for p in panels { p.orderFrontRegardless() }
         panels.first?.makeKey()

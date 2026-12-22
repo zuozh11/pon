@@ -7,8 +7,8 @@ command -v ffmpeg >/dev/null || { echo "Only the showcase needs ffmpeg." >&2; ex
 # The demo renders example views offscreen. It does not use the user's signing key.
 lang="${2:-zh-Hans}"
 case "$lang" in
-    en) title="Pull · Quick Tour" ;;
-    zh-Hans) title="Pull · 24 秒操作演示" ;;
+    en) title="Pon! · Quick Tour" ;;
+    zh-Hans) title="Pon! · 24 秒操作演示" ;;
     *) echo "Usage: Scripts/showcase.sh [file] [zh-Hans|en]" >&2; exit 2 ;;
 esac
 outputRoot="$PWD/out/tour"

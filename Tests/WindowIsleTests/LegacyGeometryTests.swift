@@ -20,6 +20,32 @@ final class LegacyGeometryTests: XCTestCase {
         XCTAssertNil(Window(.zero, in: getpid()))
     }
 
+    func testNativeDragThroughOverlay() {
+        let helper = WindowTarget(pid: 42, number: 3)
+        let main = WindowTarget(pid: 42, number: 1)
+        let other = WindowTarget(pid: 42, number: 2)
+        let start = CGRect(x: -1635, y: 520, width: 1636, height: 940)
+        let down = CGPoint(x: -800, y: 539)
+        let stack: [WindowSwap.Surface] = [
+            (helper, start), (other, CGRect(x: -1618, y: 532, width: 66, height: 20)), (main, start),
+        ]
+        guard let snapshot = helper.pressSnapshot(main, at: down, in: stack, verifyOverlay: { true }) else {
+            return XCTFail("The standard window received the title-bar hit")
+        }
+        XCTAssertEqual(snapshot.first { $0.frame.contains(down) }?.target, main)
+        let edge = CGPoint(x: -1512, y: 600)
+        let moved = start.offsetBy(dx: edge.x - down.x, dy: edge.y - down.y)
+        XCTAssertTrue(moved.followsDrag(from: start, down: down, to: edge, visibleTop: 519))
+        XCTAssertFalse(start.followsDrag(from: start, down: down, to: edge, visibleTop: 519))
+        XCTAssertNil(helper.pressSnapshot(main, at: down, in: stack) { false })
+        XCTAssertNil(helper.pressSnapshot(other, at: down, in: stack) { true })
+        let blocker = WindowTarget(pid: 43, number: 4)
+        for middle in [other, blocker] {
+            let obscured: [WindowSwap.Surface] = [(helper, start), (middle, start), (main, start)]
+            XCTAssertNil(helper.pressSnapshot(main, at: down, in: obscured) { true })
+        }
+    }
+
     func testRetileWithTitleBarPinnedBelowMenu() {
         let screen = CGRect(x: 0, y: 0, width: 2880, height: 1620)
         let island = Island(screen: screen)
@@ -228,8 +254,8 @@ final class LegacyGeometryTests: XCTestCase {
                 precondition(locate(x, probe, stack) == center)
             }
             precondition(locate(x, tr.midY, [l, tr]) == nil)
-            precondition(locate(x, tr.midY, [l, br.offsetBy(dx: 3, dy: 0), tr]) == nil)
-            precondition(locate(x, tr.midY, [l, br.offsetBy(dx: 0, dy: 7), tr]) == nil)
+            precondition(locate(x, tr.midY, [l, br.offsetBy(dx: 3, dy: 0), tr])?.frames.count == 3)
+            precondition(locate(x, tr.midY, [l, br.offsetBy(dx: 0, dy: 7), tr])?.frames.count == 3)
             precondition(
                 locate(x, tr.midY, [CGRect(x: x - 80, y: y - 70, width: 160, height: 140)] + stack) == nil)
             precondition(locate(x, y, [l, tr, br.offsetBy(dx: 0, dy: display.height)]) == nil)
@@ -304,17 +330,10 @@ final class LegacyGeometryTests: XCTestCase {
                 [Tile.first, .middle, .last].map { $0.frame(display) },
                 [Tile.top, .bottom].map { $0.frame(display) }, Tile.wideLeft.map { $0.frame(display) },
             ] {
-                for src in frames {
-                    for dest in frames {
-                        precondition(src.canSwap(with: dest, in: display) == (src != dest))
-                    }
+                for frame in frames {
+                    precondition(frame.swapZone.contains(frame.center))
                 }
             }
-            precondition(!left.canSwap(with: top.offsetBy(dx: 32, dy: 0), in: display))
-            precondition(!left.canSwap(with: bottom.offsetBy(dx: 0, dy: display.height), in: display))
-            precondition(!left.canSwap(with: Tile.full.frame(display), in: display))
-            precondition(!left.offsetBy(dx: -5, dy: -5).canSwap(with: top, in: display))
-            precondition(!top.canSwap(with: Tile.right.frame(display), in: display))
         }
         var swapHover = Hover()
         for (p, allowed) in [
@@ -325,7 +344,7 @@ final class LegacyGeometryTests: XCTestCase {
             precondition(swapHover.allowsSwap == allowed)
         }
         print(
-            "Passed: exchange between resized slots, diagonal and cross-screen checks, edge and picker priority"
+            "Passed: centered exchange panels, edge and picker priority"
         )
     }
 }

@@ -8,7 +8,20 @@ extension WindowTarget {
 
     @MainActor
     var switchFrame: CGRect? {
-        Self.visible(including: SettingsWindow.visibleTarget).first { $0.target == self }?.frame
+        guard pid != getpid() || self == SettingsWindow.visibleTarget,
+            let row = (CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]])?.first
+        else { return nil }
+        return switchFrame(in: row)
+    }
+
+    // A single-window description also includes minimized and off-space windows.
+    func switchFrame(in row: [String: Any]) -> CGRect? {
+        guard row["kCGWindowNumber"] as? CGWindowID == number, row["kCGWindowOwnerPID"] as? pid_t == pid,
+            row["kCGWindowIsOnscreen"] as? Bool == true, row["kCGWindowLayer"] as? Int == 0,
+            (row["kCGWindowAlpha"] as? NSNumber)?.doubleValue != 0,
+            let bounds = row["kCGWindowBounds"] as? NSDictionary,
+            let frame = CGRect(dictionaryRepresentation: bounds), frame.isUsable else { return nil }
+        return frame
     }
 
     @MainActor
@@ -47,6 +60,8 @@ struct OverviewSnapshot {
     let process: pid_t
     let root: AXUIElement
     let items: [OverviewItem]
+    var stack: [WindowSwap.Surface] = []
+    var pendingHelpers = Set<WindowTarget>()
 
     static func children(of element: AXUIElement) -> [AXUIElement] {
         let list = (attribute(element, "AXChildren") as? [AXUIElement]) ?? []
@@ -103,11 +118,12 @@ struct OverviewSnapshot {
     static func read(in bundles: [String] = owners) -> OverviewSnapshot? {
         guard let (pid, root, groups) = displays(in: bundles) else { return nil }
         let visible = WindowTarget.visible(including: SettingsWindow.visibleTarget)
-        let lookup = Dictionary(visible.map { ($0.target.number, $0) }, uniquingKeysWith: { first, _ in first })
+        let checked = FixedHelpers.inspect(visible)
+        let lookup = Dictionary(checked.windows.map { ($0.target.number, $0) }, uniquingKeysWith: { first, _ in first })
         var items: [OverviewItem] = []
         for display in groups {
             let id = (attribute(display, "AXDisplayID") as? NSNumber)?.uint32Value
-            let parent = bounds(attribute(display, "AXFrame")).flatMap { NSScreen.owning($0)?.displayID }
+            let parent = id ?? bounds(attribute(display, "AXFrame")).flatMap { NSScreen.owning($0)?.displayID }
             var buttons = children(of: display)
             if let group = buttons.first(where: { attribute($0, "AXIdentifier") as? String == "mc.windows" }) {
                 buttons = children(of: group)
@@ -117,7 +133,7 @@ struct OverviewSnapshot {
                     values[0] as? String == "AXButton",
                     let n = (values[1] as? NSNumber)?.uint32Value, let surface = lookup[n],
                     values[2] as? Bool != false, let frame = bounds(values[3]) ?? element.frame,
-                    let displayID = id ?? parent ?? NSScreen.owning(frame)?.displayID
+                    let displayID = parent ?? NSScreen.owning(frame)?.displayID
                 else { continue }
                 items.append(
                     OverviewItem(
@@ -125,7 +141,7 @@ struct OverviewSnapshot {
                         live: surface.frame, display: displayID))
             }
         }
-        return OverviewSnapshot(process: pid, root: root, items: items)
+        return OverviewSnapshot(process: pid, root: root, items: items, stack: visible, pendingHelpers: checked.pending)
     }
 
     func item(_ target: WindowTarget?) -> OverviewItem? {

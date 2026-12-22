@@ -86,7 +86,7 @@
                 Color.black.opacity(night ? 0.50 : 0.34)
                 HStack(spacing: 8) {
                     Image(nsImage: UI.icon).resizable().frame(width: 30, height: 30)
-                    Text(chinese ? "Pull  ·  权限向导演示" : "Pull  ·  Setup Demo")
+                    Text(L10n.brand + (chinese ? "  ·  权限向导演示" : "  ·  Setup Demo"))
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
                 }
                 .foregroundStyle(.white).padding(.leading, 5).padding(.trailing, 15).frame(height: 38)

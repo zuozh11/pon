@@ -12,7 +12,6 @@ struct SwitchGesture: Equatable {
     private(set) var steps: Int
     private(set) var releasedAt: TimeInterval?
     private(set) var cancelled = false
-    private(set) var pair: Direction?
     var released: Bool { releasedAt != nil }
     var offset: Int { steps - initial }
 
@@ -41,13 +40,8 @@ struct SwitchGesture: Equatable {
     mutating func navigate(reverse: Bool) {
         if !released && !cancelled { steps += reverse ? -1 : 1 }
     }
-    mutating func pair(_ direction: Direction) {
-        if !released && !cancelled { pair = pair == direction ? nil : direction }
-    }
-
     enum Input: Equatable {
         case navigate(reverse: Bool)
-        case pair(Direction)
         case confirm
     }
 
@@ -58,23 +52,13 @@ struct SwitchGesture: Equatable {
             && (Self.accepts(flags) || (plain && !flags.contains(.maskSecondaryFn))) {
             return .navigate(reverse: code == reverseKey || flags.contains(.maskShift))
         }
-        if plain && !flags.contains(.maskShift) {
-            if code == 36 || code == 76 { return .confirm }
-            if let direction = Direction(rawValue: code) { return .pair(direction) }
-        }
-        return Self.arrow(code, flags: flags).map(Input.pair)
+        if plain && !flags.contains(.maskShift) && (code == 36 || code == 76) { return .confirm }
+        return nil
     }
 
     static func index(base: Int, offset: Int, count: Int) -> Int? {
         guard count > 0 else { return nil }
         return ((base + offset) % count + count) % count
-    }
-
-    static func arrow(_ code: UInt16, flags: CGEventFlags) -> Direction? {
-        guard flags.contains(.maskCommand), flags.intersection([.maskAlternate, .maskControl]).isEmpty else {
-            return nil
-        }
-        return Direction(rawValue: code)
     }
 
     static func accepts(_ flags: CGEventFlags) -> Bool {
@@ -91,6 +75,12 @@ struct WindowRecents {
         history.removeAll { $0 == target }
         history.insert(target, at: 0)
         if history.count > 128 { history.removeLast() }
+    }
+
+    mutating func normalize(_ aliases: [WindowTarget: WindowTarget]) {
+        guard !aliases.isEmpty else { return }
+        var seen = Set<WindowTarget>()
+        history = history.map { aliases[$0] ?? $0 }.filter { seen.insert($0).inserted }
     }
 
     // WindowServer returns front to back. Bounds exclude shadows and adjacent
@@ -136,6 +126,11 @@ struct ScreenHistory {
     }
 
     private var screens: [CGDirectDisplayID: WindowRecents] = [:]
+
+    mutating func normalize(_ aliases: [WindowTarget: WindowTarget]) {
+        guard !aliases.isEmpty else { return }
+        for id in screens.keys { screens[id]?.normalize(aliases) }
+    }
 
     mutating func remember(_ target: WindowTarget, on display: CGDirectDisplayID) {
         for id in screens.keys where id != display { screens[id]?.forget(target) }

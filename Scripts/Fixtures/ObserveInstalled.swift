@@ -356,14 +356,9 @@ func observe(folder: URL) throws {
     let b = initial.offsetBy(dx: 69, dy: 44)
     try input.begin(notes, q)
     input.mouse(.leftMouseDragged, c)
-    try awaitState("confirmed drag before shake") { notes.frame == initial }
+    try awaitState("confirmed drag before presets") { notes.frame == initial }
     try checkActive()
     let beforeIsland = try Usage(app)
-    for dx: CGFloat in [24, -24, 0] {
-        input.mouse(.leftMouseDragged, CGPoint(x: c.x + dx, y: c.y))
-        run(0.04)
-    }
-    run(0.24)
     func overlays(minWidth: CGFloat = 100) -> [CGRect] {
         let rows =
             CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
@@ -375,11 +370,18 @@ func observe(folder: URL) throws {
             return box
         }
     }
+    input.mouse(.leftMouseDragged, CGPoint(x: main.frame.midX, y: 6))
+    run(0.12)
+    guard let row = overlays().first(where: { $0.width == 252 && $0.height == 32 }) else {
+        throw Failure("missing drag actions")
+    }
+    input.mouse(.leftMouseDragged, CGPoint(x: row.minX + 17, y: row.minY + 16))
+    run(0.49)
     try Usage(app).report("quick island", since: beforeIsland)
     let picker = overlays()
-    print("Shake overlay", picker)
+    print("Presets overlay", picker)
     try require(
-        picker.contains { $0.width > 580 && $0.height < 270 && $0.minY > 80 }, "Shake did not show a nearby island")
+        picker.contains { $0.width > 580 && $0.height < 270 && $0.minY >= 0 }, "Presets did not show a nearby island")
     try checkActive()
     let escStart = now()
     input.key(53)
@@ -388,7 +390,7 @@ func observe(folder: URL) throws {
     try awaitState("island dismissal") { overlays().isEmpty }
     print(String(format: "island offscreen %.2f ms", (now() - escStart) * 1000))
     try require(canvas.frame == original, "peer moved")
-    print("OK Shake near pointer, Esc restores exact source without moving peer")
+    print("OK Presets near pointer, Esc restores exact source without moving peer")
     let edge = CGPoint(x: 1, y: q.y)
     // Make the peer the most recently focused candidate. Preview only. Pull
     // back to the safe interior before releasing even if cancellation failed.
@@ -396,7 +398,7 @@ func observe(folder: URL) throws {
     try notes.focus()
     try input.begin(notes, q)
     input.mouse(.leftMouseDragged, edge)
-    run(0.14)
+    run(0.40)
     try checkActive()
     let single = overlays().filter { $0.width > 400 && $0.height > 320 }
     let beforePartner = try Usage(app)
@@ -414,7 +416,7 @@ func observe(folder: URL) throws {
     try input.begin(notes, q)
     let beforePreview = try Usage(app)
     input.mouse(.leftMouseDragged, edge)
-    run(0.24)
+    run(0.50)
     try checkActive()
     let area = CGRect(
         x: main.visibleFrame.minX, y: main.frame.maxY - main.visibleFrame.maxY, width: main.visibleFrame.width,

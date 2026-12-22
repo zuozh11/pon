@@ -41,6 +41,7 @@ struct FlightArc {
 }
 
 struct PreviewSpring {
+    static let duration: TimeInterval = 0.28
     struct Values {
         var x: CGFloat = 0
         var y: CGFloat = 0
@@ -61,7 +62,7 @@ struct PreviewSpring {
 
     func sample(_ now: TimeInterval) -> (rect: CGRect, velocity: Values) {
         let elapsed = max(0, now - time)
-        if elapsed >= 0.28 { return (to, Values()) }
+        if elapsed >= Self.duration { return (to, Values()) }
         let rate: Double = 35
         let decay = exp(-rate * elapsed)
         func value(_ prior: CGFloat, _ end: CGFloat, _ speed: CGFloat) -> (CGFloat, CGFloat) {

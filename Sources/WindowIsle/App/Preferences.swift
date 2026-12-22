@@ -51,71 +51,55 @@ enum Tint: String, Codable, CaseIterable {
     }
 }
 
-enum EdgeWidth: Int, Codable, CaseIterable {
-    case precise = 8
-    case regular = 16
-    case generous = 24
-    var title: String {
-        switch self {
-        case .precise: L10n.text("app.edge.precise")
-        case .regular: L10n.text("app.edge.regular")
-        case .generous: L10n.text("app.edge.generous")
-        }
-    }
-}
-
 struct Preferences: Equatable, Codable {
     var appearance = Appearance.system
     var tint = Tint.pull
     var animate = true
+    var showMenuBarIcon = true
+    var dragModifiers: Set<DragModifier> = [.control]
     var controlDrag = true
-    var grid = true
+    var grid = false
     var centerFraction = 0.25
-    var controlSnap = true
     var quickIsland = true
-    var favoriteShelf = true
-    var partnerTab = true
-    var linkedControlResize = false
     var edge = true
+    var avoidStageManager = true
     var divider = true
     var swap = true
     var restoreOnDrag = true
     var gap = 10.0
-    var sensitivity = EdgeWidth.regular
     var companions = true
     var autoFill = true
     var thumbnails = true
     var commandTab = true
     var smartFocus = true
     var smartQuickSwitch = true
-    var holdDelay = 0.18
-    var hoverDelay = 0.25
-    var openTimeout = 1.5
-    var closeTimeout = 1.5
-    var reverseKeyCode: UInt16 = 50
+    var holdDelay: TimeInterval { 0.18 }
+    var hoverDelay: TimeInterval { 0.25 }
+    var openTimeout: TimeInterval { 1.5 }
+    var closeTimeout: TimeInterval { 1.5 }
+    var reverseKeyCode: UInt16 { 50 }
     var appIcons = true
     var depthStrength = 1.0
     var originGlow = false
     var blueSelection = true
     var closeControls = true
+    var closeShortcut = true
     var quitShortcut = true
-    var arrowPair = true
     var ignored: [String] = []
     var hotkeys: [String: Shortcut] = [:]
 
-    var overviewKeyNavigation: Bool { commandTab || originGlow || blueSelection || arrowPair }
-    // Depth needs the same native overview session and hover tracking, but no keyboard navigation.
-    var overviewNavigation: Bool { overviewKeyNavigation || depthStrength > 0 }
-    var hasOverview: Bool { overviewNavigation || appIcons || closeControls || quitShortcut }
-    var requiresMouse: Bool { controlDrag || closeControls }
+    var activeHotkeys: [String: Shortcut] {
+        hotkeys.filter { key, _ in Action(rawValue: key).map(Action.tools.contains) == true }
+    }
+    var hasOverview: Bool { commandTab }
+    var requiresMouse: Bool { controlDrag || (hasOverview && closeControls) }
     var requiresKeyboard: Bool {
-        controlDrag || tileDrag || divider || smartFocus || overviewKeyNavigation || appIcons
-            || closeControls || quitShortcut || !hotkeys.isEmpty
+        controlDrag || tileDrag || divider || smartFocus || hasOverview || !activeHotkeys.isEmpty
     }
     var tileDrag: Bool { edge || quickIsland || swap }
-    var canSnapFromCenter: Bool { controlDrag && controlSnap && edge }
+    var canSnapFromCenter: Bool { controlDrag && edge }
     var usesThumbnails: Bool {
-        thumbnails && ((quickIsland && companions) || (canSnapFromCenter && partnerTab))
+        thumbnails && quickIsland && companions
     }
     var spacing: CGFloat { CGFloat(gap) }
     var motion: Bool { animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -138,11 +122,18 @@ struct Preferences: Equatable, Codable {
         depthStrength = min(1, max(0, depthStrength))
         gap = min(24, max(4, (gap / 2).rounded() * 2))
         centerFraction = min(0.50, max(0.15, centerFraction))
-        holdDelay = min(0.6, max(0, holdDelay))
-        hoverDelay = min(0.6, max(0, hoverDelay))
-        openTimeout = min(5, max(0.5, openTimeout))
-        closeTimeout = min(5, max(0.5, closeTimeout))
+        if dragModifiers.isEmpty { dragModifiers = [.control] }
         hotkeys = hotkeys.filter { Action(rawValue: $0.key) != nil && $0.value.isAllowed }
+        // Older builds allowed assigning a chord already stored for a hidden action.
+        // Keep the active binding and leave the returning action unassigned on conflict.
+        let returning: [Action] = [.restore, .pair, .solo]
+        let existing = Action.tools.filter { !returning.contains($0) }
+        var used = Set<Shortcut>()
+        for action in existing + returning {
+            if let shortcut = hotkeys[action.rawValue], !used.insert(shortcut).inserted {
+                hotkeys[action.rawValue] = nil
+            }
+        }
     }
 
     // New fields inherit their defaults when opening an older preference file.
@@ -152,14 +143,24 @@ struct Preferences: Equatable, Codable {
             let data = try? JSONEncoder().encode(base),
             var fields = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return base }
-        for (key, value) in saved where fields[key] != nil { fields[key] = value }
+        // Disabled or superseded controls must not leave invisible custom behavior behind.
+        let fixed: Set<String> = ["controlDrag", "swap", "restoreOnDrag", "thumbnails", "autoFill"]
+        for (key, value) in saved where fields[key] != nil && !fixed.contains(key) { fields[key] = value }
+        if saved["closeShortcut"] == nil { fields["closeShortcut"] = fields["closeControls"] }
+        if let keys = saved["dragModifiers"] as? [String] {
+            fields["dragModifiers"] = keys.filter { DragModifier(rawValue: $0) != nil }
+        } else {
+            fields["dragModifiers"] = [DragModifier.control.rawValue]
+        }
         // Older versions required both switches to open Quick Island.
         if saved["island"] as? Bool == false { fields["quickIsland"] = false }
         guard let merged = try? JSONSerialization.data(withJSONObject: fields),
             var result = try? JSONDecoder().decode(Preferences.self, from: merged)
         else { return base }
         // Before the slider, only navigation sessions ever created a backdrop.
-        if saved["depthStrength"] == nil && !result.overviewKeyNavigation { result.depthStrength = 0 }
+        if saved["depthStrength"] == nil && !result.hasOverview && !result.originGlow && !result.blueSelection {
+            result.depthStrength = 0
+        }
         result.normalize()
         return result
     }
@@ -167,18 +168,9 @@ struct Preferences: Equatable, Codable {
 
 @MainActor
 final class Settings: ObservableObject {
+    let supportEvents = SupportEvents()
     nonisolated static let key = "Pull.preferences.v1"
     private let defaults: UserDefaults?
-    private static let partnerHintKey = "Pull.partnerHintDone"
-    private(set) var partnerHintDone = true
-
-    func finishPartnerHint() {
-        guard !partnerHintDone else { return }
-        partnerHintDone = true
-        defaults?.set(true, forKey: Self.partnerHintKey)
-    }
-
-    let library: LayoutLibrary
     @Published var options: Preferences {
         didSet {
             guard oldValue != options else { return }
@@ -190,6 +182,13 @@ final class Settings: ObservableObject {
             changed?(oldValue)
         }
     }
+    @Published var desktop = DesktopSettings()
+
+    func refreshDesktop() {
+        let current = DesktopSettings.read()
+        if desktop != current { desktop = current }
+    }
+
     @Published var paused = false { didSet { if oldValue != paused { changed?(options) } } }
     @Published var trusted = false
     @Published var capture = false
@@ -216,15 +215,6 @@ final class Settings: ObservableObject {
 
     init(defaults: UserDefaults? = .standard) {
         self.defaults = defaults
-        if let defaults {
-            // Record eligibility before a new user saves any settings or completes setup.
-            if defaults.object(forKey: Self.partnerHintKey) == nil {
-                let existing = defaults.object(forKey: Self.key) != nil || defaults.bool(forKey: SetupController.welcomed)
-                defaults.set(existing, forKey: Self.partnerHintKey)
-            }
-            partnerHintDone = defaults.bool(forKey: Self.partnerHintKey)
-        }
-        library = LayoutLibrary(defaults: defaults)
         options = defaults.map(Preferences.load) ?? Preferences()
         manageLegacy = defaults?.bool(forKey: LegacySession.setting) ?? false
         syncLogin()

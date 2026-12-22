@@ -4,8 +4,8 @@ body:
   - type: input
     id: versions
     attributes:
-      label: Pull 和 macOS 版本
-      placeholder: Pull 1.2.2，macOS 15.7
+      label: Pon! 和 macOS 版本
+      placeholder: Pon! 1.4.0，macOS 15.7
     validations:
       required: true
   - type: textarea

@@ -9,6 +9,13 @@ final class MissionBackdrop {
         let frame: CGRect
         let image: CGImage
 
+        // A native tile may extend a few points past the display. Clip at
+        // the canvas, not the tile: its corners, cuts and exit frame stay put.
+        func localTile(_ live: CGRect) -> CGRect? {
+            guard frame.contains(live.center) else { return nil }
+            return live.offsetBy(dx: -frame.minX, dy: -frame.minY)
+        }
+
         // The HUD's flipped layers use a top-left unit rectangle.
         func crop(_ tile: CGRect) -> CGRect {
             let scale = max(frame.width / CGFloat(image.width), frame.height / CGFloat(image.height))
@@ -74,30 +81,43 @@ final class MissionBackdrop {
         }
         let missing = targets.subtracting(order)
         let ordered = order.filter(targets.contains) + eligible.filter(missing.contains)
-        DispatchQueue.global(qos: .userInitiated).async { [weak self, originalFrames, verifyFrames] in
-            guard self != nil else { return }
-            var frames = originalFrames
-            func weights() -> [WindowTarget: CGFloat] {
-                let stack = ordered.compactMap { target in frames[target].map { (target, $0) } }
-                return MissionGeometry.wallpaperWeights(stack: stack, screen: screen)
+        Task { [weak self, originalFrames, verifyFrames] in
+            let (frames, weights) = await Self.resolve(
+                ordered: ordered, screen: screen, original: originalFrames, verify: verifyFrames
+            ) { [weak self] requested in
+                self == nil ? [:] : Self.ownerFrames(requested)
             }
-            // A pre-entry poll may itself have caught a non-overlapping animation
-            // frame. Confirm apparent ties instead of manufacturing depth.
-            let initial = verifyFrames ? [:] : weights()
-            let result: [WindowTarget: CGFloat]
-            if initial.isEmpty || !targets.isSubset(of: frames.keys) {
-                frames.merge(Self.ownerFrames(targets)) { _, actual in actual }
-                result = weights()
-            } else {
-                result = initial
-            }
-            let confirmed = frames
-            DispatchQueue.main.async { [weak self] in
-                guard let self, participants[id] == targets else { return }
-                for target in targets { self.originalFrames[target] = confirmed[target] }
-                blends[id] = result
-            }
+            guard let self, participants[id] == targets else { return }
+            for target in targets { self.originalFrames[target] = frames[target] }
+            blends[id] = weights
         }
+    }
+
+    nonisolated static func resolve(
+        ordered: [WindowTarget], screen: CGRect, original: [WindowTarget: CGRect], verify: Bool,
+        read: @Sendable (Set<WindowTarget>) -> [WindowTarget: CGRect]
+    ) async -> ([WindowTarget: CGRect], [WindowTarget: CGFloat]) {
+        var frames = original
+        func weights() -> [WindowTarget: CGFloat] {
+            let stack = ordered.compactMap { target in frames[target].map { (target, $0) } }
+            return MissionGeometry.wallpaperWeights(stack: stack, screen: screen)
+        }
+        // A pre-entry poll can capture non-overlapping thumbnails during reversal.
+        let targets = Set(ordered)
+        if !verify, targets.isSubset(of: frames.keys) {
+            let initial = weights()
+            if !initial.isEmpty { return (frames, initial) }
+        }
+        let actual = read(targets)
+        frames.merge(actual) { _, new in new }
+        let result = weights()
+        // One AX timeout must not freeze an apparent tie for the whole session.
+        // Only retry missing owners, never a confirmed tie or our own settings.
+        let missing = targets.subtracting(actual.keys).filter { $0.pid != getpid() }
+        guard result.isEmpty, !missing.isEmpty else { return (frames, result) }
+        try? await Task.sleep(for: .milliseconds(60))
+        frames.merge(read(missing)) { _, new in new }
+        return (frames, weights())
     }
 
     init(stack: [(target: WindowTarget, frame: CGRect)], liveOrder: [WindowTarget], front: WindowTarget?,

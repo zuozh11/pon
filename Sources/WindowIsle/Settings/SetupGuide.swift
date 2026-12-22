@@ -35,8 +35,14 @@ struct SetupGuide: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var identity = false
+    @State private var reviewedDesktop = false
+    @State private var seenConflicts: Set<DesktopSettings.Conflict> = []
     private var flow: SetupFlow { model.flow }
     private var step: SetupStep { flow.step }
+    private var dragOptions: Preferences {
+        settings.options.dragModifiers.isEmpty ? Preferences() : settings.options
+    }
+
     private var motion: Bool { settings.options.animate && !reduced && still == nil }
     private var reconnect: Bool { step == .input && flow.snapshot.service == .reconnecting }
     private var confirmed: Bool { flow.phase == .confirmed }
@@ -94,7 +100,7 @@ struct SetupGuide: View {
             case .conflict: return L10n.text("settings.setup.conflict.note")
             default:
                 return settings.options.canSnapFromCenter
-                    ? L10n.text("settings.setup.ready.tip")
+                    ? L10n.text("settings.setup.ready.tip", dragOptions.studioDragKeys)
                     : L10n.text("settings.setup.ready.note", L10n.brand)
             }
         }
@@ -103,30 +109,31 @@ struct SetupGuide: View {
     var body: some View {
         VStack(spacing: 0) {
             header.frame(height: 47)
-            SetupIllustration(
-                step: step, play: model.play && motion && canDemonstrate,
-                still: still, enabled: settings.options.animate && !reduced && canDemonstrate
-            ).frame(width: 456, height: 202)
-            VStack(spacing: 0) {
-                Text(title).font(.system(size: 25, weight: .bold, design: .rounded))
-                    .accessibilityAddTraits(.isHeader).padding(.top, 19)
-                Text(detail).font(.system(size: 13.5)).foregroundStyle(.primary.opacity(0.78))
-                    .multilineTextAlignment(.center).lineSpacing(3)
-                    .frame(width: 438, height: 44).fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 3)
-                Spacer(minLength: 6)
-                if step == .ready {
-                    summary
-                } else {
-                    permission
+            let conflicts = settings.desktop.relevant(to: settings.options)
+            if step == .ready && active && !preparing && !reviewedDesktop
+                && (!conflicts.isEmpty || !seenConflicts.isEmpty) {
+                VStack(spacing: 16) {
+                    Text(L10n.text("settings.desktop.title"))
+                        .font(.system(size: 25, weight: .bold, design: .rounded))
+                        .accessibilityAddTraits(.isHeader)
+                    ScrollView {
+                        Surface { DesktopCompatibility(settings: settings, reviewed: seenConflicts) }
+                            .padding(1)
+                    }
+                    Button { reviewedDesktop = true } label: {
+                        Text(L10n.text("settings.desktop.continue"))
+                            .frame(maxWidth: .infinity).frame(height: 42).contentShape(Rectangle())
+                    }
+                    .buttonStyle(SetupButton(primary: true))
+                    .keyboardShortcut(.defaultAction)
                 }
-                Spacer(minLength: 12)
-                footer
+                .frame(width: 456)
+                .padding(.bottom, 25)
+                .onAppear { seenConflicts.formUnion(conflicts) }
+                .onChange(of: conflicts) { seenConflicts.formUnion($0) }
+            } else {
+                guideContent
             }
-            .frame(width: 456)
-            .id(step)
-            .transition(motion ? .opacity.combined(with: .offset(y: 5)) : .identity)
-            .padding(.bottom, 25)
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .background(Color(white: scheme == .dark ? 0.138 : 0.985))
@@ -135,10 +142,38 @@ struct SetupGuide: View {
         .tint(Tint.pull.control(scheme))
     }
 
+    @ViewBuilder private var guideContent: some View {
+        SetupIllustration(
+            step: step, play: model.play && motion && canDemonstrate,
+            still: still, enabled: settings.options.animate && !reduced && canDemonstrate,
+            keycaps: dragOptions.studioKeycaps
+        ).frame(width: 456, height: 202)
+        VStack(spacing: 0) {
+            Text(title).font(.system(size: 25, weight: .bold, design: .rounded))
+                .accessibilityAddTraits(.isHeader).padding(.top, 19)
+            Text(detail).font(.system(size: 13.5)).foregroundStyle(.primary.opacity(0.78))
+                .multilineTextAlignment(.center).lineSpacing(3)
+                .frame(width: 438, height: 44).fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 3)
+            Spacer(minLength: 6)
+            if step == .ready {
+                summary
+            } else {
+                permission
+            }
+            Spacer(minLength: 12)
+            footer
+        }
+        .frame(width: 456)
+        .id(step)
+        .transition(motion ? .opacity.combined(with: .offset(y: 5)) : .identity)
+        .padding(.bottom, 25)
+    }
+
     private var header: some View {
         ZStack {
             HStack(spacing: 5) {
-                Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 25, height: 25)
+                Image(nsImage: UI.smallIcon).frame(width: 25, height: 25)
                 Text(L10n.brand).font(.system(size: 15, weight: .bold, design: .rounded))
             }.accessibilityElement(children: .combine)
             HStack(spacing: 11) {
@@ -179,7 +214,7 @@ struct SetupGuide: View {
     private var permission: some View {
         let granted = flow.granted(step)
         return HStack(spacing: 13) {
-            Image(nsImage: UI.icon).resizable().interpolation(.high).frame(width: 42, height: 42)
+            Image(nsImage: UI.guideIcon).frame(width: 42, height: 42)
                 .overlay(SetupDragSource(activity: { _ in }))
                 .accessibilityLabel(L10n.text("settings.setup.dragTitle", L10n.brand))
                 .accessibilityHidden(granted || reconnect)
@@ -224,7 +259,7 @@ struct SetupGuide: View {
                     Toggle(
                         L10n.text("settings.general.login"),
                         isOn: .init(get: { settings.login }, set: settings.setLogin)
-                    ).toggleStyle(.checkbox).font(.system(size: 12.5))
+                    ).toggleStyle(.switch).controlSize(.small).font(.system(size: 12.5))
                     if settings.loginPending || settings.loginError != nil {
                         Button(L10n.text("settings.general.login.open")) {
                             SMAppService.openSystemSettingsLoginItems()
@@ -365,6 +400,7 @@ struct SetupIllustration: View {
     let play: Bool
     let still: Double?
     let enabled: Bool
+    var keycaps = Preferences().studioKeycaps
     @State private var phase = 0.0
     @State private var replay = 0
 
@@ -378,8 +414,8 @@ struct SetupIllustration: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            SetupArtwork(scene: scene, phase: still ?? (play ? phase : 1), title: step.pane)
+        ZStack(alignment: step == .ready ? .topTrailing : .bottomTrailing) {
+            SetupArtwork(scene: scene, phase: still ?? (play ? phase : 1), title: step.pane, keycaps: keycaps)
             HStack(spacing: 4) {
                 Text(L10n.text("settings.setup.demo"))
                     .font(.system(size: 10.5, weight: .medium))

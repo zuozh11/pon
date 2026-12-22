@@ -13,16 +13,12 @@ struct Render {
     let end: Double
 
     init(_ name: String) {
-        end = name == "shake-layout" ? 1.10 : 1
+        end = 1
         switch name {
         case "pair-windows":
             kind = .partner
             captions = ["按住 ⌃，从窗口中央拖到边缘", "别松手，按 Tab 选同屏搭档", "松开鼠标，两窗一起就位"]
             changes = [0.45, 0.745]
-        case "shake-layout":
-            kind = .shake
-            captions = ["拖住标题栏，左右轻摇", "滑到左边的格子，松手", "只剩一格一窗，自动补齐"]
-            changes = [0.49, 0.90]
         case "resize-together":
             kind = .divider
             captions = ["把指针移到两窗接缝中间", "拖动白条", "两扇窗同步调整大小"]

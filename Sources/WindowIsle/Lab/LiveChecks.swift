@@ -68,7 +68,7 @@
         func run() async -> Bool {
             let activity = ProcessInfo.processInfo.beginActivity(
                 options: [.userInitiatedAllowingIdleSystemSleep],
-                reason: "Pull integration checks")
+                reason: "\(L10n.brand) integration checks")
             defer { ProcessInfo.processInfo.endActivity(activity) }
             Diagnostics.preflight()
             let argv = CommandLine.arguments
@@ -94,7 +94,7 @@
                         && !$0.isTerminated
                 })
             else {
-                print("Please quit the installed Pull before testing global input.")
+                print("Please quit the installed \(L10n.brand) before testing global input.")
                 return false
             }
             let isolated = argv.contains("--isolate") ? LegacySession() : nil
@@ -146,7 +146,7 @@
                 } else if argv.contains("--multi") {
                     await verifyMultiple(first, second)
                 } else if argv.contains("--interface") {
-                    await verifyInterface(first, second, display: screen.displayID)
+                    await verifyInterface(first, second)
                 } else if argv.contains("--overview-actions") {
                     await verifyOverviewActions(notes, canvas)
                 } else if argv.contains("--system-input") {
@@ -191,10 +191,10 @@
             return hub.drag.handle(type, event, post: post)
         }
 
-        func shake(at point: CGPoint) {
-            for dx: CGFloat in [24, -24, 0] {
-                send(.leftMouseDragged, CGPoint(x: point.x + dx, y: point.y))
-            }
+        func openPresets() async -> Island? {
+            guard let shelf = hub.tiling.activeShelf else { return nil }
+            send(.leftMouseDragged, shelf.entrance.center)
+            return shelf.island
         }
 
         private func mouseChecks(_ first: Window, _ second: Window) async {
@@ -204,7 +204,6 @@
             }
             otherTarget.focus(second.element)
             check(await within { SystemWindow.frontmost() == otherTarget }, "Control-click starts in background")
-            check(!hub.tiling.choosePartner(reverse: false), "no partner shortcut outside a drag")
             let enhanced = attribute(SystemWindow.application(first.pid), "AXEnhancedUserInterface") as? Bool
             check(send(.leftMouseDown, center, []), "ordinary click passes")
             var click = 0
@@ -253,6 +252,8 @@
             send(.leftMouseDown, center)
             let leftEdge = CGPoint(x: full.minX + 1, y: full.midY)
             send(.leftMouseDragged, leftEdge)
+            check(!hub.tiling.previewing, "edge crossing is unarmed")
+            await pause(255)
             check(hub.tiling.previewing, "Control-center at edge offers snap")
             let t = now
             send(.leftMouseUp, leftEdge)
@@ -276,12 +277,11 @@
             await pause(50)
             send(.leftMouseDown, center)
             send(.leftMouseDragged, change)
-            shake(at: change)
-            let near = Island.near(change, in: area)
-            let cell = near.cells[0].rect
+            guard let near = await openPresets() else { return check(false, "missing preset trigger") }
+            let cell = near.cells[1].rect.applying(.init(scaleX: near.scale, y: near.scale))
             let quick = CGPoint(x: near.frame.minX + cell.midX, y: near.frame.minY + cell.midY)
             send(.leftMouseDragged, quick)
-            check(hub.tiling.previewing, "shake brings up a nearby island")
+            check(hub.tiling.previewing, "presets bring up a nearby island")
             send(.leftMouseUp, quick)
             let both = await within(1800) { first.frame == left && second.frame == right }
             check(both, "one remaining candidate fills the last slot")
@@ -294,9 +294,8 @@
             await pause(60)
             send(.leftMouseDown, center)
             send(.leftMouseDragged, change)
-            shake(at: change)
-            let model = Island.near(change, in: area)
-            let slot = model.cells[4].rect
+            guard let model = await openPresets() else { return check(false, "missing preset trigger") }
+            let slot = model.cells[5].rect.applying(.init(scaleX: model.scale, y: model.scale))
             let location = CGPoint(x: model.frame.minX + slot.midX, y: model.frame.minY + slot.midY)
             send(.leftMouseDragged, location)
             send(.leftMouseUp, location)
@@ -320,30 +319,16 @@
             check(escape && first.frame == start, "Escape cancels in-flight Control movement")
             send(.leftMouseDown, center)
             send(.leftMouseDragged, change)
-            check(!hub.tiling.choosePartner(reverse: false), "Tab stays native away from edge")
             send(.leftMouseDragged, leftEdge)
             let focus = SystemWindow.frontmost()
-            let canPreview = hub.tiling.choosePartner(reverse: false)
-            await pause(95)
-            check(
-                canPreview && second.frame == other && SystemWindow.frontmost() == focus,
-                "Tab previews a partner without activation")
+            await pause(255)
+            check(second.frame == other && SystemWindow.frontmost() == focus, "edge preview leaves neighbors alone")
             send(.leftMouseUp, leftEdge)
-            check(await within { first.frame == left && second.frame == right }, "paired drop lays out both")
+            check(await within { first.frame == left && second.frame == other }, "edge drop only tiles the source")
+            second.apply(right)
             let ready = await within { first.target?.currentFrame == left && second.target?.currentFrame == right }
             check(ready, "server reached paired target")
-            settings.options.linkedControlResize = true
-            hub.tiling.sync()
-            let grip = CGPoint(x: left.maxX - 45, y: left.midY)
-            let to = CGPoint(x: grip.x + 86, y: grip.y)
-            send(.leftMouseDown, grip)
-            send(.leftMouseDragged, to)
-            let linked = hub.tiling.divider.controlled
-            send(.leftMouseUp, to)
-            let resized = SplitSeam(left, right)!.moved(by: 86)
-            let joined = await within { first.frame == resized.first && second.frame == resized.second }
-            check(linked && joined, "Control-edge linked two actual windows and preserved the gap")
-            if linked && joined {
+            if ready {
                 let placement = hub.tiling.placement
                 if let target = first.target {
                     await pause(140)
@@ -352,32 +337,29 @@
                     let filled = await within { first.frame == full && target.currentFrame == full }
                     placement.perform(.solo, on: target)
                     let restored = await within {
-                        first.frame == resized.first && target.currentFrame == resized.first
+                        first.frame == left && target.currentFrame == left
                     }
-                    check(filled && restored, "solo toggle restores adjusted ratio")
+                    check(filled && restored, "solo toggle restores tiled window")
                     if filled && restored {
                         placement.undo()
                         _ = await within { first.frame == full && target.currentFrame == full }
                         placement.undo()
-                        _ = await within { first.frame == resized.first && target.currentFrame == resized.first }
+                        _ = await within { first.frame == left && target.currentFrame == left }
                     }
                 }
-                placement.undo()
-                _ = await within { first.target?.currentFrame == left && second.target?.currentFrame == right }
             }
+            second.apply(other)
             hub.tiling.placement.undo()
-            await pause(120)
-            check(first.frame == start && second.frame == other, "paired drop group undo")
+            check(await within { first.frame == start && second.frame == other }, "edge drop undo")
             first.apply(left)
             second.apply(right)
             _ = await within { first.target?.currentFrame == left && second.target?.currentFrame == right }
             send(.leftMouseDown, left.center)
             send(.leftMouseDragged, right.center)
-            check(!hub.tiling.previewing, "swap waits for a dwell")
-            let offered = await within { hub.tiling.previewing && hub.tiling.hud.preview.alphaValue > 0 }
+            await pause(330)
             send(.leftMouseUp, right.center)
             let exchanged = await within { first.frame == right && second.frame == left }
-            check(offered && exchanged, "Control-center swap preserves each slot")
+            check(exchanged, "held Control-center swap preserves each slot")
             first.apply(start)
             second.apply(other)
             await pause(180)
@@ -407,7 +389,7 @@
                 await pause(360)
                 check(
                     !hub.tiling.previewing && second.frame == right && b.currentFrame == right,
-                    "fast passive release leaves the destination untouched")
+                    "fast passive release does not swap")
                 first.apply(start)
                 second.apply(other)
                 await pause(100)
@@ -460,25 +442,11 @@
             _ = key(48)
             let ready = await within(2400) { switcher.navigating }
             await pause(350)
-            let pair = key(Direction.right.rawValue, flags: [.maskCommand, .maskNumericPad, .maskSecondaryFn])
-            await pause(125)
+            let taken = key(Direction.right.rawValue, flags: [.maskCommand, .maskNumericPad, .maskSecondaryFn])
             switcher.released([], now: now)
-            let mark = now
             let confirmed = await within(2500) { !switcher.switching }
-            print(
-                "After exit: \(Int((now-mark)*1000))ms geometry=\(String(describing: NSScreen.screens.first.map { flip($0.visibleFrame) })) before=\(area) AX=\(String(describing: canvas.axElement()?.frame))"
-            )
-            await pause(260)
-            let exact = await within(1200) {
-                notes.currentFrame == Tile.left.frame(area) && canvas.currentFrame == Tile.right.frame(area)
-                    && notes.axElement()?.frame == Tile.left.frame(area)
-                    && canvas.axElement()?.frame == Tile.right.frame(area)
-            }
-            check(
-                ready && pair && confirmed && exact,
-                "Mission Control → pair \(settings.recentAction ?? "") actual=\(String(describing: notes.currentFrame)), \(String(describing: canvas.currentFrame))"
-            )
-            check(SystemWindow.frontmost() == canvas, "selected partner has focus")
+            check(ready && !taken && confirmed, "Mission Control does not intercept arrow keys")
+            check(SystemWindow.frontmost() == canvas, "selected window has focus")
         }
     }
 #endif
@@ -585,11 +553,11 @@
                 await pause(36)
             }
 
-            func postShake(at point: CGPoint) async {
-                for dx: CGFloat in [24, -24, 0] {
-                    pointer(.leftMouseDragged, CGPoint(x: point.x + dx, y: point.y), .maskControl)
-                    await pause(35)
-                }
+            func postPresets() async -> Island? {
+                guard let shelf = hub.tiling.activeShelf else { return nil }
+                pointer(.leftMouseDragged, shelf.entrance.center, .maskControl)
+                await pause(45)
+                return shelf.island
             }
             func beginDrag(_ point: CGPoint) async -> Bool {
                 guard verified(point) else { return false }
@@ -837,8 +805,7 @@
                     let next = CGPoint(x: p.x + 55, y: p.y + 25)
                     pointer(.leftMouseDragged, next, .maskControl)
                     await pause(28)
-                    await postShake(at: next)
-                    pointer(.leftMouseDragged, CGPoint(x: p.x - 125, y: p.y + 92), .maskControl)
+                    _ = await postPresets()
                     await pause(24)
                     let active = hub.drag.active
                     let seen = hub.tiling.previewing
@@ -927,37 +894,26 @@
             await endDrag(q)
             check(!hub.drag.active && noteCounts().1 == originalClicks.1 + 1, "no stray click after movement")
             guard await reset(), await beginDrag(p) else {
-                check(false, "posted pair press")
+                check(false, "posted edge press")
                 return
             }
             let edge = CGPoint(x: full.minX + 1, y: full.midY)
             pointer(.leftMouseDragged, edge, .maskControl)
-            await pause(140)
+            await pause(270)
             check(hub.tiling.previewing, "posted center drag has active edge preview")
-            if hub.drag.active {
-                key(48, true, .maskControl)
-                key(48, false, .maskControl)
-                await pause(130)
-            }
             await endDrag(edge)
-            let both = await within(1300) {
-                first.frame == Tile.left.frame(area) && second.frame == Tile.right.frame(area)
-            }
-            check(
-                both,
-                "real event tap Control drag, Tab, paired release a=\(String(describing: first.frame)) b=\(String(describing: second.frame))"
-            )
+            let placed = await within(1300) { first.frame == Tile.left.frame(area) && second.frame == other }
+            check(placed, "edge drop tiles just the dragged window")
             guard await reset(), await beginDrag(p) else {
-                check(false, "posted shake press")
+                check(false, "posted presets press")
                 return
             }
             pointer(.leftMouseDragged, q, .maskControl)
             await pause(60)
-            await postShake(at: q)
+            guard let model = await postPresets() else { await endDrag(q); return check(false, "missing presets") }
             await pause(110)
-            check(hub.tiling.previewing, "posted shake opens the local island")
-            let model = Island.near(q, in: area)
-            let c = model.cells[0].rect.center
+            check(hub.tiling.previewing, "posted presets open the local island")
+            let c = model.cells[1].rect.applying(.init(scaleX: model.scale, y: model.scale)).center
             let islandPoint = CGPoint(x: model.frame.minX + c.x, y: model.frame.minY + c.y)
             pointer(.leftMouseDragged, islandPoint, .maskControl)
             await pause(60)
@@ -967,11 +923,10 @@
             }
             check(
                 islandPlaced,
-                "posted shake drop and auto-fill a=\(String(describing: first.frame)) b=\(String(describing: second.frame)) companion=\(hub.tiling.companion.active)"
+                "posted presets drop and auto-fill a=\(String(describing: first.frame)) b=\(String(describing: second.frame)) companion=\(hub.tiling.companion.active)"
             )
             if CommandLine.arguments.contains("--stress-chords") {
-                // Queue drag, key and release within a single paint interval. The
-                // gesture key must not arrive after the mouse-up it preceded.
+                // Tab must not pick another window while dragging to a screen edge.
                 var matched = 0
                 for i in 0..<24 {
                     guard await reset(), await beginDrag(p) else {
@@ -979,6 +934,7 @@
                         return
                     }
                     pointer(.leftMouseDragged, edge, .maskControl)
+                    await pause(255)
                     key(48, true, .maskControl)
                     key(48, false, .maskControl)
                     pointer(.leftMouseUp, edge, .maskControl)
@@ -986,7 +942,7 @@
                     await pause(48)
                     await control(false)
                     if await within(
-                        1100, { first.frame == Tile.left.frame(area) && second.frame == Tile.right.frame(area) })
+                        1100, { first.frame == Tile.left.frame(area) && second.frame == other })
                     {
                         matched += 1
                     } else {
@@ -998,7 +954,7 @@
                 check(matched == 24, "\(matched)/24 back-to-back drag + Tab + release")
                 return
             }
-            if CommandLine.arguments.contains("--stress-shake") {
+            if CommandLine.arguments.contains("--stress-presets") {
                 for i in 0..<30 {
                     guard await reset(), await beginDrag(p) else {
                         check(false, "cycle start")
@@ -1006,7 +962,7 @@
                     }
                     pointer(.leftMouseDragged, q, .maskControl)
                     await pause(60)
-                    await postShake(at: q)
+                    _ = await postPresets()
                     await pause(110)
                     pointer(.leftMouseDragged, islandPoint, .maskControl)
                     await pause(56 + (i % 13))
@@ -1049,7 +1005,7 @@
                 pointer(.leftMouseDragged, CGPoint(x: x, y: y))
                 await pause(18)
             }
-            await pause(90)
+            await pause(300)
             let observed = hub.tiling.previewing
             pointer(.leftMouseUp, edge)
             let nativePlaced = await within(1400) { first.frame == Tile.left.frame(area) }
@@ -1119,17 +1075,9 @@
             let held = await within(1300) { hub.mission.navigating && OverviewSnapshot.isPresent() }
             await pause(420)
             check(held && hub.mission.navigating, "Tab-up keeps real Command hold in native overview")
-            if held {
-                key(124, true, [.maskCommand, .maskNumericPad, .maskSecondaryFn])
-                key(124, false, [.maskCommand, .maskNumericPad, .maskSecondaryFn])
-                await pause(190)
-            }
             key(55, false)
-            let paired = await within(2400) {
-                !hub.mission.switching && notes.currentFrame == Tile.left.frame(area)
-                    && canvas.currentFrame == Tile.right.frame(area)
-            }
-            check(paired, "posted Command-Tab right arrow and release \(settings.recentAction ?? "")")
+            let exited = await within(2400) { !hub.mission.switching && !OverviewSnapshot.isPresent() }
+            check(exited, "posted Command-Tab exits on release")
             if !OverviewSnapshot.isPresent() { _ = await reset() }
 
             // The divider normally samples only the first pointer movement.

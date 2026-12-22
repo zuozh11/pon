@@ -132,6 +132,36 @@ struct Shortcut: Codable, Hashable, Sendable {
         return keys.filter { flags.contains($0.0) }.map(\.1).joined()
             + (Self.names[code] ?? L10n.text("app.key.unknown", Int(code)))
     }
+
+    // AppKit expects one unshifted character, not the localized label used in Settings.
+    var menuKeyEquivalent: String? {
+        guard isAllowed, let name = Self.names[code] else { return nil }
+        let special: NSEvent.SpecialKey
+        switch code {
+        case 27: return "-"
+        case 36: return "\r"
+        case 39: return "'"
+        case 41: return ";"
+        case 49: return " "
+        case 50: return "`"
+        case 51: special = .backspace
+        case 123: special = .leftArrow
+        case 124: special = .rightArrow
+        case 125: special = .downArrow
+        case 126: special = .upArrow
+        default:
+            if name.first == "F", let number = Int(name.dropFirst()) {
+                return Unicode.Scalar(NSEvent.SpecialKey.f1.rawValue + number - 1).map(String.init)
+            }
+            return name.lowercased()
+        }
+        return Unicode.Scalar(special.rawValue).map(String.init)
+    }
+
+    var menuModifiers: NSEvent.ModifierFlags {
+        NSEvent.ModifierFlags(rawValue: UInt(flags.intersection(Self.modifierMask).rawValue))
+    }
+
     static let names: [UInt16: String] = [
         0: "A", 1: "S", 2: "D", 3: "F", 4: "H", 5: "G", 6: "Z", 7: "X", 8: "C", 9: "V", 11: "B", 12: "Q", 13: "W",
         14: "E", 15: "R", 16: "Y", 17: "T", 18: "1", 19: "2", 20: "3", 21: "4", 22: "6", 23: "5", 24: "=", 25: "9",

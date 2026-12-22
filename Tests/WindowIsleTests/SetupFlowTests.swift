@@ -284,19 +284,12 @@ final class SetupFlowTests: XCTestCase {
         var options = Preferences()
         XCTAssertTrue(options.usesThumbnails)
         options.quickIsland = false
-        XCTAssertTrue(options.usesThumbnails)
-        options.controlSnap = false
         XCTAssertFalse(options.usesThumbnails)
-        options.controlSnap = true
-        options.controlDrag = false
-        XCTAssertFalse(options.usesThumbnails)
-        options.controlDrag = true
         options.edge = false
         XCTAssertFalse(options.usesThumbnails)
         options.quickIsland = true
         XCTAssertTrue(options.usesThumbnails)
         options.companions = false
-        options.partnerTab = false
         XCTAssertFalse(options.usesThumbnails)
         options.companions = true
         options.thumbnails = false
@@ -311,7 +304,6 @@ final class SetupFlowTests: XCTestCase {
         settings.mouseReady = true
         settings.capture = true
         settings.options.companions = false
-        settings.options.partnerTab = false
         let flow = SetupFlow(snapshot: .read(settings))
         XCTAssertTrue(flow.snapshot.capture)
         XCTAssertFalse(flow.snapshot.previewReady)

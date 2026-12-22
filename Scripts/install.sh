@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 # Keep a second installer from replacing the build while its guide is open.
 exec 9>>"${TMPDIR:-/tmp}/local.zuozhi.Pull.install.lock"
 if ! /usr/bin/lockf -s -t 0 9; then
-    echo "另一份 Pull 安装程序仍在运行。" >&2
+    echo "另一份 Pon! 安装程序仍在运行。" >&2
     exit 1
 fi
 action="${1:---install-only}"
@@ -24,7 +24,7 @@ case "$action" in
         ;;
     --switch-signing)
         # Switch only from this Mac's verified original build, and only on explicit request.
-        [[ -x "$dst/Contents/MacOS/Pull" ]] || { echo "请先确认现有 Pull 安装位置。"; exit 1; }
+        [[ -x "$dst/Contents/MacOS/Pull" ]] || { echo "请先确认现有 Pon! 安装位置。"; exit 1; }
         leaf="$(security find-certificate -c 'EdgeIsland Local Signing' -Z | awk '/^SHA-1 hash:/ {print $3}')"
         [[ "$leaf" =~ ^[[:xdigit:]]{40}$ ]] || exit 1
         original="identifier \"local.zuozhi.EdgeIsland\" and certificate leaf = H\"$leaf\""
@@ -55,7 +55,7 @@ check_access() {
     return 1
 }
 if [[ "$action" == --switch-signing ]] && ! check_access "$src"; then
-    echo "新签名需要单独授权。原版 Pull 会继续运行，请跟随权限向导操作。"
+    echo "新签名需要单独授权。原版 Pon! 会继续运行，请跟随权限向导操作。"
     result="$(mktemp)"
     if ! open -n -W --stdout "$result" "$src" --args --prepare-access ||
         ! grep -qx 'Pull-Continue-Installation' "$result"; then
@@ -111,7 +111,7 @@ if [[ -e "$dst" ]]; then
     backup="$(mktemp -d "$folder/$(date '+%Y%m%d-%H%M%S').XXXXXXXX")/Pull.app.saved"
     mv "$dst" "$backup"
     displaced=1
-    echo "前一版 Pull 已保存在 $backup"
+    echo "前一版 Pon! 已保存在 $backup"
 fi
 mv "$next" "$dst"
 installed=1

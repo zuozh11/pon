@@ -5,22 +5,17 @@ final class PickerView: NSView {
         didSet { if tint != oldValue { needsDisplay = true } }
     }
 
-    var sampleMode = false
-    var animated = true
-    var favorites: [SavedLayout.Match] = [] {
+    var shelf: DragShelf? {
         didSet {
-            shelfDirty = true
+            guard oldValue != shelf else { return }
+            actionsDirty = true
             needsDisplay = true
         }
     }
-    var chosen: UUID? {
-        didSet {
-            if oldValue != chosen {
-                shelfDirty = true
-                needsDisplay = true
-            }
-        }
-    }
+    private let actions = IslandUndo()
+    private var actionsDirty = true
+    var sampleMode = false
+    var animated = true
     #if DEBUG || ISLE_LAB
         var sampleTime: CFTimeInterval?
         private var animationTime: CFTimeInterval { sampleTime ?? CACurrentMediaTime() }
@@ -28,11 +23,12 @@ final class PickerView: NSView {
         private var animationTime: CFTimeInterval { CACurrentMediaTime() }
     #endif
     private var clock: Timer?
-    private let stagger = 0.009
-    private let revealDuration = 0.12
+    private let stagger = 0.022
+    private var lead: Double { sampleMode ? 0 : 0.066 }
+    private let revealDuration = 0.2
     private let rippleDuration = 0.31
     private let fadeDuration = 0.072
-    private var revealEnd: Double { began + Double(groups.count - 1) * stagger + revealDuration }
+    private var revealEnd: Double { began + lead + Double(groups.count - 1) * stagger + revealDuration }
     private var began: CFTimeInterval = -1
     private var previous: Int?
     private var departed: CFTimeInterval = -1
@@ -45,8 +41,7 @@ final class PickerView: NSView {
             if model == nil {
                 selection = nil
                 stopFlight()
-                favorites = []
-                chosen = nil
+                needsDisplay = true
             } else if oldValue == nil || model?.nearby != oldValue?.nearby || model?.screen != oldValue?.screen {
                 beginPresentation()
             }
@@ -138,8 +133,6 @@ final class PickerView: NSView {
     private let layouts = CALayer()
     private let groups = Island.layouts.map { _ in CALayer() }
     private let slots = Island.layouts.flatMap { $0 }.map { _ in CAGradientLayer() }
-    private let shelf = CALayer()
-    private var shelfDirty = true
     private let flight = CAShapeLayer()
     private let head = CALayer()
     private let glint = CALayer()
@@ -161,6 +154,7 @@ final class PickerView: NSView {
         scene.addSublayer(stage)
         stage.addSublayer(backdrop)
         stage.addSublayer(layouts)
+        stage.addSublayer(actions.layer)
         backdrop.shadowColor = NSColor.black.cgColor
         backdrop.shadowOffset = .zero
         backdrop.shadowRadius = 8
@@ -180,7 +174,6 @@ final class PickerView: NSView {
                 group.addSublayer(tile)
             }
         }
-        layouts.addSublayer(shelf)
         flight.contentsScale = 2
         flight.shadowRadius = 3
         flight.shadowOffset = .zero
@@ -208,8 +201,8 @@ final class PickerView: NSView {
         guard bounds.width > 0, bounds.height > 0 else { return }
         let time = animationTime
         let size = visualSize ?? bounds.size
-        guard let model else { return }
-        let nativeSize = CGSize(width: 660, height: model.height)
+        let big = model != nil && (sampleMode || size.width > 210)
+        let nativeSize = big ? CGSize(width: model?.width ?? 660, height: model?.height ?? 158) : size
         let sx = size.width / (sampleMode ? 594 : nativeSize.width)
         let sy = size.height / (sampleMode ? 128 : nativeSize.height)
         CATransaction.begin()
@@ -222,29 +215,57 @@ final class PickerView: NSView {
             x: sampleMode ? -33 * sx : (bounds.width - size.width) / 2,
             y: sampleMode ? -16 * sy : 0)
         stage.setAffineTransform(.init(scaleX: sx, y: sy))
+        let changed = lastTint != tint || nativeSize != plateSize
         if nativeSize != plateSize {
             plateSize = nativeSize
-            updatePlate()
+            updatePlate(expanded: big, attached: model?.attached ?? true)
         }
+        layouts.isHidden = !big
+        actions.layer.isHidden = !big || shelf == nil
+        guard big, let model else { return }
         layouts.frame = stage.bounds
-        let changed = lastTint != tint
-        if changed { shelfDirty = true }
+        if let shelf, changed || actionsDirty {
+            actions.update(shelf, tint: tint, scale: window?.backingScaleFactor ?? 2)
+            actionsDirty = false
+        }
+        actions.layer.opacity = began < 0 ? 1 : Float(min(1, max(0, (time - began - lead) / revealDuration)))
         updateGroups(model, time: time, force: changed)
         updateLight(model, time: time)
-        if shelfDirty {
-            shelfDirty = false
-            updateShelf(model)
-        }
         lastTint = tint
     }
 
-    private func updatePlate() {
-        let path = CGPath(
-            roundedRect: CGRect(x: 33, y: 16, width: plateSize.width - 66, height: plateSize.height - 30),
-            cornerWidth: 24, cornerHeight: 24, transform: nil)
+    private func updatePlate(expanded: Bool, attached: Bool) {
+        let left: CGFloat = expanded ? (attached ? 16 : 33) : 6
+        let right = plateSize.width - left
+        let bottom = max(1, plateSize.height - (expanded ? 14 : 2))
+        let radius: CGFloat = expanded ? 18 : min(9, bottom / 2)
+        let path = CGMutablePath()
+        if expanded && !attached {
+            path.addRoundedRect(
+                in: CGRect(x: left, y: 16, width: right - left, height: bottom - 16),
+                cornerWidth: 24, cornerHeight: 24)
+        } else {
+            let lip = min(bottom / 2, 14)
+            path.move(to: .init(x: left - lip, y: 0))
+            path.addCurve(
+                to: .init(x: left, y: lip), control1: .init(x: left - 3, y: 0), control2: .init(x: left, y: 3))
+            path.addLine(to: .init(x: left, y: bottom - radius))
+            path.addCurve(
+                to: .init(x: left + radius, y: bottom), control1: .init(x: left, y: bottom - 3),
+                control2: .init(x: left + 3, y: bottom))
+            path.addLine(to: .init(x: right - radius, y: bottom))
+            path.addCurve(
+                to: .init(x: right, y: bottom - radius), control1: .init(x: right - 3, y: bottom),
+                control2: .init(x: right, y: bottom - 3))
+            path.addLine(to: .init(x: right, y: lip))
+            path.addCurve(
+                to: .init(x: right + lip, y: 0), control1: .init(x: right, y: 3),
+                control2: .init(x: right + 3, y: 0))
+            path.closeSubpath()
+        }
         backdrop.frame = stage.bounds
         backdrop.path = path
-        backdrop.fillColor = NSColor(white: 0.075, alpha: 1).cgColor
+        backdrop.fillColor = NSColor(white: attached ? 0 : 0.075, alpha: 1).cgColor
         backdrop.shadowPath = path
         backdrop.shadowOpacity = sampleMode ? 0 : 0.32
     }
@@ -257,12 +278,12 @@ final class PickerView: NSView {
         let fade = max(0, 1 - (time - departed) / fadeDuration)
         let relight = force || selection != lastSelection || lastDeparture != fading
         for (g, group) in groups.enumerated() {
-            let rect = CGRect(x: 47 + 144 * CGFloat(g), y: model.gridHeight - 126, width: 134, height: 98)
-            let elapsed = time - began - Double(g) * stagger
+            let range = index..<(index + Island.layouts[g].count)
+            let rect = cells[index].rect.union(cells[range.upperBound - 1].rect)
+            let elapsed = time - began - lead - Double(g) * stagger
             let t = began < 0 ? 1 : min(1, max(0, elapsed / revealDuration))
             group.frame = rect.offsetBy(dx: 0, dy: 8 * pow(1 - t, 2))
             group.opacity = Float(1 - pow(1 - t, 3))
-            let range = index..<(index + Island.layouts[g].count)
             let lit = selection.map { range.contains($0) } ?? false
             if relight {
                 group.backgroundColor = NSColor(white: lit ? 0.19 : 0.105, alpha: 1).cgColor
@@ -331,31 +352,6 @@ final class PickerView: NSView {
                 dot.backgroundColor = (i.isMultiple(of: 3) ? mist : NSColor.white).cgColor
             }
         }
-    }
-
-    /// Shelf labels are static between choices. Render at native scale only
-    /// when the set or the selected favorite changes, never during a spring.
-    private func updateShelf(_ model: Island) {
-        guard model.shelfCount > 0, !favorites.isEmpty else {
-            shelf.contents = nil
-            return
-        }
-        let box = CGRect(x: 44, y: model.gridHeight - 18, width: 572, height: 52)
-        guard
-            let context = CGContext(
-                data: nil, width: Int(box.width) * 2, height: Int(box.height) * 2, bitsPerComponent: 8,
-                bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return }
-        context.translateBy(x: -box.minX * 2, y: box.maxY * 2)
-        context.scaleBy(x: 2, y: -2)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
-        drawFavorites(model)
-        NSGraphicsContext.restoreGraphicsState()
-        shelf.frame = box
-        shelf.contentsScale = 2
-        shelf.contents = context.makeImage()
     }
 
     #if DEBUG || ISLE_LAB

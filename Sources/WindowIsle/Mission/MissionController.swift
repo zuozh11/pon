@@ -9,8 +9,9 @@ final class MissionController {
         var gesture: SwitchGesture
         var phase: Phase = .pending
         var checked = false
+        var helperDeadline: CFTimeInterval?
+        var aliases: [WindowTarget: WindowTarget] = [:]
         var display: CGDirectDisplayID = 0
-        var area = CGRect.zero
         var lastConfirmed: WindowTarget?
         var resumeAnchor: WindowTarget?
         var source: WindowTarget?
@@ -42,7 +43,6 @@ final class MissionController {
         var focusDeadline: CFTimeInterval = 0
         var checkAt: CFTimeInterval = 0
         var focusRetry = false
-        var needsPair = false
         var activationTarget: WindowTarget?
         var endMessage: String?
 
@@ -53,7 +53,6 @@ final class MissionController {
     }
 
     private let settings: Settings
-    private let placement: Placement
     private var options: Preferences { settings.options }
     let focus = FocusTracker()
     let actions: OverviewActions
@@ -69,9 +68,12 @@ final class MissionController {
     var began: (() -> Void)?
     var visibilityChanged: (() -> Void)?
 
-    init(_ settings: Settings, placement: Placement) {
+    private let stageManagerEnabled: () -> Bool
+
+    init(_ settings: Settings, placement: Placement,
+         stageManagerEnabled: @escaping () -> Bool = { DesktopSettings.stageManagerEnabled }) {
+        self.stageManagerEnabled = stageManagerEnabled
         self.settings = settings
-        self.placement = placement
         actions = OverviewActions(settings)
         placement.recents = { [weak self] in self?.focus.history ?? [] }
     }
@@ -81,6 +83,11 @@ final class MissionController {
     private var desktopValidUntil: CFTimeInterval = 0
     private var returningUntil: CFTimeInterval = 0
     private var desktopStack: [(target: WindowTarget, frame: CGRect)] = []
+    enum EntrySignal {
+        case childCount, expose, display
+        func protectsShortcut(retrying: Bool) -> Bool { self == .expose && retrying }
+    }
+    private var entrySignal: EntrySignal?
     private var entryRetry: Timer?
     private var entryProbe: Timer?
     private var managerProbe: (pid: pid_t, root: AXUIElement)?
@@ -91,6 +98,7 @@ final class MissionController {
         entryProbe?.invalidate()
         entryProbe = nil
         managerProbe = nil
+        guard options.hasOverview else { return }
         if options.appIcons, let manager = NSRunningApplication.runningApplications(
             withBundleIdentifier: "com.apple.WindowManager"
         ).first {
@@ -113,12 +121,12 @@ final class MissionController {
                 var count = 0
                 guard AXUIElementGetAttributeValueCount(root, kAXChildrenAttribute as CFString, &count) == .success
                 else { return }
-                if count > 0 && !hadChildren { self.overviewAnnounced() }
+                if count > 0 && !hadChildren { self.overviewAnnounced(.childCount) }
                 hadChildren = count > 0
             }
             entryProbe?.tolerance = 0.015
         }
-        guard options.hasOverview, overviewObservers.isEmpty else { return }
+        guard overviewObservers.isEmpty else { return }
         // Both system owners can announce native entry. Always verify mc.display
         // before joining, and keep the normal health check for unsupported systems.
         for bundle in OverviewSnapshot.owners {
@@ -128,7 +136,7 @@ final class MissionController {
             guard AXObserverCreate(pid, { _, _, _, context in
                 guard let context else { return }
                 let controller = Unmanaged<MissionController>.fromOpaque(context).takeUnretainedValue()
-                MainActor.assumeIsolated { controller.overviewAnnounced() }
+                MainActor.assumeIsolated { controller.overviewAnnounced(.expose) }
             }, &observer) == .success, let observer,
                 AXObserverAddNotification(
                     observer, SystemWindow.application(pid, timeout: 0.025), "AXExposeShowAllWindows" as CFString,
@@ -139,8 +147,11 @@ final class MissionController {
         }
     }
 
-    private func overviewAnnounced() {
+    private func overviewAnnounced(_ signal: EntrySignal) {
         guard settings.running, !switching, !showing, cleanup == nil else { return }
+        // A child count edge alone does not identify Mission Control.
+        if signal == .childCount && entryRetry?.isValid == true { return health(announced: true) }
+        entrySignal = signal
         health(announced: true)
         if !switching && !showing { retryNativeEntry() }
     }
@@ -218,6 +229,7 @@ final class MissionController {
         } else if let active {
             restorePointer(active)
         }
+        entrySignal = nil
         runs.removeAll()
         worker?.invalidate()
         worker = nil
@@ -226,7 +238,7 @@ final class MissionController {
         actions.stop()
     }
 
-    func health(announced: Bool = false) {
+    func health(announced: Bool = false, sampleDesktop: Bool = true) {
         guard cleanup == nil else { return }
         if SystemWindow.secureInput {
             desktopStack = []
@@ -235,13 +247,15 @@ final class MissionController {
         }
         if !switching && !showing {
             focus.health()
-            guard options.overviewNavigation || options.appIcons || options.closeControls else { return }
+            guard options.hasOverview else { return }
             guard let snapshot = OverviewSnapshot.readNative() else {
                 // Native entry can be announced before mc.display exists. Never
                 // overwrite the desktop order with a transition frame on retry.
-                if options.overviewNavigation, !announced, entryRetry?.isValid != true {
+                if sampleDesktop, !announced, entryRetry?.isValid != true {
                     let stack = WindowTarget.visible(including: SettingsWindow.visibleTarget)
                     if !stack.isEmpty {
+                        let checked = FixedHelpers.inspect(stack)
+                        focus.normalize(checked.aliases)
                         desktopFocus = focus.history.first
                         desktopStack = stack
                         desktopValidUntil = CACurrentMediaTime() + 1
@@ -249,15 +263,21 @@ final class MissionController {
                 }
                 return
             }
+            // Once even a shell appeared, its disappearance can mean a real exit.
+            entrySignal = .display
             // A display shell is not a usable overview. Keep probing without
             // consuming the desktop snapshot or starting an empty session.
+            if !snapshot.pendingHelpers.isEmpty, entryRetry?.isValid != true {
+                retryNativeEntry()
+                return
+            }
             guard !snapshot.items.isEmpty else {
                 if !announced && entryRetry?.isValid != true { retryNativeEntry() }
                 return
             }
             entryRetry?.invalidate()
             entryRetry = nil
-            if options.overviewNavigation, SystemWindow.supportsNumbers, let screen = NSScreen.at(MainLoop.pointer) {
+            if SystemWindow.supportsNumbers, let screen = NSScreen.at(MainLoop.pointer) {
                 // Join the system overview in place. Leave the cursor and native selection alone.
                 let now = CACurrentMediaTime()
                 let run = Run(gesture: SwitchGesture(at: now, delay: 0, reverse: false, external: true))
@@ -266,7 +286,7 @@ final class MissionController {
                 run.engine = snapshot.process
                 run.mouse = true
                 run.originalPoint = MainLoop.pointer
-                captureEntry(run, screen: screen, overview: true)
+                captureEntry(run, screen: screen, overview: true, checked: FixedHelpers.inspect(snapshot.stack))
                 runs.append(run)
                 overview(run, now: now, initial: snapshot)
             } else {
@@ -293,16 +313,22 @@ final class MissionController {
     }
 
     func key(_ code: UInt16, flags: CGEventFlags, repeated: Bool, now: CFTimeInterval) -> Bool {
-        guard options.overviewKeyNavigation || options.appIcons || options.closeControls || options.quitShortcut
-        else { return false }
+        guard options.hasOverview else { return false }
+        // Give macOS the original key down, including reverse cycling. There is no
+        // safe way to give back a short press after swallowing it to time a hold.
+        if code == 48, SwitchGesture.accepts(flags), stageManagerEnabled() {
+            if active?.gesture.external == false { cancelAll() }
+            return false
+        }
         if actions.shortcut(
             code, flags: flags, repeated: repeated,
-            knownVisible: showing || active?.phase == .opening)
+            knownVisible: showing || active?.phase == .opening
+                || entrySignal?.protectsShortcut(retrying: entryRetry?.isValid == true) == true,
+            closing: active?.phase == .closing)
         {
             return true
         }
-        guard options.overviewKeyNavigation, cleanup == nil else { return false }
-        if !options.commandTab && flags.contains(.maskCommand) { return false }
+        guard cleanup == nil else { return false }
         let accepts = SwitchGesture.accepts(flags)
         let reverse = flags.contains(.maskShift)
         if let tail = runs.last, !tail.gesture.cancelled, !tail.gesture.released {
@@ -329,7 +355,6 @@ final class MissionController {
                         tail.mouse = false
                         if let display = NSScreen.at(MainLoop.pointer) {
                             tail.display = display.displayID
-                            tail.area = flip(display.visibleFrame)
                         }
                         tail.ordered = []
                         tail.previous = []
@@ -346,21 +371,13 @@ final class MissionController {
                 }
                 return true
             }
-            if options.arrowPair, case .pair(let direction) = input {
-                if tail.gesture.external && !tail.hasSelection { return false }
-                if !repeated {
-                    tail.gesture.pair(direction)
-                    wake()
-                }
-                return true
-            }
             if tail.phase == .pending && !tail.gesture.isLong(now) {
                 tail.gesture.cancel()
                 wake()
             }
             return false
         }
-        guard options.commandTab, accepts && code == 48, !repeated, SystemWindow.supportsNumbers else { return false }
+        guard accepts && code == 48, !repeated, SystemWindow.supportsNumbers else { return false }
         if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
             pid != getpid(), options.excludes(pid)
         {
@@ -391,7 +408,6 @@ final class MissionController {
         run.hoverRefresh = nil
         if let screen = NSScreen.at(point), screen.displayID != run.display {
             run.display = screen.displayID
-            run.area = flip(screen.visibleFrame)
         }
     }
 
@@ -439,6 +455,11 @@ final class MissionController {
             }
             return
         }
+        // A queued switch may outlive the desktop configuration that admitted it.
+        if !run.gesture.external && !run.gesture.cancelled && stageManagerEnabled() {
+            runs = [run]
+            run.gesture.cancel()
+        }
         if SystemWindow.secureInput { run.gesture.cancel() }
         if run.gesture.external && run.gesture.cancelled {
             return finish(L10n.text("app.mission.canceled"), dropQueue: true, fadeWallpaper: !SystemWindow.secureInput)
@@ -455,7 +476,7 @@ final class MissionController {
         }
         switch run.phase {
         case .pending:
-            let ready = run.gesture.released || run.gesture.isLong(now) || run.gesture.pair != nil
+            let ready = run.gesture.released || run.gesture.isLong(now)
             if !run.checked || ready {
                 run.checked = true
                 if OverviewSnapshot.isPresent() {
@@ -471,18 +492,20 @@ final class MissionController {
         }
     }
 
-    private func captureEntry(_ run: Run, screen display: NSScreen, overview: Bool) {
+    private func captureEntry(_ run: Run, screen display: NSScreen, overview: Bool, checked: FixedHelpers) {
         run.display = display.displayID
-        run.area = flip(display.visibleFrame)
         let local = SettingsWindow.visibleTarget
-        let live = WindowTarget.visible(including: local)
+        let live = checked.windows
+        run.aliases = checked.aliases
+        focus.normalize(checked.aliases)
+        let desktop = run.gesture.external ? WindowTarget.withoutFixedHelpers(desktopStack) : live
         // Focus can change independently of the desktop geometry. Keep the
         // original bounds across entry methods, but never reuse a stale focus order.
         let now = CACurrentMediaTime()
         let fresh = now <= desktopValidUntil && !desktopStack.isEmpty
         let sameFocus = desktopFocus == focus.history.first
-        let useDesktop = run.gesture.external && fresh && sameFocus && desktopStack.count == live.count
-            && desktopStack.allSatisfy { old in live.contains { $0.target == old.target && $0.frame == old.frame } }
+        let useDesktop = run.gesture.external && fresh && sameFocus && desktop.count == live.count
+            && desktop.allSatisfy { old in live.contains { $0.target == old.target && $0.frame == old.frame } }
         if overview {
             if !run.gesture.external {
                 desktopStack = live
@@ -491,11 +514,11 @@ final class MissionController {
             }
             if run.gesture.external && !fresh { desktopStack = [] }
             hud.backdrop = options.depthStrength > 0 ? MissionBackdrop(
-                stack: desktopStack, liveOrder: live.map(\.target),
+                stack: fresh || !run.gesture.external ? desktop : [], liveOrder: live.map(\.target),
                 front: run.gesture.external && !sameFocus ? focus.history.first : nil,
                 verifyFrames: now < returningUntil || (run.gesture.external && !useDesktop)) : nil
         }
-        let surfaces = options.smartQuickSwitch && useDesktop ? desktopStack : live
+        let surfaces = options.smartQuickSwitch && useDesktop ? desktop : live
         var candidates: [CGDirectDisplayID: [WindowTarget]] = [:]
         for (target, frame) in surfaces {
             guard min(frame.width, frame.height) >= 20, target.allowsOverview(options, settings: local),
@@ -503,7 +526,8 @@ final class MissionController {
                 let id = NSScreen.owning(frame)?.displayID else { continue }
             candidates[id, default: []].append(target)
         }
-        let info = focus.freeze(surfaces, candidates: candidates, smartQuickSwitch: options.smartQuickSwitch)
+        let info = focus.freeze(surfaces, candidates: candidates, smartQuickSwitch: options.smartQuickSwitch,
+                                aliases: checked.aliases)
         run.restore = info.restore
         run.entries = info.entries
         run.source = info.entries[run.display]?.current
@@ -513,8 +537,15 @@ final class MissionController {
     private func begin(_ run: Run, now: CFTimeInterval) {
         run.originalPoint = MainLoop.pointer
         guard let display = NSScreen.at(run.originalPoint) else { return finish(L10n.text("app.mission.pointer")) }
-        let overview = run.gesture.isLong(now) || run.gesture.pair != nil
-        captureEntry(run, screen: display, overview: overview)
+        let overview = run.gesture.isLong(now)
+        let checked = FixedHelpers.inspect(WindowTarget.visible(including: SettingsWindow.visibleTarget))
+        // A cold duplicate pair can finish on the worker while normal input
+        // and Esc continue. A slow app never holds up more than two ticks.
+        if !checked.pending.isEmpty {
+            if run.helperDeadline == nil { run.helperDeadline = now + 0.045 }
+            if let deadline = run.helperDeadline, now < deadline { return }
+        }
+        captureEntry(run, screen: display, overview: overview, checked: checked)
         if !overview {
             if run.gesture.offset != 0, let source = run.source {
                 run.recent.append(source)
@@ -537,12 +568,8 @@ final class MissionController {
                 return finish(L10n.text("app.mission.unavailable"))
             }
             let target = run.recent[index]
-            guard let frame = target.switchFrame, NSScreen.owning(frame)?.displayID == run.display else {
-                return finish(L10n.text("app.mission.moved"))
-            }
-            if target.pid == getpid() {
-                target.focusFromOverview()
-            } else {
+            var resolved: AXUIElement?
+            if target.pid != getpid() {
                 guard let element = target.axElement(), let role = attribute(element, kAXSubroleAttribute) as? String,
                     !role.isEmpty
                 else { return }
@@ -550,8 +577,16 @@ final class MissionController {
                     run.recent.remove(at: index)
                     continue
                 }
-                target.focus(element)
+                resolved = element
             }
+            // Resolution can block while the window moves to another display.
+            guard let frame = target.switchFrame, NSScreen.owning(frame)?.displayID == run.display else {
+                return finish(L10n.text("app.mission.moved"))
+            }
+            guard CACurrentMediaTime() < run.focusDeadline else {
+                return finish(L10n.text("app.mission.unavailable"))
+            }
+            if let resolved { target.focus(resolved) } else { target.focusFromOverview() }
             run.target = target
             startConfirming(run, target: target, now: now)
             return
@@ -568,7 +603,10 @@ final class MissionController {
                 return
             }
             if now - opened >= options.openTimeout {
-                if run.retried { return finish(L10n.text("app.mission.openTimeout"), dropQueue: true) }
+                if run.retried {
+                    settings.supportEvents.record(.overviewOpenTimeout)
+                    return finish(L10n.text("app.mission.openTimeout"), dropQueue: true)
+                }
                 run.retried = true
                 run.opened = now
                 run.landing = now + 0.35
@@ -635,10 +673,9 @@ final class MissionController {
                     run.endMessage = L10n.text("app.mission.unavailable")
                     return close(run, at: now, cancel: true)
                 }
-                run.needsPair = canPair(run, snapshot: snapshot)
                 run.focusAfterExit = true
                 close(run, at: now, cancel: false)
-                if !run.needsPair, let resolved { destination.focus(resolved) }
+                if let resolved { destination.focus(resolved) }
             } else {
                 close(run, at: now, cancel: false)
             }
@@ -732,16 +769,6 @@ final class MissionController {
         return now >= run.landing || (target.landed && originReady)
     }
 
-    private func canPair(_ run: Run, snapshot: OverviewSnapshot) -> Bool {
-        guard options.arrowPair, run.gesture.pair != nil, let source = snapshot.item(run.source),
-            run.entries[run.display]?.hasHistory == true, source.display == run.display,
-            let target = snapshot.item(run.target), source.target != target.target,
-            source.target.pid != getpid(), target.target.pid != getpid(),
-            !options.excludes(source.target.pid), !options.excludes(target.target.pid), source.display == target.display
-        else { return false }
-        return true
-    }
-
     private func display(_ snapshot: OverviewSnapshot, run: Run?) {
         if !showing {
             showing = true
@@ -751,7 +778,7 @@ final class MissionController {
         actions.update(snapshot)
         var entries: [CGDirectDisplayID: ScreenHistory.Entry] = [:]
         var selection: WindowTarget?
-        var pair: Direction?
+        var navigation: (display: CGDirectDisplayID, external: Bool)?
         var waiting = false
         if let run, !run.gesture.released, !run.gesture.cancelled {
             let source = snapshot.item(run.source)
@@ -764,11 +791,11 @@ final class MissionController {
             if !waiting, !snapshot.items.isEmpty { run.presented = true }
             entries = run.entries
             selection = target?.target
-            if canPair(run, snapshot: snapshot) { pair = run.gesture.pair }
+            if !waiting { navigation = (run.display, run.gesture.external) }
         }
         hud.render(
-            snapshot, entries: entries, selection: selection,
-            cross: actions.cross?.target, pair: pair, options: options, wallpaperOnly: waiting)
+            snapshot, entries: entries, selection: selection, navigation: navigation,
+            cross: actions.cross?.target, options: options, wallpaperOnly: waiting)
     }
 
     private func clearVisuals(fadeWallpaper: Bool = false) {
@@ -785,7 +812,6 @@ final class MissionController {
     private func close(_ run: Run, at now: CFTimeInterval, cancel: Bool) {
         if cancel {
             run.gesture.cancel()
-            run.needsPair = false
         }
         run.phase = .closing
         run.closing = now
@@ -796,6 +822,7 @@ final class MissionController {
     private func waitForExit(_ run: Run, now: CFTimeInterval) {
         guard !OverviewSnapshot.isPresent() else {
             if now - (run.closing ?? now) > options.closeTimeout {
+                settings.supportEvents.record(.overviewCloseTimeout)
                 finish(L10n.text("app.mission.closeTimeout"), dropQueue: true)
             }
             return
@@ -809,26 +836,8 @@ final class MissionController {
         guard let frame = target.switchFrame, NSScreen.owning(frame)?.displayID == run.display else {
             return finish(L10n.text("app.mission.moved"))
         }
-        if run.needsPair {
-            // AX may drop mc.display before the thumbnail leaves the compositor.
-            guard desktopReady(run) || now - (run.closing ?? now) >= 0.8 else { return }
-            if let source = run.source, let direction = run.gesture.pair {
-                let ok = placement.pair(
-                    source: source, selected: target, direction: direction,
-                    displayID: run.display, workingArea: run.area)
-                run.endMessage = ok ? L10n.text("app.mission.paired") : L10n.text("app.mission.pairFailed")
-            }
-        }
         target.focusFromOverview()
         startConfirming(run, target: target, now: now)
-    }
-
-    private func desktopReady(_ run: Run) -> Bool {
-        guard let a = run.source, let b = run.target else { return false }
-        return [a, b].allSatisfy { target in
-            guard let live = target.currentFrame, let ax = target.axElement()?.frame else { return false }
-            return live == ax && target.resolve(at: live) != nil
-        }
     }
 
     private func startConfirming(_ run: Run, target: WindowTarget, now: CFTimeInterval) {
@@ -840,9 +849,12 @@ final class MissionController {
 
     private func confirmFocus(_ run: Run, now: CFTimeInterval) {
         guard now >= run.checkAt, let target = run.activationTarget else { return }
-        let current = FocusTracker.frontmost()
+        let current = FocusTracker.frontmost().map { run.aliases[$0] ?? $0 }
         if current == target { return finish(run.endMessage ?? L10n.text("app.mission.switched")) }
-        if now >= run.focusDeadline { return finish(L10n.text("app.mission.focusFailed")) }
+        if now >= run.focusDeadline {
+            settings.supportEvents.record(.focusFailed)
+            return finish(L10n.text("app.mission.focusFailed"))
+        }
         if !run.focusRetry, let current, current.pid == target.pid || current == run.restore,
             let frame = target.switchFrame, NSScreen.owning(frame)?.displayID == run.display
         {

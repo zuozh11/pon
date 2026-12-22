@@ -18,10 +18,10 @@ if LC_ALL=C grep -aFrq "$HOME/" "$app"; then
 fi
 stage=$(mktemp -d "$PULL_OUTPUT_ROOT/updates.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
-name="Pull-$version-arm64.zip"
+name="Pon-$version-arm64.zip"
 ditto -c -k --keepParent --norsrc --noextattr --noqtn "$app" "$stage/$name"
 .build/artifacts/sparkle/Sparkle/bin/generate_appcast --ed-key-file "$key" \
-    --download-url-prefix "https://github.com/zuozh11/pull/releases/download/v$version/" "$stage"
+    --download-url-prefix "https://github.com/zuozh11/pon/releases/download/v$version/" "$stage"
 swift Scripts/verify-update.swift "$stage"
 ditto -x -k "$stage/$name" "$stage/check"
 codesign --verify --deep --strict "$stage/check/Pull.app"

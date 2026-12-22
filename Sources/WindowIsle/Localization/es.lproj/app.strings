@@ -1,0 +1,150 @@
+"app.appearance.system" = "Sistema";
+"app.appearance.light" = "Claro";
+"app.appearance.dark" = "Oscuro";
+
+"app.tint.pull" = "Amarillo Pon!";
+"app.tint.sea" = "Océano";
+"app.tint.iris" = "Iris";
+"app.tint.lagoon" = "Laguna";
+"app.tint.dusk" = "Atardecer";
+"app.tint.system" = "Sistema";
+
+
+"app.status.waiting" = "Pendiente de activación";
+"app.status.paused" = "En pausa";
+"app.status.access" = "Se requiere control de ventanas";
+"app.status.suspended" = "Sesión en pausa";
+"app.status.secure" = "Entrada segura activa";
+"app.status.reconnecting" = "Reanudando la supervisión de entrada";
+"app.status.running" = "En ejecución";
+
+"app.login.error" = "No se pudo actualizar el ítem de inicio. Revisa Ajustes del Sistema → General → Ítems de inicio y extensiones.";
+
+"app.list.separator" = ", ";
+
+"app.takeover.restored" = "Se han restaurado los servicios de ventanas. Puedes volver a activar %@ cuando quieras.";
+"app.takeover.partial" = "No se han restaurado todos los servicios de ventanas. Comprueba su estado.";
+"app.takeover.detected" = "Hay otros gestores de ventanas activos. Si activas %@, se restaurarán al salir.";
+"app.takeover.access" = "El teclado o el ratón no están disponibles. Consulta la guía de permisos e inténtalo de nuevo.";
+"app.takeover.conflict" = "Otra app usa estos gestos. Revisa el servicio de ventanas.";
+"app.takeover.failed" = "No se han restaurado todos los servicios. Revisa los ajustes.";
+"app.takeover.revoked" = "Han cambiado los permisos de control de ventanas. Vuelve a concederlos para continuar.";
+"app.takeover.stopped" = "Se ha detenido la gestión de ventanas al no poder conectar con el teclado o el ratón. Consulta la guía de permisos.";
+
+"app.menu.about" = "Acerca de %@";
+"app.menu.settings" = "Ajustes…";
+"app.menu.quit" = "Salir de %@";
+"app.menu.edit" = "Edición";
+"app.menu.undo" = "Deshacer";
+"app.menu.redo" = "Rehacer";
+"app.menu.cut" = "Cortar";
+"app.menu.copy" = "Copiar";
+"app.menu.paste" = "Pegar";
+"app.menu.selectAll" = "Seleccionar todo";
+"app.menu.update" = "Actualizar %@…";
+"app.menu.quit.confirm" = "¿Salir de %@?";
+"app.menu.quit.detail" = "Vuelve a abrir %@ para recuperar los gestos y atajos de ventanas.";
+"app.menu.cancel" = "Cancelar";
+
+"app.action.left" = "Mitad izquierda";
+"app.action.right" = "Mitad derecha";
+"app.action.top" = "Mitad superior";
+"app.action.bottom" = "Mitad inferior";
+"app.action.upperLeft" = "Arriba a la izquierda";
+"app.action.upperRight" = "Arriba a la derecha";
+"app.action.lowerLeft" = "Abajo a la izquierda";
+"app.action.lowerRight" = "Abajo a la derecha";
+"app.action.first" = "Tercio izquierdo";
+"app.action.middle" = "Tercio central";
+"app.action.last" = "Tercio derecho";
+"app.action.leading" = "Dos tercios izquierdos";
+"app.action.trailing" = "Dos tercios derechos";
+"app.action.maximize" = "Rellenar";
+"app.action.center" = "Centrar";
+"app.action.restore" = "Restaurar ventana";
+"app.action.nextDisplay" = "Mover a la siguiente pantalla";
+"app.action.pair" = "Colocar junto a la ventana anterior";
+"app.action.solo" = "Alternar vista individual";
+"app.action.undo" = "Deshacer la última distribución";
+
+"app.key.unknown" = "Tecla %ld";
+"app.key.space" = "Espacio";
+"app.key.semicolon" = ";";
+"app.key.grave" = "`";
+"app.key.quote" = "'";
+
+"app.mission.previous" = "Anterior";
+"app.mission.switch" = "Cambiar";
+"app.mission.cancel" = "Cancelar";
+"app.mission.canceled" = "Cancelado";
+"app.mission.pointer" = "El puntero está fuera de la pantalla";
+"app.mission.noOther" = "No hay más ventanas en esta pantalla";
+"app.mission.unavailable" = "Ventana no disponible temporalmente";
+"app.mission.moved" = "La ventana se ha movido";
+"app.mission.notStarted" = "No se abrió Mission Control";
+"app.mission.exited" = "Se salió de Mission Control";
+"app.mission.openTimeout" = "Mission Control tardó demasiado en abrirse";
+"app.mission.restarted" = "Mission Control se reinició";
+"app.mission.closed" = "La ventana seleccionada se cerró";
+"app.mission.noWindows" = "No hay ventanas seleccionables en esta pantalla";
+"app.mission.closeTimeout" = "Mission Control tardó demasiado en cerrarse";
+"app.mission.switched" = "Se cambió de ventana";
+"app.mission.focusFailed" = "No se pudo enfocar la ventana seleccionada";
+
+"app.window.fallback" = "Ventana";
+
+
+"app.preview.swapHere" = "Arrastra para intercambiar";
+"app.preview.swap" = "Suelta para intercambiar";
+
+"app.choice.window" = "Elegir";
+"app.choice.slot" = "Hueco";
+"app.choice.place" = "Colocar";
+"app.choice.end" = "Listo";
+"app.choice.previews" = "Activar vistas previas…";
+"app.choice.permission" = "Configura las vistas previas en la guía de permisos.";
+
+"app.history.linked" = "Redimensionar a la vez";
+"app.history.fill" = "Ocupar hueco";
+"app.history.snap" = "Ajustar ventana";
+"app.history.swap" = "Intercambiar ventanas";
+"app.history.pair" = "Colocar dos ventanas en mosaico";
+"app.history.empty" = "No hay cambios que deshacer";
+"app.history.skipped" = "Una ventana cambió. No se deshizo la acción.";
+"app.history.undone" = "Se deshizo «%@»";
+
+"app.tiling.limited" = "Tamaño limitado. Se intentó restaurar la posición.";
+"app.tiling.noFit" = "La ventana no cabe aquí.";
+"app.tiling.groupNoFit" = "Una ventana no cabía. Se intentó restaurar la distribución.";
+"app.tiling.moved" = "Una ventana se movió. Se intentó restaurar la distribución.";
+"app.tiling.selectPair" = "Elige dos ventanas de tamaño ajustable en la misma pantalla.";
+"app.tiling.select" = "Elige primero una ventana de tamaño ajustable.";
+"app.tiling.noTile" = "No hay una disposición anterior que restaurar.";
+"app.tiling.noPosition" = "Esta ventana no tiene una posición guardada.";
+"app.tiling.oneDisplay" = "Solo hay una pantalla conectada.";
+"app.tiling.noOther" = "No hay más ventanas disponibles en esta pantalla.";
+
+
+"app.update.check" = "Buscar actualizaciones…";
+"app.update.checks" = "Buscar actualizaciones automáticamente";
+"app.update.installs" = "Instalar actualizaciones automáticamente";
+"app.update.installs.detail" = "Prepara las actualizaciones en segundo plano para la próxima vez que abras Pon!.";
+"app.update.unavailable" = "Esta versión no admite actualizaciones.";
+"app.update.failed" = "No se pudo buscar o instalar la actualización. Inténtalo más tarde.";
+"app.update.offline" = "Sin conexión. Vuelve a conectarte e inténtalo de nuevo.";
+"app.update.current" = "Pon! está al día.";
+"app.update.available" = "Pon! %@ está disponible.";
+"app.update.ready" = "Pon! %@ estará listo la próxima vez que lo abras.";
+
+"app.support.entry" = "Hace %ld s · %@";
+"app.support.windowLookupTimeout" = "Se agotó el tiempo de búsqueda de la ventana al iniciar el arrastre.";
+"app.support.listenerTimeout" = "Se agotó el tiempo de supervisión de entrada.";
+"app.support.listenerUnavailable" = "Supervisión de entrada no disponible.";
+"app.support.listenerRestored" = "Se reanudó la supervisión de entrada.";
+
+"app.support.input.builtIn" = "%@ integrado";
+"app.support.input.usb" = "Interfaz USB de %@";
+"app.support.input.bluetooth" = "Interfaz Bluetooth de %@";
+"app.support.input.keyboard" = "teclado";
+"app.support.input.trackpad" = "trackpad";
+"app.support.input.mouse" = "ratón";

@@ -94,18 +94,17 @@ final class PullUpdates: NSObject, ObservableObject {
             clearReminder()
         }
 
-        // Background checks only update Settings. Manual checks use Sparkle's UI.
+        // The badge supplements Sparkle's standard update window. Let Sparkle present
+        // scheduled updates as well as checks started from Settings.
         var supportsGentleScheduledUpdateReminders: Bool { true }
-
-        func standardUserDriverShouldHandleShowingScheduledUpdate(
-            _ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool
-        ) -> Bool { false }
 
         func standardUserDriverWillHandleShowingUpdate(
             _ handleShowingUpdate: Bool, forUpdate item: SUAppcastItem, state: SPUUserUpdateState
         ) {
             hasUpdate = enabled && checks
-            status = L10n.text("app.update.available", item.displayVersionString)
+            status = state.stage == .installing
+                ? L10n.text("app.update.ready", item.displayVersionString)
+                : L10n.text("app.update.available", item.displayVersionString)
         }
 
         func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,

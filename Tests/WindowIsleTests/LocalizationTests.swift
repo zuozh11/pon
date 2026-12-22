@@ -4,6 +4,23 @@ import XCTest
 @testable import Pull
 
 final class LocalizationTests: XCTestCase {
+    private var languages: [String] {
+        L10n.resources.localizations.filter { $0 != "Base" }.sorted()
+    }
+
+    func testPackagedLanguagesMatchTranslationFolders() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let info = try Data(contentsOf: root.appendingPathComponent("Resources/Info.plist"))
+        let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: info, format: nil) as? [String: Any])
+        let declared = try XCTUnwrap(plist["CFBundleLocalizations"] as? [String])
+        let folders = try FileManager.default.contentsOfDirectory(
+            at: root.appendingPathComponent("Sources/WindowIsle/Localization"), includingPropertiesForKeys: nil)
+        XCTAssertEqual(declared.sorted(), folders.filter { $0.pathExtension == "lproj" }
+            .map { $0.deletingPathExtension().lastPathComponent }.sorted())
+        XCTAssertEqual(declared.sorted(), languages)
+    }
+
     private func locale(_ language: String) throws -> Bundle {
         let folder = try XCTUnwrap(L10n.resources.url(forResource: language, withExtension: "lproj"))
         return try XCTUnwrap(Bundle(url: folder))
@@ -30,16 +47,17 @@ final class LocalizationTests: XCTestCase {
         }
         for table in ["app", "gestures", "settings"] {
             let en = try load(table, "en")
-            let zh = try load(table, "zh-Hans")
-            XCTAssertEqual(Set(en.keys), Set(zh.keys))
             XCTAssertFalse(en.isEmpty)
-            for (key, value) in en {
-                let translated = try XCTUnwrap(zh[key])
-                XCTAssertFalse(value.isEmpty || translated.isEmpty, key)
-                XCTAssertTrue(key.hasPrefix(table + "."), key)
-                XCTAssertEqual(tokens(value), tokens(translated), key)
-                for s in [value, translated] {
-                    XCTAssertFalse(s.contains("窗屿") || s.contains("WindowIsle"), key)
+            for language in languages {
+                let strings = try load(table, language)
+                XCTAssertEqual(Set(en.keys), Set(strings.keys), language)
+                for (key, value) in en {
+                    let context = "\(language).\(key)"
+                    let translated = try XCTUnwrap(strings[key], context)
+                    XCTAssertFalse(translated.isEmpty, context)
+                    XCTAssertTrue(key.hasPrefix(table + "."), context)
+                    XCTAssertEqual(tokens(value), tokens(translated), context)
+                    XCTAssertFalse(translated.contains("窗屿") || translated.contains("WindowIsle"), context)
                 }
             }
         }
@@ -64,23 +82,33 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(keys.subtracting(used), [])
     }
 
-    func testBothLanguagesResolveExamplesAndUserStrings() throws {
+    func testLanguagesResolveExamplesAndUserStrings() throws {
         let zh = try locale("zh-Hans")
         let en = try locale("en")
         XCTAssertEqual(L10n.string("settings.pane.home", in: zh), "概览")
         XCTAssertEqual(L10n.string("settings.pane.home", in: en), "Overview")
-        XCTAssertEqual(L10n.string("settings.window.title", in: en, arguments: ["Pull"]), "Pull Settings")
-        XCTAssertEqual(L10n.string("settings.window.title", in: zh, arguments: ["Pull"]), "Pull 设置")
-        for bundle in [zh, en] {
+        XCTAssertEqual(L10n.string("settings.window.title", in: en, arguments: [L10n.brand]), "Pon! Settings")
+        XCTAssertEqual(L10n.string("settings.window.title", in: zh, arguments: [L10n.brand]), "Pon! 设置")
+        for language in languages {
+            let bundle = try locale(language)
             XCTAssertEqual(L10n.string("settings.slider.percent", in: bundle, arguments: [25]), "25%")
             let input = "30% · Project A · %@"
-            let title = L10n.string("app.partner.title", in: bundle, arguments: [input, 1, 4])
-            XCTAssertTrue(title.contains(input) && title.contains("1 / 4"))
+            let title = L10n.string("app.history.undone", in: bundle, arguments: [input])
+            XCTAssertTrue(title.contains(input))
         }
     }
 
     func testLanguageIndependentIdentityAndSliderValues() throws {
-        XCTAssertEqual(L10n.brand, "Pull")
+        XCTAssertEqual(L10n.brand, "Pon!")
+        for language in languages {
+            let names = try load("InfoPlist", language)
+            XCTAssertEqual(names["CFBundleDisplayName"], L10n.brand)
+            XCTAssertEqual(names["CFBundleName"], L10n.brand)
+            for table in ["app", "settings", "gestures"] {
+                let strings = try load(table, language)
+                XCTAssertFalse(strings.values.contains(where: { $0.contains("Pull") }), "\(language).\(table)")
+            }
+        }
         XCTAssertEqual(Preferences().tint, .pull)
         XCTAssertEqual(SliderUnit.percent.label(0.25), "25%")
         XCTAssertEqual(SliderUnit.milliseconds.label(0.18), "180 ms")
@@ -111,13 +139,13 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(preferences.gap, 12)
         XCTAssertFalse(preferences.edge)
         XCTAssertEqual(preferences.tint, .pull)
-        XCTAssertEqual(defaults.data(forKey: LayoutLibrary.key), data)
+        XCTAssertEqual(defaults.data(forKey: Upgrade.legacyLayoutKey), data)
         for key in ["Pull.manageLegacy", "Pull.legacySession.v1", "Pull.welcome"] {
             XCTAssertNil(defaults.object(forKey: key))
         }
-        defaults.removeObject(forKey: LayoutLibrary.key)
+        defaults.removeObject(forKey: Upgrade.legacyLayoutKey)
         Upgrade.migrate(source, into: defaults)
-        XCTAssertNil(defaults.object(forKey: LayoutLibrary.key))
+        XCTAssertNil(defaults.object(forKey: Upgrade.legacyLayoutKey))
     }
 
     func testUpgradeKeepsUserAccentAndExistingPullOptions() throws {

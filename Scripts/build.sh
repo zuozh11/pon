@@ -44,12 +44,19 @@ if [[ "$mode" == release ]]; then
 fi
 cp Resources/Info.plist "$candidate/Contents/"
 plutil -replace CFBundleIdentifier -string "$bundle" "$candidate/Contents/Info.plist"
-cp LICENSE "$candidate/Contents/Resources/Pull-LICENSE.txt"
+cp LICENSE "$candidate/Contents/Resources/Pon!-LICENSE.txt"
 cp Resources/*LICENSE* "$candidate/Contents/Resources/"
 cp -R Sources/WindowIsle/Localization/*.lproj "$candidate/Contents/Resources/"
-for file in AppIcon.icns AppIcon.png; do
-    if [[ -f "Resources/$file" ]]; then cp "Resources/$file" "$candidate/Contents/Resources/"; fi
-done
+# Icon Composer supplies the system icon. In-app artwork uses the transparent double-window mark.
+cp Resources/{BrandMark.png,MenuBar.svg,GitHub.svg} "$candidate/Contents/Resources/"
+if xcrun -f actool >/dev/null 2>&1 && [[ "$(xcodebuild -version | awk '/^Xcode / {print int($2)}')" -ge 26 ]]; then
+    xcrun actool "$PWD/Resources/AppIcon.icon" --compile "$candidate/Contents/Resources" \
+        --app-icon AppIcon --platform macosx --target-device mac --minimum-deployment-target 13.0 \
+        --output-partial-info-plist "$stage/icon.plist"
+    plutil -insert CFBundleIconName -string AppIcon "$candidate/Contents/Info.plist"
+else
+    cp Resources/AppIcon.icns "$candidate/Contents/Resources/"
+fi
 if [[ "$PULL_PACKAGE_UPDATES" == 1 ]]; then
     framework="$candidate/Contents/Frameworks/Sparkle.framework"
     mkdir -p "$candidate/Contents/Frameworks"

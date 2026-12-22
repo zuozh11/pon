@@ -3,16 +3,29 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key><string>Pull</string>
-    <key>CFBundleName</key><string>Pull</string>
+    <key>CFBundleName</key><string>Pon!</string>
+    <!-- Finder applies InfoPlist.strings only when this base name matches Pull.app on disk. -->
     <key>CFBundleDisplayName</key><string>Pull</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIdentifier</key><string>local.zuozhi.Pull</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
-    <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
-    <key>CFBundleShortVersionString</key><string>1.3.0</string>
-    <key>CFBundleVersion</key><string>130</string>
-    <key>SUFeedURL</key><string>https://github.com/zuozh11/pull/releases/latest/download/appcast.xml</string>
+    <key>CFBundleLocalizations</key><array>
+        <string>en</string>
+        <string>zh-Hans</string>
+        <string>zh-Hant</string>
+        <string>ja</string>
+        <string>ko</string>
+        <string>es</string>
+        <string>fr</string>
+        <string>de</string>
+        <string>pt-BR</string>
+        <string>it</string>
+        <string>ru</string>
+    </array>
+    <key>CFBundleShortVersionString</key><string>1.4.0</string>
+    <key>CFBundleVersion</key><string>140</string>
+    <key>SUFeedURL</key><string>https://github.com/zuozh11/pon/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key><string>I0XORm8jjDAwp5ODnribi6eHA/I+TQUdbjHsiNKYtVU=</string>
     <key>SURequireSignedFeed</key><true/>
     <key>SURequireFeedBundleIdentifier</key><true/>

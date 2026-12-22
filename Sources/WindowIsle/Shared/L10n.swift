@@ -3,7 +3,7 @@ import Foundation
 /// Native application bundles and command-line builds use the same three tables.
 /// The first component of a semantic key is its .strings file name.
 enum L10n {
-    static let brand = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Pull"
+    static let brand = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Pon!"
 
     static let resources: Bundle = {
         if Bundle.main.bundleURL.pathExtension == "app" { return .main }

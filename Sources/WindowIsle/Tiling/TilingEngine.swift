@@ -7,6 +7,7 @@ final class TilingEngine {
     private static let lookup = DispatchQueue(label: "Pull.passive-hit", qos: .userInitiated)
     @MainActor private final class Press {
         var point: CGPoint?
+        var trail = DragTrail()
         var release: CGPoint?
         var task: DispatchWorkItem?
     }
@@ -16,72 +17,82 @@ final class TilingEngine {
         let window: Window
         let start: CGRect
         let press: CGPoint
-        let swap: WindowSwap?
+        var swap: WindowSwap?
+        var checks: [Task<Void, Never>]?
+        var ready: [WindowSwap.Invitation] = []
+        struct Offer: Equatable {
+            let count: Int
+            let hovered: WindowTarget?
+            let armed: Bool
+            let compact: CGRect?
+        }
+        var drawn: Offer?
+        var unavailable = Set<WindowTarget>()
         let controlled: Bool
         private var surfaces: [WindowSwap.Surface]?
 
-        // Bottom thirds skip smart fill. With swap off, defer this snapshot until the hint dwell.
+        // Reuse the press snapshot for smart fill and undo when available.
         @MainActor
         func snapshot() -> [WindowSwap.Surface] {
             if let surfaces { return surfaces }
-            let visible = WindowTarget.visible()
+            let visible = WindowTarget.visible(including: SettingsAccess.current)
             surfaces = visible
             return visible
         }
 
         var neighbors: [CGRect]?
         var confirmed = false
+        var trail = DragTrail()
+        var measuring: Task<Void, Never>?
         var screen: NSScreen?
-        var shake = WindowShake()
-        var quick: Island? {
-            didSet {
-                if quick == nil {
-                    favorites = []
-                    favorite = nil
-                }
-            }
-        }
-        var favorites: [SavedLayout.Match] = []
-        var favorite: SavedLayout.Match?
+        var tilingArea = CGRect.zero
+        var shelf: DragShelf?
+        var dwell: Timer?
+        var landing = DragDwell()
+        var rawEdge = Hover()
+        var deadline: TimeInterval? { landing.deadline }
+        var undoStep: LayoutHistory.Step?
+        var exposure: Task<Void, Never>?
+        var verifiedHelper: WindowTarget?
+        var checked = Set<WindowTarget>()
         var point: CGPoint
         var bypass = false
         var hover = Hover()
-        var swapTimer: Timer?
-        var candidate: WindowSwap.Surface?
-        var exchange: WindowSwap.Surface? { swapTimer == nil ? candidate : nil }
-        var partners = PartnerCycle()
+        var exchange: WindowSwap.Surface? { landing.exchangePreview(in: ready) }
+        var candidate: WindowSwap.Surface? { landing.armed ? exchange : nil }
 
         @MainActor
         init(
             _ window: Window, _ frame: CGRect, _ press: CGPoint, controlled: Bool, options: Preferences,
-            atPress: [WindowSwap.Surface]? = nil
+            atPress: WindowSwap.Stack? = nil, nativeSnapshot: [WindowSwap.Surface]? = nil
         ) {
             self.window = window
             self.start = frame
             self.press = press
             self.point = press
             self.controlled = controlled
-            surfaces = atPress ?? (options.swap ? WindowTarget.visible() : nil)
-            swap =
-                options.swap
-                ? WindowSwap(window, frame: frame, down: press, gap: options.spacing, atPress: surfaces) : nil
+            surfaces = nativeSnapshot ?? atPress?.windows
+            swap = options.swap ? atPress.flatMap {
+                WindowSwap(window, frame: frame, down: press, atPress: $0, options: options)
+            } : nil
         }
     }
 
     let placement: Placement
     let hud = HUD()
     let companion = Companion()
-    private let partner = PartnerPreview()
-    private var hintTimer: Timer?
-    private var hintAnchor = CGPoint.zero
-    private var hint: PartnerHint?
     let divider = Divider()
     private let settings: Settings
     private var options: Preferences { settings.options }
     private var move: Move?
+    private weak var pendingUndo: Move?
     private var retry: DispatchWorkItem?
     private var releaseRecheck: Timer?
+    private var localTracking: Timer?
     var onControlSwapPreview: (() -> Void)?
+    #if DEBUG || ISLE_LAB
+        var activeShelf: DragShelf? { move?.shelf }
+    #endif
     var moving: Bool { move?.confirmed == true }
     var hidesDragGrid: Bool { move?.hover.previewsEdge == true || move?.exchange != nil }
     var previewing: Bool { hidesDragGrid || move?.hover.expanded == true }
@@ -92,16 +103,16 @@ final class TilingEngine {
         companion.dismiss = { [weak self] in self?.interrupt() }
         companion.requestPreviewSetup = { [weak settings] in settings?.beginSetup?(.previews) }
         divider.began = { [weak self] in
+            self?.pendingUndo = nil
+            self?.divider.cancelLanding()
             self?.placement.advance()
             self?.companion.close()
         }
-        divider.ended = { [weak self] windows, start, end in
-            guard let self else { return }
-            for i in windows.indices {
-                let wasTiled = self.placement.slot(windows[i], at: start[i]) != nil
-                self.placement.record(
-                    windows[i], before: start[i], after: end[i],
-                    title: L10n.text("app.history.linked"), mark: wasTiled)
+        divider.placement = placement
+        placement.didLand = { [weak self] target, frame, token in
+            guard let self, self.settings.running else { return }
+            self.divider.landed(target, at: frame, token: token) { [weak self] in
+                self?.companion.reservedSlots ?? []
             }
         }
         sync()
@@ -133,6 +144,9 @@ final class TilingEngine {
 
     @discardableResult
     func escape() -> Bool {
+        if divider.cancelHandleDrag() { return true }
+        pendingUndo = nil
+        divider.cancelLanding()
         let captured = moving || companion.active
         divider.stopHint()
         if captured || placement.correcting || pending != nil { interrupt() }
@@ -140,9 +154,10 @@ final class TilingEngine {
         return captured
     }
 
-    func interrupt(immediate: Bool = false) {
+    func interrupt(immediate: Bool = false, pressing: Bool = false) {
+        pendingUndo = nil
         divider.hide()
-        placement.advance(settle: !immediate)
+        placement.advance(settle: !immediate, pressing: pressing)
         companion.close()
         cancelMove()
         if immediate { hud.clear() }
@@ -151,11 +166,14 @@ final class TilingEngine {
     private func cancelMove() {
         pending?.task?.cancel()
         pending = nil
+        localTracking?.invalidate()
+        localTracking = nil
         releaseRecheck?.invalidate()
         releaseRecheck = nil
-        hideHint()
-        partner.hide()
-        move?.swapTimer?.invalidate()
+        move?.dwell?.invalidate()
+        move?.exposure?.cancel()
+        move?.measuring?.cancel()
+        move?.checks?.forEach { $0.cancel() }
         move = nil
         retry?.cancel()
         retry = nil
@@ -165,51 +183,92 @@ final class TilingEngine {
     private func observePress(at point: CGPoint) {
         // Freeze identity and stacking order at mouse down. AX delivery may
         // trail a fast title-bar drag by several compositor frames.
-        let surfaces = WindowTarget.visible()
-        if options.divider {
-            // Native edge hits can fall just outside the window bounds.
-            divider.prepareHint(surfaces.filter {
-                $0.frame.insetBy(dx: -8, dy: -8).contains(point) && !options.excludes($0.target.pid)
-            })
+        let (stack, floating, clipped) = WindowSwap.stack(at: point)
+        placement.resolvePress(at: point, in: stack)
+        let surfaces = stack.filter {
+            !$0.frame.contains(point) || (clipped[$0.target] ?? $0.frame).contains(point)
         }
+        if let front = surfaces.first(where: { $0.frame.contains(point) }), front.target.pid == SettingsAccess.pid {
+            guard SettingsAccess.accepts(point, target: front.target), let window = Window(settings: front.target) else { return }
+            divider.prepareNativeHint(at: point, in: stack)
+            if options.tileDrag {
+                move = Move(window, front.frame, point, controlled: false, options: options,
+                            atPress: (stack, floating, clipped), nativeSnapshot: stack)
+            }
+            trackSettings(window, from: front.frame)
+            return
+        }
+        divider.prepareNativeHint(at: point, in: stack)
         guard options.tileDrag, let front = surfaces.first(where: { $0.frame.contains(point) }),
-            !options.excludes(front.target.pid)
+            !options.excludes(front.target)
         else { return }
         let press = Press()
         pending = press
         let began = CACurrentMediaTime()
         let work = DispatchWorkItem { @Sendable [weak self, weak press] in
             // The AX element is only read on this queue until delivery to main.
+            guard press != nil else { return }
             let atPoint = Window(point, in: front.target.pid)
-            nonisolated(unsafe) let hit: Window?
-            if let atPoint, atPoint.pid == front.target.pid,
-                atPoint.target.map({ $0 == front.target }) ?? true
-            {
-                hit = atPoint
-            } else if atPoint == nil || front.target.currentFrame?.contains(point) == false {
+            var found: Window?
+            let candidate = atPoint?.target ?? front.target
+            let helper = candidate == front.target ? nil : FixedHelpers.Pair.candidate(front.target, in: stack)
+            let matched = atPoint.flatMap { _ in
+                front.target.pressSnapshot(candidate, at: point, in: surfaces) {
+                    guard let helper, helper.back == candidate else { return false }
+                    return helper.verifyMoving()
+                }
+            }
+            let source = matched == nil ? front.target : candidate
+            let snapshot = source == front.target ? stack : stack.filter { row in
+                row.target != front.target && helper?.controls.contains { $0.target == row.target } != true
+            }
+            if let atPoint, atPoint.pid == front.target.pid, matched != nil {
+                found = atPoint
+            } else if atPoint == nil || front.target.presentedFrame?.contains(point) == false {
                 // A missed AX hit can precede the first movement. Only resolve
                 // the captured owner and window number, never a new hit.
                 if SystemWindow.supportsNumbers {
-                    hit = front.target.axElement().flatMap { Window(element: $0) }
+                    found = front.target.axElement().flatMap { Window(element: $0) }
+                    // If the first lookup timed out while tracking began, allow
+                    // one recovery only for the original, actually moving ID.
+                    if found == nil, press != nil, let live = front.target.presentedFrame,
+                        live.size == front.frame.size, !live.matchesPlacement(front.frame) {
+                        found = front.target.resolve(at: live)
+                    }
                 } else {
-                    hit = front.target.resolve(at: front.frame)
+                    found = front.target.resolve(at: front.frame)
                 }
-            } else {
-                hit = nil
             }
-            let accepted = hit?.frame?.size == front.frame.size
-                || (hit?.target == front.target && front.target.currentFrame?.size == front.frame.size)
+            nonisolated(unsafe) let hit = found
+            let observed = hit?.frame
+            let accepted = observed?.size == front.frame.size
+                || (hit?.target == source && source.presentedFrame?.size == front.frame.size)
             DispatchQueue.main.async { [weak self, weak press] in
                 guard let self, let press, self.pending === press else { return }
                 self.pending = nil
+                if self.options.divider, press.release == nil {
+                    if let hit {
+                        self.divider.trackNativeHint(source, window: hit, in: snapshot)
+                        self.divider.noteNativeMotion(source, frame: observed)
+                    }
+                    if let latest = press.point { self.divider.startHint(at: latest) }
+                }
                 guard self.settings.running, self.options.tileDrag, !self.settings.secure,
                     press.release == nil || CACurrentMediaTime() - began < 0.18,
-                    accepted, let window = hit, !self.options.excludes(window.pid)
+                    accepted, let window = hit, window.allowed(by: self.options)
                 else { return }
                 let drag = Move(
-                    window, front.frame, point, controlled: false, options: self.options, atPress: surfaces)
+                    window, front.frame, point, controlled: false, options: self.options,
+                    atPress: (stack, floating, clipped), nativeSnapshot: snapshot)
                 self.move = drag
-                if let latest = press.point { self.follow(drag, point: latest, released: false) }
+                drag.trail = press.trail
+                if let latest = press.point {
+                    if let observed, drag.trail.matches(observed, from: front.frame, down: point, latest: latest,
+                                                         visibleTop: nil, at: CACurrentMediaTime()) {
+                        self.confirm(drag, at: latest)
+                    }
+                    self.follow(drag, point: latest, released: false)
+                }
                 if let release = press.release, self.move === drag {
                     self.follow(drag, point: release, released: true)
                 }
@@ -217,6 +276,45 @@ final class TilingEngine {
         }
         press.task = work
         Self.lookup.async(execute: work)
+    }
+
+    // AppKit tracks a title-bar move inside a nested event loop, which can
+    // consume the drag and up. Follow only a real change of this window.
+    private func trackSettings(_ window: Window, from initial: CGRect) {
+        var previous = initial
+        localTracking = MainLoop.timer(1.0 / 60, repeats: true) { [weak self] timer in
+            guard let self, self.localTracking === timer else { return timer.invalidate() }
+            guard let frame = window.frame, self.settings.running, !self.settings.secure else {
+                self.divider.stopHint()
+                return self.cancelMove()
+            }
+            let released = NSEvent.pressedMouseButtons & 1 == 0
+            if released {
+                timer.invalidate()
+                self.localTracking = nil
+                self.placement.endHold(click: frame == initial)
+                self.divider.finishHint()
+            }
+            let point = MainLoop.pointer
+            if previous != frame {
+                previous = frame
+                self.divider.noteNativeMotion(window.target, frame: frame)
+                if !released { self.divider.startHint(at: point) }
+            }
+            guard let drag = self.move, !drag.controlled else { return }
+            guard frame.size == initial.size || drag.confirmed else {
+                self.move = nil
+                return
+            }
+            if !drag.confirmed, hypot(frame.minX - initial.minX, frame.minY - initial.minY) > 2 {
+                self.confirm(drag, at: point)
+            }
+            if drag.confirmed && (released || drag.point != point) {
+                drag.point = point
+                self.update(drag, point: point, released: released)
+            }
+            if released { _ = self.finish(drag) }
+        }
     }
 
     func pointerMoved() {
@@ -230,22 +328,25 @@ final class TilingEngine {
     func ordinary(_ event: NSEvent) {
         guard settings.running, move?.controlled != true else { return }
         if event.type == .mouseMoved { return pointerMoved() }
-        if event.modifierFlags.contains(.control) {
+        if event.modifierFlags.contains(.control) || options.matchesDrag(CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))) {
             divider.hide()
             cancelMove()
             return
         }
         guard let point = event.cgEvent?.location else { return }
         if event.type == .leftMouseDown {
-            interrupt()
+            interrupt(pressing: true)
             if options.tileDrag || options.divider { observePress(at: point) }
             return
         }
         guard event.type == .leftMouseDragged || event.type == .leftMouseUp else { return }
-        if event.type == .leftMouseDragged { divider.startHint() } else { divider.stopHint() }
+        placement.endHold(click: event.type == .leftMouseUp)
+        if event.type == .leftMouseUp { divider.finishHint() }
+        // Do not start a desktop-wide probe while the AX hit is in flight.
         if let pending {
             if event.type == .leftMouseDragged {
                 pending.point = point
+                pending.trail.note(point, at: CACurrentMediaTime())
             } else if pending.point == nil {
                 cancelMove()
             } else {
@@ -253,65 +354,93 @@ final class TilingEngine {
             }
             return
         }
+        if event.type == .leftMouseDragged { divider.startHint(at: point) }
         guard let drag = move else { return }
-        follow(drag, point: point, released: event.type == .leftMouseUp, sampleTime: event.timestamp)
+        follow(drag, point: point, released: event.type == .leftMouseUp)
     }
 
-    private func follow(_ drag: Move, point: CGPoint, released: Bool, sampleTime: TimeInterval? = nil) {
+    private func follow(_ drag: Move, point: CGPoint, released: Bool) {
         if released {
             if !drag.confirmed, drag.point != drag.press,
-                drag.window.followsPointer(from: drag.start, down: drag.press, to: point)
+                drag.window.followsPointer(from: drag.start, down: drag.press, to: point, trail: drag.trail)
             {
                 confirm(drag, at: point)
             }
-            if drag.confirmed { update(drag, point: point) }
+            if drag.confirmed { update(drag, point: point, released: true) }
             _ = finish(drag)
             return
         }
         drag.point = point
-        if !drag.confirmed {
-            let frame = drag.window.frame
-            if let frame, frame.size != drag.start.size {
-                guard drag.window.target?.currentFrame?.size == drag.start.size else { return cancelMove() }
-            }
-            if let frame, frame.size == drag.start.size,
-                hypot(frame.minX - drag.start.minX, frame.minY - drag.start.minY) > 2
-            {
-                confirm(drag, at: point)
-            } else {
-                guard hypot(point.x - drag.press.x, point.y - drag.press.y) > 2, retry == nil else { return }
-                let item = DispatchWorkItem { [weak self, weak drag] in
-                    guard let self, let drag, self.move === drag else { return }
-                    self.retry = nil
-                    guard !drag.confirmed, NSEvent.pressedMouseButtons & 1 != 0,
-                        drag.window.followsPointer(from: drag.start, down: drag.press, to: drag.point)
-                    else { return }
-                    self.confirm(drag, at: drag.point)
-                    self.update(drag, point: drag.point)
-                }
-                retry = item
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.028, execute: item)
-                return
+        guard !drag.confirmed else { return update(drag, point: point) }
+        drag.trail.note(point, at: CACurrentMediaTime())
+        guard retry == nil, hypot(point.x - drag.press.x, point.y - drag.press.y) > 2 else { return }
+
+        // Never join a target's AX tracking loop on the main thread. A single
+        // read and its compositor fallback both consume the latest pointer.
+        if drag.measuring == nil {
+            nonisolated(unsafe) let tracked = drag.window
+            let start = drag.start
+            drag.measuring = PlacementLookup.run(frame: { start }, read: { _ -> (CGRect, Bool)? in
+                guard let frame = tracked.frame else { return nil }
+                let resized = frame.size != start.size && tracked.target?.presentedFrame?.size == frame.size
+                return (frame, resized)
+            }) { [weak self, weak drag] reading in
+                guard let self, let drag, self.move === drag, !drag.confirmed else { return }
+                drag.measuring = nil
+                guard let (frame, resized) = reading else { return }
+                self.divider.noteNativeMotion(drag.window.target, frame: frame)
+                if resized { return self.cancelMove() }
+                guard frame.size == start.size, hypot(frame.minX - start.minX, frame.minY - start.minY) > 2
+                else { return }
+                self.confirm(drag, at: drag.point)
+                self.update(drag, point: drag.point)
             }
         }
-        update(drag, point: point, sampleTime: sampleTime)
+        let item = DispatchWorkItem { [weak self, weak drag] in
+            guard let self, let drag, self.move === drag else { return }
+            self.retry = nil
+            guard !drag.confirmed, NSEvent.pressedMouseButtons & 1 != 0,
+                drag.window.followsPointer(from: drag.start, down: drag.press, to: drag.point, trail: drag.trail)
+            else { return }
+            self.confirm(drag, at: drag.point)
+            self.update(drag, point: drag.point)
+        }
+        retry = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.028, execute: item)
     }
 
     private func confirm(_ drag: Move, at p: CGPoint) {
+        retry?.cancel()
+        retry = nil
+        drag.measuring?.cancel()
+        drag.measuring = nil
         drag.confirmed = true
+        prepareUndo(drag)
         if options.restoreOnDrag, let slot = placement.slot(drag.window, at: drag.start) {
             let rect = drag.start.restored(size: slot.original.size, press: drag.press, location: p, titleBar: true)
             drag.window.apply(rect)
         }
     }
 
-    func beginControl(_ driver: AXFrameApplier) {
+    // Re-read the raised stack before permitting native grip redirection.
+    var controlSnapshot: [WindowSwap.Surface]? { SettingsWindow.visibleTarget == nil ? move?.snapshot() : nil }
+
+    func controlPressed(hit: WindowTarget?) {
+        if localTracking != nil { cancelMove() }
+        pendingUndo = nil
+        divider.cancelLanding()
+        placement.controlPressed(hit: hit)
+        if companion.active { companion.close() }
+    }
+
+    func beginControl(_ driver: AXFrameApplier, atPress: WindowSwap.Stack?) {
         interrupt()
-        guard driver.target == .move, let window = Window(element: driver.window) else { return }
-        let drag = Move(window, driver.initial, driver.press, controlled: true, options: options)
+        guard driver.target == .move, let window = driver.placementWindow else { return }
+        let drag = Move(window, driver.initial, driver.press, controlled: true, options: options, atPress: atPress)
         drag.confirmed = true
+        if atPress != nil { prepareUndo(drag) }
         move = drag
-        if options.controlSnap, options.restoreOnDrag, let slot = placement.slot(window, at: drag.start) {
+        if options.restoreOnDrag, let slot = placement.slot(window, at: drag.start) {
             driver.unsnap(
                 to: drag.start.restored(
                     size: slot.original.size, press: drag.press,
@@ -319,10 +448,18 @@ final class TilingEngine {
         }
     }
 
-    func control(at point: CGPoint, bypass: Bool, sampleTime: TimeInterval? = nil) {
+    func verifiedControlHelper(_ helper: WindowTarget, for target: WindowTarget) {
+        guard let drag = move, drag.controlled, drag.window.target == target,
+            WindowSwap.neighbor(of: helper, in: drag.snapshot()) == target else { return }
+        drag.verifiedHelper = helper
+        drag.neighbors = nil
+        if !drag.bypass, drag.screen != nil { update(drag, point: drag.point) }
+    }
+
+    func control(at point: CGPoint, bypass: Bool, released: Bool = false) {
         guard let drag = move, drag.controlled else { return }
         drag.bypass = bypass
-        update(drag, point: point, sampleTime: sampleTime)
+        update(drag, point: point, released: released)
     }
 
     func finishControl(_ driver: AXFrameApplier) -> Bool {
@@ -336,207 +473,235 @@ final class TilingEngine {
         guard restore else { return driver.cancel() }
         driver.endForPlacement { [weak self] in
             guard let self, self.placement.token == ticket, self.settings.running,
-                !self.options.excludes(driver.owner), AXIsProcessTrusted()
+                driver.local?.isSettings == true || !self.options.excludes(driver.owner), AXIsProcessTrusted()
             else { return }
-            if driver.target == .move && driver.window.frame?.size == driver.initial.size {
-                let placed = driver.window.withImmediateFrameChanges {
-                    driver.window.setPosition(driver.initial.origin)
+            if let element = driver.window, driver.target == .move && element.frame?.size == driver.initial.size {
+                let placed = element.withImmediateFrameChanges {
+                    element.setPosition(driver.initial.origin)
                 }
                 #if DEBUG || ISLE_LAB
                     Trace.note("restore \(driver.initial.origin) AX=\(String(describing: placed?.origin))")
                 #else
                     _ = placed
                 #endif
-            } else if let window = Window(element: driver.window) {
+            } else if let window = driver.placementWindow {
                 window.apply(driver.initial)
             }
         }
     }
 
     func flags(_ flags: CGEventFlags) {
-        if !flags.contains(.maskControl) || flags.contains(.maskCommand) { hideHint() }
-        if flags.contains(.maskControl) {
-            if !divider.controlled { divider.hideInteractive() }
-            if pending != nil || move?.controlled == false { cancelMove() }
+        if options.matchesDrag(flags) {
+            divider.hideInteractive()
+            if pending != nil || move?.controlled == false {
+                divider.stopHint()
+                cancelMove()
+            }
         }
-        if let drag = move, drag.controlled, drag.bypass != flags.contains(.maskAlternate) {
-            control(at: drag.point, bypass: flags.contains(.maskAlternate))
+        let bypass = options.bypassesTiling(flags)
+        if let drag = move, drag.controlled, drag.bypass != bypass {
+            control(at: drag.point, bypass: bypass)
         }
     }
 
-    func choosePartner(reverse: Bool) -> Bool {
-        guard let drag = move, drag.confirmed, drag.controlled, !drag.bypass, options.partnerTab,
-            options.controlSnap, let tile = drag.hover.tile?.partner, !drag.hover.expanded,
-            let screen = drag.screen, let source = drag.window.target
-        else { return false }
-        hideHint()
-        let visible = WindowTarget.visible().filter {
-            canPair($0, with: source, on: screen)
-        }.map(\.target)
-        guard let target = drag.partners.step(visible: visible, recents: placement.recents(), reverse: reverse)
-        else {
-            partner.hide()
-            return false
+    private func prepareUndo(_ drag: Move) {
+        guard options.quickIsland else { return }
+        if let step = placement.history.last, step.matches(drag.snapshot()),
+           step.changes.allSatisfy({ !options.excludes($0.target) && NSScreen.owning($0.before) != nil }) {
+            drag.undoStep = step
         }
-        settings.finishPartnerHint()
-        if drag.hover.fitted != nil {
-            drag.hover.fitted = nil
-            update(drag, point: drag.point)
+    }
+
+    private func checkExposure(_ drag: Move) {
+        guard drag.exposure == nil, let swap = drag.swap, !swap.covered.isEmpty else { return }
+        let target = swap.source.target
+        let screens = NSScreen.screensHaveSeparateSpaces && NSScreen.screens.count > 1
+            ? NSScreen.screens.map { FocusStack.Screen(flip($0.frame), top: flip($0.visibleFrame).minY, id: $0.displayID) }
+            : []
+        drag.exposure = Task { @MainActor [weak self, weak drag] in
+            // One single-window observation per burst of motion. A stationary
+            // pointer gets one final check for a trailing compositor update.
+            var sampled: CGPoint?
+            defer {
+                if let self, let drag, self.move === drag {
+                    drag.exposure = nil
+                    if !drag.bypass, sampled != drag.point { self.checkExposure(drag) }
+                }
+            }
+            for delay in [40, 65] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                guard !Task.isCancelled, let self, let drag, self.move === drag else { return }
+                sampled = drag.point
+                let frame = await Task.detached(priority: .userInitiated) { () -> CGRect? in
+                    guard let frame = target.presentedFrame else { return nil }
+                    return FocusStack.Screen.visible(frame, separate: screens) { FocusDisplay.owner(of: target.number) }
+                }.value
+                guard !Task.isCancelled, self.move === drag else { return }
+                if let frame, let revealed = drag.swap?.reveal(afterMovingSourceTo: frame), !revealed.isEmpty {
+                    drag.ready += revealed.filter { drag.checked.contains($0.item.target) }
+                    if !drag.bypass, drag.screen != nil {
+                        self.update(drag, point: drag.point)
+                    }
+                }
+                if sampled != drag.point || drag.swap?.covered.isEmpty == true { return }
+            }
         }
-        partner.show(
-            target, in: tile.frame(flip(screen.visibleFrame), gap: options.spacing),
-            cycle: drag.partners, options: options)
-        return true
     }
 
-    private func canPair(_ surface: WindowSwap.Surface, with source: WindowTarget, on screen: NSScreen) -> Bool {
-        surface.target != source && !options.excludes(surface.target.pid)
-            && surface.frame.width > 100 && surface.frame.height > 70
-            && surface.target.owner?.activationPolicy == .regular
-            && NSScreen.owning(surface.frame)?.displayID == screen.displayID
-    }
-
-    private func hideHint() {
-        hintTimer?.invalidate()
-        hintTimer = nil
-        hint?.removeFromSuperview()
-        hint = nil
-    }
-
-    private func trackHint(_ drag: Move, on screen: NSScreen) {
-        guard !settings.partnerHintDone, drag.controlled, drag.confirmed, drag.hover.previewsEdge,
-            drag.hover.tile?.partner != nil, drag.partners.current == nil, options.partnerTab,
-            options.canSnapFromCenter
-        else { return }
-        let point = drag.point
-        if hintTimer != nil && hypot(point.x - hintAnchor.x, point.y - hintAnchor.y) <= 8 { return }
-        hideHint()
-        hintAnchor = point
-        // After the dwell, watch only cached focus history until release or a window switch.
-        hintTimer = MainLoop.timer(0.08, repeats: true) { [weak self, weak drag] timer in
-            guard let self, let drag, self.move === drag, hintTimer === timer else { return timer.invalidate() }
-            guard settings.running, settings.keysReady, !settings.secure, options.canSnapFromCenter,
-                options.partnerTab, NSEvent.pressedMouseButtons & 1 != 0,
-                NSEvent.modifierFlags.intersection([.control, .option, .command]) == .control,
-                let source = drag.window.target,
-                placement.recents().first == source
-            else { return hideHint() }
-            guard hint == nil else { return }
-            guard !settings.partnerHintDone, let view = hud.preview.contentView, hud.preview.isVisible,
-                view.bounds.width >= 190, view.bounds.height >= 100,
-                drag.snapshot().contains(where: { canPair($0, with: source, on: screen) })
-            else { return hideHint() }
-            let badge = PartnerHint(width: view.bounds.width - 24)
-            badge.setFrameOrigin(CGPoint(x: floor(view.bounds.midX - badge.frame.width / 2),
-                                         y: floor(view.bounds.midY - badge.frame.height / 2)))
-            view.addSubview(badge)
-            hint = badge
-            settings.finishPartnerHint()
+    private func scheduleDwell(_ drag: Move) {
+        drag.dwell?.invalidate()
+        drag.dwell = nil
+        guard let deadline = drag.deadline else { return }
+        drag.dwell = MainLoop.timer(max(0, deadline - CACurrentMediaTime())) { [weak self, weak drag] timer in
+            guard let self, let drag, self.move === drag, drag.dwell === timer,
+                  self.settings.running, !self.settings.secure, self.options.tileDrag,
+                  !drag.bypass, drag.deadline == deadline,
+                  drag.controlled || NSEvent.pressedMouseButtons & 1 != 0 else { return }
+            drag.dwell = nil
+            self.update(drag, point: drag.point)
+            if drag.controlled, drag.hover.previewsEdge { self.onControlSwapPreview?() }
         }
-        hintTimer?.fireDate = Date(timeIntervalSinceNow: 0.55)
     }
 
-    private func openNearby(_ drag: Move, on screen: NSScreen) {
-        let anchor = CGPoint(x: drag.shake.centerX ?? drag.point.x, y: drag.point.y)
-        drag.shake.reset()
-        drag.hover = Hover()
-        if let source = drag.window.target, options.favoriteShelf, !settings.library.layouts.isEmpty {
-            drag.favorites = settings.library.suggestions(
-                for: source, on: screen.displayID,
-                options: options, recents: placement.recents())
-        }
-        drag.quick = Island.near(anchor, in: flip(screen.visibleFrame), favorites: drag.favorites.count)
-    }
-
-    private func update(_ drag: Move, point: CGPoint, sampleTime: TimeInterval? = nil) {
-        let old = drag.hover.tile
-        let oldScreen = drag.screen?.displayID
+    private func update(_ drag: Move, point: CGPoint, released: Bool = false) {
         drag.point = point
-        guard !drag.bypass, !drag.controlled || options.controlSnap, options.tileDrag,
-            let screen = NSScreen.at(point)
-        else {
+        guard !drag.bypass, options.tileDrag, let screen = NSScreen.at(point) else {
+            drag.dwell?.invalidate()
+            drag.dwell = nil
             drag.hover = Hover()
+            drag.landing = DragDwell()
+            drag.rawEdge = Hover()
             drag.screen = nil
-            drag.shake.reset()
-            drag.quick = nil
-            trackSwap(nil, for: drag)
-            hideHint()
-            drag.partners = PartnerCycle()
-            partner.hide()
+            drag.drawn = nil
+            drag.shelf?.update(point, blocked: true)
             hud.hide()
             return
         }
         if drag.screen?.displayID != screen.displayID {
+            // A screen crossing abandons the old island and both dwell
+            // targets, even if the next event is a release.
+            if options.quickIsland && !released {
+                let inset = max(screen.safeAreaInsets.top, screen.frame.maxY - screen.visibleFrame.maxY)
+                drag.shelf = DragShelf(in: flip(screen.frame), topInset: inset, notch: screen.safeAreaInsets.top > 0,
+                                       canUndo: drag.undoStep != nil)
+            } else {
+                drag.shelf = nil
+            }
+            drag.landing = DragDwell()
+            drag.rawEdge = Hover()
+            drag.dwell?.invalidate()
+            drag.dwell = nil
             drag.hover = Hover()
-            drag.quick = nil
             drag.screen = screen
-            drag.shake.reset()
+            drag.tilingArea = options.tilingArea(on: screen)
+            drag.drawn = nil
         }
-        if options.quickIsland, drag.quick == nil, let sampleTime, drag.confirmed,
-            drag.shake.observe(point, at: sampleTime, screenWidth: screen.frame.width)
-        {
-            openNearby(drag, on: screen)
-        }
-        let threshold = CGFloat(options.sensitivity.rawValue)
+        if !released { checkExposure(drag) }
+        let destination = drag.swap?.destination(at: point)
+        let hit = destination.flatMap { drag.unavailable.contains($0.target) ? nil : $0 }
         let bounds = flip(screen.frame)
-        if let quick = drag.quick,
-            !quick.retains(point) || (options.edge && !bounds.insetBy(dx: threshold, dy: threshold).contains(point))
-        {
-            drag.quick = nil
-            drag.hover = Hover()
+        let edge = Island(screen: bounds)
+        let now = CACurrentMediaTime()
+        let oldDeadline = drag.deadline
+        let priorShelf = drag.shelf
+        drag.shelf?.update(point, blocked: !options.quickIsland, releasing: released)
+        let insideIsland = drag.shelf?.visible == true
+        // No change in the visible tile or Undo. The existing layer flight
+        // and preview already own their destination, even on release.
+        if let shelf = drag.shelf, insideIsland, priorShelf == shelf, drag.hover.expanded,
+           shelf.island.index(at: point) == drag.hover.index { return }
+        drag.rawEdge.update(point, edge, edge: options.edge && !insideIsland)
+        let target: DragDwell.Target?
+        if let tile = drag.rawEdge.tile {
+            target = .edge(tile)
+        } else if !insideIsland, let hit, drag.checked.contains(hit.target), options.swap {
+            target = .exchange(hit.target)
+        } else {
+            target = nil
         }
-        let model = drag.quick ?? Island(screen: bounds)
-        drag.hover.update(point, model, edge: options.edge, threshold: threshold)
-        drag.favorite = model.favorite(at: point).flatMap {
-            drag.favorites.indices.contains($0) ? drag.favorites[$0] : nil
-        }
-        if old != drag.hover.tile || drag.hover.expanded || oldScreen != screen.displayID {
-            hideHint()
-            drag.partners = PartnerCycle()
-            partner.hide()
-        }
-        if drag.hover.previewsEdge, let tile = drag.hover.tile, drag.partners.current == nil,
+        drag.landing.update(target, at: now, releasing: released)
+        if oldDeadline != drag.deadline || (drag.dwell == nil && drag.deadline != nil) { scheduleDwell(drag) }
+        drag.hover = drag.landing.armed ? drag.rawEdge : Hover()
+        if let shelf = drag.shelf, shelf.visible { drag.hover.update(point, shelf.island, edge: false) }
+        if drag.hover.previewsEdge, let tile = drag.hover.tile,
             Tile.halves.contains(tile) || Tile.quarters.contains(tile) || tile == .top || tile == .bottom
         {
             if drag.neighbors == nil {
                 drag.neighbors = exposedNeighbors(for: drag)
             }
             drag.hover.fitted = tile.smartFill(
-                in: flip(screen.visibleFrame), gap: options.spacing, neighbors: drag.neighbors ?? [])
+                in: drag.tilingArea, gap: options.spacing, neighbors: drag.neighbors ?? [])
         }
-        let hit = options.swap && drag.hover.allowsSwap && drag.quick == nil
-            ? drag.swap?.destination(at: point) : nil
-        trackSwap(hit.flatMap { options.excludes($0.target.pid) ? nil : $0 }, for: drag)
-        hud.draw(
-            drag.hover, model, area: flip(screen.visibleFrame), cursor: point, source: drag.swap?.source,
-            swap: drag.exchange, favorites: drag.favorites, selected: drag.favorite)
-        trackHint(drag, on: screen)
+        let offer = options.swap && drag.hover.allowsSwap && drag.shelf?.visible != true
+        if offer, drag.checks == nil, let swap = drag.swap {
+            if let helper = swap.helpers[swap.source.target], drag.controlled, drag.verifiedHelper != helper {
+                return draw(drag)
+            }
+            let pairs = swap.pairs
+            let owners = Dictionary(grouping: swap.invitations, by: { $0.item.target.pid })
+            drag.checks = owners.values.map { group in
+                SwapProbe.run(Set(group.map { $0.item.target }), probe: {
+                    SwapProbe.read($0, pairs: pairs)
+                }) { [weak self, weak drag] replies in
+                    guard let self, let drag, self.move === drag else { return }
+                    let count = drag.ready.count
+                    for invitation in group {
+                        let target = invitation.item.target
+                        guard replies[target] != nil else { continue }
+                        if let actual = drag.swap?.accepted(invitation, replies: replies) {
+                            drag.checked.insert(actual.item.target)
+                            if drag.swap?.covered.contains(actual.item.target) == false { drag.ready.append(actual) }
+                        } else {
+                            drag.unavailable.insert(target)
+                        }
+                    }
+                    guard drag.ready.count > count, !drag.bypass, drag.hover.allowsSwap,
+                        drag.shelf?.visible != true, drag.screen != nil else { return }
+                    if group.contains(where: { $0.zone.swapContains(drag.point) }) {
+                        self.update(drag, point: drag.point)
+                    } else {
+                        self.draw(drag)
+                    }
+                }
+            }
+        }
+        draw(drag)
+    }
+
+    private func draw(_ drag: Move) {
+        let offer = options.swap && drag.hover.allowsSwap && drag.shelf?.visible != true
+        let exchange = offer ? drag.exchange : nil
+        // Plain movement inside the same screen doesn't change a swap
+        // preview. Edge and island selection keep their normal pointer updates.
+        let state = offer ? Move.Offer(count: drag.ready.count, hovered: exchange?.target,
+                                       armed: exchange != nil && drag.landing.armed, compact: drag.shelf?.compact) : nil
+        if let state, drag.drawn == state { return }
+        if drag.controlled, exchange != nil, drag.drawn?.hovered == nil { onControlSwapPreview?() }
+        drag.drawn = state
+        hud.showInvitations(offer ? drag.ready : [], source: drag.swap?.source.target,
+                            over: state?.hovered, armed: state?.armed == true)
+        hud.draw(drag.hover, area: drag.tilingArea, cursor: drag.point,
+                 source: drag.swap?.source, swap: exchange, shelf: drag.shelf)
     }
 
     private func exposedNeighbors(for drag: Move) -> [CGRect] {
         guard let source = drag.window.target ?? drag.swap?.source.target else { return [] }
-        let others = drag.snapshot().filter { $0.target != source }
+        return Self.exposedNeighbors(in: drag.snapshot(), source: source, helper: drag.verifiedHelper, options: options)
+    }
+
+    static func exposedNeighbors(in stack: [WindowSwap.Surface], source: WindowTarget,
+                                 helper: WindowTarget?, options: Preferences) -> [CGRect] {
+        let controls = helper.flatMap { FixedHelpers.Pair.candidate($0, in: stack) }?.controls ?? []
+        let others = stack.filter { row in
+            row.target != source && row.target != helper && !controls.contains { $0.target == row.target }
+        }
         // WindowServer lists front to back. Even excluded apps obscure other windows.
         return others.indices.compactMap { i in
             let item = others[i]
             guard !others[..<i].contains(where: { $0.frame.intersects(item.frame) }),
-                !options.excludes(item.target.pid)
+                !options.excludes(item.target)
             else { return nil }
             return item.frame
-        }
-    }
-
-    private func trackSwap(_ hit: WindowSwap.Surface?, for drag: Move) {
-        guard hit?.target != drag.candidate?.target else { return }
-        drag.swapTimer?.invalidate()
-        drag.swapTimer = nil
-        drag.candidate = hit
-        guard hit != nil else { return }
-        drag.swapTimer = MainLoop.timer(0.3) { [weak self, weak drag] timer in
-            guard let self, let drag, self.move === drag, drag.swapTimer === timer else { return }
-            drag.swapTimer = nil
-            self.update(drag, point: drag.point)
-            if drag.controlled, drag.exchange != nil { self.onControlSwapPreview?() }
         }
     }
 
@@ -544,23 +709,21 @@ final class TilingEngine {
     private func finish(_ drag: Move, driver: AXFrameApplier? = nil) -> Bool {
         defer { cancelMove() }
         guard drag.confirmed, let screen = drag.screen, !drag.bypass,
-            drag.hover.tile != nil || drag.favorite != nil || (drag.exchange != nil && hud.preview.alphaValue > 0)
+            drag.hover.tile != nil || drag.candidate != nil || drag.shelf?.undoSelected == true
         else { return false }
+        divider.stopHint()
         hud.hide(released: true)
         let ticket = placement.token
+        if drag.shelf?.undoSelected == true { pendingUndo = drag }
         let apply: @MainActor @Sendable () -> Void = { [weak self] in
             guard let self, self.placement.token == ticket, self.settings.running else { return }
-            if let favorite = drag.favorite {
-                self.placement.drop(favorite, source: drag.window, original: drag.start, on: screen.displayID)
+            if drag.shelf?.undoSelected == true {
+                guard self.pendingUndo === drag, let step = drag.undoStep else { return }
+                self.pendingUndo = nil
+                self.placement.undoDrag(step, window: drag.window, start: drag.start)
             } else if let tile = drag.hover.tile {
-                let area = flip(screen.visibleFrame)
+                let area = drag.tilingArea
                 let dest = drag.hover.fitted ?? tile.frame(area, gap: self.options.spacing)
-                if let candidate = drag.partners.current, let other = tile.partner {
-                    self.placement.dropPair(
-                        drag.window, from: drag.start, at: dest, partner: candidate,
-                        slot: other.frame(area, gap: self.options.spacing), screen: screen)
-                    return
-                }
                 let slots = drag.hover.remaining.map { $0.frame(area, gap: self.options.spacing) }
                 let assist = self.options.companions && !slots.isEmpty
                 let accepted = self.placement.place(
@@ -579,8 +742,8 @@ final class TilingEngine {
                     self.companion.recents = self.placement.recents()
                     self.companion.prepare(slots, excluding: drag.window, screen: flip(screen.frame))
                 }
-            } else if let swap = drag.swap, let hit = drag.exchange {
-                self.placement.exchange(drag.window, swap: swap, hit: hit, at: drag.point)
+            } else if let swap = drag.swap, let hit = drag.candidate {
+                self.placement.exchange(drag.window, swap: swap, hit: hit, at: drag.point, controlled: drag.controlled)
             }
         }
         if let driver { driver.endForPlacement(apply) } else { apply() }
