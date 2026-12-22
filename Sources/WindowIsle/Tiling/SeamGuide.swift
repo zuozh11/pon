@@ -1,8 +1,7 @@
 import AppKit
 
-// A lower row isn't a cover if a participant completely hides it.
-// Keep its owner, geometry and order across press, release and the last
-// pre-write check. Same-app layers still require the helper proof below.
+// Record stationary windows behind a participant by identity, frame and
+// order. Same-app layers still require the helper proof below.
 struct LinkedPress: Sendable {
     struct Background: Equatable, Sendable {
         let owner: WindowTarget
@@ -10,7 +9,6 @@ struct LinkedPress: Sendable {
     }
     var pairs: [WindowTarget: FixedHelpers.Pair] = [:]
     var backgrounds: [WindowTarget: Background] = [:]
-    var required: Set<WindowTarget> = []
 
     subscript(target: WindowTarget) -> FixedHelpers.Pair? { pairs[target] }
     var values: Dictionary<WindowTarget, FixedHelpers.Pair>.Values { pairs.values }
@@ -59,8 +57,8 @@ enum GripHit {
     }
 }
 
-// The stack alone never authorizes writing through a cover. A row blocking
-// the proposed grip must itself become a verified participant before any write.
+// Only the original split can be resized. Stationary neighbors never
+// become participants, even when the preview ends over one.
 struct LinkedLanding: Sendable {
     var pairs: [WindowTarget: FixedHelpers.Pair] = [:]
     var backgrounds: [WindowTarget: LinkedPress.Background] = [:]
@@ -101,7 +99,7 @@ struct LinkedLanding: Sendable {
             } else if window.frame.contains(center) || window.frame.contains(origin) {
                 guard let lower = backgrounds[window.target], lower.frame == window.frame,
                       let owner = resolved.firstIndex(where: { $0 == lower.owner || $0 == pairs[lower.owner]?.back }),
-                      !remaining.contains(resolved[owner]), frames[owner].contains(window.frame) else { return false }
+                      !remaining.contains(resolved[owner]) else { return false }
             }
         }
         return false
@@ -137,6 +135,14 @@ extension VisibleSplit {
             guard targets.contains(row.target) else {
                 if let owner = seen.first(where: { $0.target.pid != row.target.pid && $0.frame.contains(row.frame) }) {
                     result.backgrounds[row.target] = .init(owner: owner.target, frame: row.frame)
+                } else if targets.count == 2, let near = seen.first,
+                          !targets.contains(where: { $0.pid == row.target.pid }),
+                          !near.frame.intersects(row.frame), !seam.strip.intersects(row.frame),
+                          let far = targets.firstIndex(where: { $0 != near.target }),
+                          seam.frames[far].intersects(row.frame) {
+                    // A separate window over the far pane may already be there
+                    // when the user grabs the exposed divider.
+                    result.backgrounds[row.target] = .init(owner: near.target, frame: row.frame)
                 }
                 continue
             }
@@ -158,8 +164,6 @@ extension VisibleSplit {
         let live = neighbors(in: windows)
         if !pressed.pairs.isEmpty || !pressed.backgrounds.isEmpty {
             plan.pairs = live.pairs.filter { pressed[$0.key] == $0.value }
-            guard pressed.required.isSubset(of: plan.behind.values) else { return nil }
-            plan.required = pressed.required
             let path = handle.union(handle.offsetBy(dx: center.x - handle.midX, dy: center.y - handle.midY))
             guard !plan.pairs.values.contains(where: { pair in
                 pair.controls.contains { path.intersects($0.frame) }
