@@ -3,62 +3,13 @@ import AppKit
 @MainActor
 final class MissionController {
     static let marker: Int64 = 0x5749_534C
-    enum Phase { case pending, switching, opening, navigating, closing, confirming }
-    @MainActor
-    private final class Run {
-        var gesture: SwitchGesture
-        var phase: Phase = .pending
-        var checked = false
-        var helperDeadline: CFTimeInterval?
-        var aliases: [WindowTarget: WindowTarget] = [:]
-        var display: CGDirectDisplayID = 0
-        var lastConfirmed: WindowTarget?
-        var resumeAnchor: WindowTarget?
-        var source: WindowTarget?
-        var entries: [CGDirectDisplayID: ScreenHistory.Entry] = [:]
-        var restore: WindowTarget?
-        var recent: [WindowTarget] = []
-        var target: WindowTarget?
-        var opened: CFTimeInterval?
-        var landing: CFTimeInterval = 0
-        var presented = false
-        var settleDeadline: CFTimeInterval?
-        var closing: CFTimeInterval?
-        var engine: pid_t?
-        var retried = false
-        var originalPoint = CGPoint.zero
-        var moved = false
-        var mouse = false
-        var manual = false
-        var lastHover: CGPoint?
-        var hoverRefresh: CFTimeInterval?
-        var previous: [MissionTile] = []
-        var ordered: [WindowTarget] = []
-        var base = 0
-        var firstStep: Int
-        var resumeDirection: Int?
-        var selectionChanged = false
-        var hasSelection: Bool { target != nil || (!mouse && selectionChanged) }
-        var focusAfterExit = false
-        var focusDeadline: CFTimeInterval = 0
-        var checkAt: CFTimeInterval = 0
-        var focusRetry = false
-        var activationTarget: WindowTarget?
-        var endMessage: String?
-
-        init(gesture: SwitchGesture) {
-            self.gesture = gesture
-            firstStep = gesture.initial
-        }
-    }
-
     private let settings: Settings
     private var options: Preferences { settings.options }
     let focus = FocusTracker()
     let actions: OverviewActions
     private let hud = OverviewHUD()
-    private var runs: [Run] = []
-    private var active: Run? { runs.first }
+    private var runs: [MissionSession] = []
+    private var active: MissionSession? { runs.first }
     var switching: Bool { !runs.isEmpty }
     var navigating: Bool { active?.phase == .navigating }
     private(set) var showing = false
@@ -280,7 +231,7 @@ final class MissionController {
             if SystemWindow.supportsNumbers, let screen = NSScreen.at(MainLoop.pointer) {
                 // Join the system overview in place. Leave the cursor and native selection alone.
                 let now = CACurrentMediaTime()
-                let run = Run(gesture: SwitchGesture(at: now, delay: 0, reverse: false, external: true))
+                let run = MissionSession(gesture: SwitchGesture(at: now, delay: 0, reverse: false, external: true))
                 run.phase = .navigating
                 run.opened = now
                 run.engine = snapshot.process
@@ -363,24 +314,7 @@ final class MissionController {
             }
             if case .navigate(let reverse) = input {
                 if !repeated {
-                    tail.gesture.navigate(reverse: reverse)
-                    tail.selectionChanged = true
-                    if tail.mouse {
-                        tail.mouse = false
-                        if let display = NSScreen.at(MainLoop.pointer) {
-                            tail.display = display.displayID
-                        }
-                        tail.ordered = []
-                        tail.previous = []
-                        tail.resumeAnchor = nil
-                        tail.resumeDirection = reverse ? -1 : 1
-                        tail.firstStep = tail.gesture.steps
-                        tail.target = nil
-                        tail.lastHover = nil
-                        tail.manual = false
-                        tail.moved = false
-                        tail.originalPoint = MainLoop.pointer
-                    }
+                    tail.navigate(reverse: reverse, at: MainLoop.pointer)
                     wake()
                 }
                 return true
@@ -402,7 +336,7 @@ final class MissionController {
             entryRetry?.invalidate()
             began?()
         }
-        runs.append(Run(gesture: SwitchGesture(at: now, delay: options.holdDelay, reverse: reverse)))
+        runs.append(MissionSession(gesture: SwitchGesture(at: now, delay: options.holdDelay, reverse: reverse)))
         schedule()
         wake()
         return true
@@ -506,7 +440,7 @@ final class MissionController {
         }
     }
 
-    private func captureEntry(_ run: Run, screen display: NSScreen, overview: Bool, checked: FixedHelpers) {
+    private func captureEntry(_ run: MissionSession, screen display: NSScreen, overview: Bool, checked: FixedHelpers) {
         run.display = display.displayID
         let local = SettingsWindow.visibleTarget
         let live = checked.windows
@@ -548,7 +482,7 @@ final class MissionController {
         if !run.gesture.external { run.recent = info.entries[run.display]?.recent ?? [] }
     }
 
-    private func begin(_ run: Run, now: CFTimeInterval) {
+    private func begin(_ run: MissionSession, now: CFTimeInterval) {
         run.originalPoint = MainLoop.pointer
         guard let display = NSScreen.at(run.originalPoint) else { return finish(L10n.text("app.mission.pointer")) }
         let overview = run.gesture.isLong(now)
@@ -576,7 +510,7 @@ final class MissionController {
         }
     }
 
-    private func quickSwitch(_ run: Run, now: CFTimeInterval) {
+    private func quickSwitch(_ run: MissionSession, now: CFTimeInterval) {
         while let index = SwitchGesture.index(base: 0, offset: run.gesture.offset, count: run.recent.count) {
             guard CACurrentMediaTime() < run.focusDeadline else {
                 return finish(L10n.text("app.mission.unavailable"))
@@ -602,13 +536,13 @@ final class MissionController {
             }
             if let resolved { target.focus(resolved) } else { target.focusFromOverview() }
             run.target = target
-            startConfirming(run, target: target, now: now)
+            run.startConfirming(target, now: now)
             return
         }
         finish(L10n.text("app.mission.noOther"))
     }
 
-    private func overview(_ run: Run, now: CFTimeInterval, initial: OverviewSnapshot? = nil) {
+    private func overview(_ run: MissionSession, now: CFTimeInterval, initial: OverviewSnapshot? = nil) {
         guard let opened = run.opened else { return finish(L10n.text("app.mission.notStarted")) }
         guard let snapshot = initial ?? (run.gesture.external ? OverviewSnapshot.readNative() : OverviewSnapshot.read()) else {
             if run.engine != nil {
@@ -667,7 +601,9 @@ final class MissionController {
                 run.target = nil
             }
         } else {
-            select(run, snapshot: snapshot, candidates: candidates, now: now)
+            if let point = run.select(in: snapshot, candidates: candidates, now: now, options: options) {
+                hover(point, in: run)
+            }
         }
         if !run.gesture.released { run.lastConfirmed = run.target }
         if run.gesture.released {
@@ -697,70 +633,7 @@ final class MissionController {
         display(snapshot, run: run)
     }
 
-    private func select(_ run: Run, snapshot: OverviewSnapshot, candidates: [OverviewItem], now: CFTimeInterval) {
-        let tiles = candidates.map(\.tile)
-        let ids = Set(candidates.map(\.target))
-        if !run.ordered.isEmpty,
-            let index = SwitchGesture.index(
-                base: run.base,
-                offset: run.gesture.steps - run.firstStep, count: run.ordered.count),
-            !ids.contains(run.ordered[index])
-        {
-            // Continue with the next survivor from the old cycle after closing a window.
-            run.recent = (1...run.ordered.count).map { run.ordered[(index + $0) % run.ordered.count] }
-            run.firstStep = run.gesture.steps
-            run.ordered = []
-            run.previous = []
-            run.lastHover = nil
-            run.resumeAnchor = nil
-            run.phase = .opening
-            run.selectionChanged = false
-            run.landing = now + 0.35
-            run.settleDeadline = now + options.openTimeout
-        }
-        if run.ordered.isEmpty || run.phase == .opening {
-            let lookup = Dictionary(
-                candidates.map { ($0.target.number, $0) }, uniquingKeysWith: { first, _ in first })
-            let ordered = MissionGeometry.ordered(tiles).compactMap { lookup[$0.id] }
-            run.ordered = ordered.map(\.target)
-            if let direction = run.resumeDirection, let pointer = snapshot.pointer(run.originalPoint, in: ordered) {
-                run.base = pointer.index
-                if pointer.hit { run.firstStep -= direction }
-                run.resumeAnchor = ordered[pointer.index].target
-                run.resumeDirection = nil
-            } else if let anchor = run.resumeAnchor, let base = run.ordered.firstIndex(of: anchor) {
-                run.base = base
-            } else {
-                run.base = run.recent.lazy.compactMap { run.ordered.firstIndex(of: $0) }.first ?? 0
-            }
-            let ready =
-                MissionGeometry.stable(run.previous, tiles)
-                || now >= (run.settleDeadline ?? ((run.opened ?? now) + options.openTimeout))
-            run.previous = tiles
-            if ready || run.phase == .navigating {
-                run.phase = .navigating
-                run.hoverRefresh = now + options.hoverDelay
-            }
-        }
-        guard
-            let index = SwitchGesture.index(
-                base: run.base, offset: run.gesture.steps - run.firstStep,
-                count: run.ordered.count)
-        else {
-            run.target = nil
-            return
-        }
-        let chosen = run.ordered[index]
-        run.target = chosen
-        guard !run.gesture.released, let target = snapshot.item(chosen),
-            run.selectionChanged || (run.phase == .navigating && arrived(run, target, in: snapshot, now: now)),
-            let point = MissionGeometry.exposedPoint(for: target.tile, among: tiles)
-        else { return }
-        let refresh = run.hoverRefresh.map { now >= $0 } ?? false
-        if let previous = run.lastHover, hypot(previous.x - point.x, previous.y - point.y) <= 2 && !refresh {
-            return
-        }
-        if refresh { run.hoverRefresh = nil }
+    private func hover(_ point: CGPoint, in run: MissionSession) {
         if run.lastHover != point {
             CGWarpMouseCursorPosition(point)
             run.moved = true
@@ -775,14 +648,7 @@ final class MissionController {
         }
     }
 
-    private func arrived(_ run: Run, _ target: OverviewItem, in snapshot: OverviewSnapshot, now: CFTimeInterval)
-        -> Bool
-    {
-        let originReady = run.source == nil || snapshot.item(run.source)?.landed == true
-        return now >= run.landing || (target.landed && originReady)
-    }
-
-    private func display(_ snapshot: OverviewSnapshot, run: Run?) {
+    private func display(_ snapshot: OverviewSnapshot, run: MissionSession?) {
         if !showing {
             showing = true
             visibilityChanged?()
@@ -825,7 +691,7 @@ final class MissionController {
         }
     }
 
-    private func close(_ run: Run, at now: CFTimeInterval, cancel: Bool) {
+    private func close(_ run: MissionSession, at now: CFTimeInterval, cancel: Bool) {
         if cancel {
             run.gesture.cancel()
         }
@@ -835,7 +701,7 @@ final class MissionController {
         SystemWindow.toggleOverview()
     }
 
-    private func waitForExit(_ run: Run, now: CFTimeInterval) {
+    private func waitForExit(_ run: MissionSession, now: CFTimeInterval) {
         guard !OverviewSnapshot.isPresent() else {
             if now - (run.closing ?? now) > options.closeTimeout {
                 settings.supportEvents.record(.overviewCloseTimeout)
@@ -853,17 +719,10 @@ final class MissionController {
             return finish(L10n.text("app.mission.moved"))
         }
         target.focusFromOverview()
-        startConfirming(run, target: target, now: now)
+        run.startConfirming(target, now: now)
     }
 
-    private func startConfirming(_ run: Run, target: WindowTarget, now: CFTimeInterval) {
-        run.phase = .confirming
-        run.activationTarget = target
-        run.checkAt = now + (run.restore?.pid == target.pid ? 0 : 0.05)
-        run.focusDeadline = now + 0.25
-    }
-
-    private func confirmFocus(_ run: Run, now: CFTimeInterval) {
+    private func confirmFocus(_ run: MissionSession, now: CFTimeInterval) {
         guard now >= run.checkAt, let target = run.activationTarget else { return }
         let current = FocusTracker.frontmost().map { run.aliases[$0] ?? $0 }
         if current == target { return finish(run.endMessage ?? L10n.text("app.mission.switched")) }
@@ -887,7 +746,7 @@ final class MissionController {
         }
     }
 
-    private func restorePointer(_ run: Run) {
+    private func restorePointer(_ run: MissionSession) {
         guard run.moved, !run.manual, NSScreen.at(run.originalPoint) != nil else { return }
         CGWarpMouseCursorPosition(run.originalPoint)
         run.moved = false
