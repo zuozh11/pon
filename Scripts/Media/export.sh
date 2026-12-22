@@ -8,7 +8,7 @@ tmp=$(mktemp -d "$PWD/.film.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 # Build with the renderer as the only entry point. Keep complete product types,
 # including the drawing helpers in GestureStudio and all preference defaults.
-src=Sources/WindowIsle
+src=Sources/Pon
 sources=()
 for file in "$src"/*/*.swift; do
     case "$file" in

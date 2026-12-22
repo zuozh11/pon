@@ -14,7 +14,7 @@
 ## 交互和隐私
 
 - 改动手势时，检查取消操作和普通点击是否仍然正常。涉及分屏预览时，检查焦点和其他窗口位置。
-- 新增界面文案时，同步更新 [en 和 zh-Hans](Sources/WindowIsle/Localization) 中相应的 `app`、`settings` 或 `gestures` 表。
+- 新增界面文案时，同步更新 [en 和 zh-Hans](Sources/Pon/Localization) 中相应的 `app`、`settings` 或 `gestures` 表。
 - 复现问题请使用自建测试窗口。请勿提交密钥、签名文件、真实窗口标题、键入内容或私人桌面画面。
 
 ## 合并与发布

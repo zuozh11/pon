@@ -3,20 +3,20 @@ import Foundation
 import PackageDescription
 
 // Only the packaged release has an embedded framework and an update feed.
-let updates = ProcessInfo.processInfo.environment["PULL_PACKAGE_UPDATES"] == "1"
+let environment = ProcessInfo.processInfo.environment
+let updates = (environment["PON_PACKAGE_UPDATES"] ?? environment["PULL_PACKAGE_UPDATES"]) == "1"
 let package = Package(
-    name: "Pull",
+    name: "Pon",
     defaultLocalization: "en",
     platforms: [.macOS(.v13)],
-    products: [.executable(name: "Pull", targets: ["Pull"])],
+    products: [.executable(name: "Pon", targets: ["Pon"])],
     dependencies: [.package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0")],
     targets: [
         .executableTarget(
-            name: "Pull",
+            name: "Pon",
             dependencies: updates ? [.product(name: "Sparkle", package: "Sparkle")] : [],
-            path: "Sources/WindowIsle",
             resources: [.process("Localization")],
-            swiftSettings: updates ? [.define("PULL_UPDATES")] : [],
+            swiftSettings: updates ? [.define("PON_UPDATES")] : [],
             linkerSettings: updates ? [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])] : []
         )
     ]

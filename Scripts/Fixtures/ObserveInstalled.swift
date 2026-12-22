@@ -103,7 +103,7 @@ struct Client {
         return false
     }
     static func start(_ name: String, _ id: String, in folder: URL) throws -> Client {
-        let bundle = "local.windowisle.fixture." + id
+        let bundle = "local.pon.fixture." + id
         let appURL = folder.appendingPathComponent(name + ".app")
         try require(
             Bundle(url: appURL)?.bundleIdentifier == bundle
@@ -216,7 +216,7 @@ struct Usage {
 func observe(folder: URL) throws {
     guard let bundleID = Bundle(path: "/Applications/Pull.app")?.bundleIdentifier,
         ["local.zuozhi.Pull", "local.zuozhi.EdgeIsland"].contains(bundleID)
-    else { throw Failure("requires installed Pull") }
+    else { throw Failure("requires installed Pon!") }
     let apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
         .filter {
             !$0.isTerminated && $0.executableURL?.path == "/Applications/Pull.app/Contents/MacOS/Pull"
@@ -245,9 +245,9 @@ func observe(folder: URL) throws {
     print("installed app pid=\(app.processIdentifier) release observer")
     let home = NSWorkspace.shared.frontmostApplication
     let input = Inputs()
-    let canvas = try Client.start("IsleCanvas", "canvas", in: folder)
+    let canvas = try Client.start("PonCanvas", "canvas", in: folder)
     defer { canvas.app.terminate() }
-    let notes = try Client.start("IsleNotes", "notes", in: folder)
+    let notes = try Client.start("PonNotes", "notes", in: folder)
     defer {
         input.end()
         if notes.app.isActive || canvas.app.isActive {
