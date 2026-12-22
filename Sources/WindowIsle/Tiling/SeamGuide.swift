@@ -1,112 +1,36 @@
 import AppKit
 
-// Record stationary neighbors by identity, frame and
-// order. Same-app layers still require the helper proof below.
-struct LinkedPress: Sendable {
-    struct Neighbor: Equatable, Sendable {
-        let above: Set<WindowTarget>
-        let frame: CGRect
-    }
-    var pairs: [WindowTarget: FixedHelpers.Pair] = [:]
-    var neighbors: [WindowTarget: Neighbor] = [:]
+// Capture only the participants and their possible AX owners at mouse-down.
+// The pointer's destination has no say in which windows are resized.
+struct LinkedParticipants: Sendable {
+    let targets: [WindowTarget]
+    private let frames: [CGRect]
+    private(set) var pairs: [WindowTarget: FixedHelpers.Pair] = [:]
 
-    subscript(target: WindowTarget) -> FixedHelpers.Pair? { pairs[target] }
-    var values: Dictionary<WindowTarget, FixedHelpers.Pair>.Values { pairs.values }
-}
-
-// A floating rectangle alone does not prove a click is intercepted.
-// AppKit reports the window a mouse-down would actually reach. Only step
-// below our own grip or a noninteractive overlay, never a foreign window.
-enum GripHit {
-    case ordinary(WindowTarget), desktop, unknown
-
-    @MainActor static func read(_ point: CGPoint, grip: NSPanel) -> Self {
-        guard let id = CGWindowID(exactly: WindowStack.top(at: point, ignoring: grip)), id > 0,
-              let row = (CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]])?.first,
-              row["kCGWindowNumber"] as? CGWindowID == id,
-              let level = row["kCGWindowLayer"] as? Int else { return .unknown }
-        if level <= Int(CGWindowLevelForKey(.desktopIconWindow)) { return .desktop }
-        guard level == 0, let owner = row["kCGWindowOwnerPID"] as? pid_t else { return .unknown }
-        return .ordinary(WindowTarget(pid: owner, number: id))
-    }
-
-    struct Proof {
-        let layers: [WindowTarget.Floating]
-        var required: Set<WindowTarget> = []
-    }
-
-    static func verified(_ layers: [WindowTarget.Floating], at points: [CGPoint],
-                         in windows: [WindowSwap.Surface], pairs: [WindowTarget: FixedHelpers.Pair] = [:],
-                         hit: (CGPoint) -> Self) -> Proof? {
-        let relevant = layers.filter { layer in points.contains(where: layer.frame.contains) }
-        var proof = Proof(layers: relevant)
-        for point in points where relevant.contains(where: { $0.frame.contains(point) }) {
-            switch hit(point) {
-            case .ordinary(let target):
-                guard let match = WindowStack.receiver(target.number, at: point, in: windows),
-                      match.target == target else { return nil }
-                if let pair = match.pair {
-                    guard pairs[pair.front] == pair else { return nil }
-                    proof.required.insert(target)
-                }
-            case .desktop where !windows.contains(where: { $0.frame.contains(point) }): continue
-            default: return nil
+    @MainActor init(_ split: VisibleSplit, in windows: [WindowStack.Surface]) {
+        targets = split.targets
+        frames = split.seam.frames
+        for target in split.targets {
+            if let pair = FixedHelpers.Pair.candidate(target, in: windows),
+               !split.targets.contains(pair.back) {
+                pairs[target] = pair
             }
         }
-        return proof
-    }
-}
-
-// Only the original split can be resized. Stationary neighbors never
-// become participants, even when the preview ends over one.
-struct LinkedLanding: Sendable {
-    var pairs: [WindowTarget: FixedHelpers.Pair] = [:]
-    var neighbors: [WindowTarget: LinkedPress.Neighbor] = [:]
-    var behind: [WindowTarget: WindowTarget] { pairs.mapValues(\.back) }
-    var center: CGPoint = .zero
-    var origin: CGPoint = .zero
-    var local: WindowTarget?
-    var required: Set<WindowTarget> = []
-    var frames: [CGRect] = []
-
-    var passThrough: [WindowTarget.Floating] = []
-
-    func unverified(_ layers: [WindowTarget.Floating]) -> [CGRect] {
-        layers.compactMap { layer in
-            guard layer.frame.contains(center) || layer.frame.contains(origin),
-                  !passThrough.contains(layer) else { return nil }
-            return layer.frame
-        }
     }
 
-    func blocked(by covers: [CGRect]) -> Bool {
-        covers.contains { $0.contains(center) || $0.contains(origin) }
-    }
-
-    func recheck(_ windows: [WindowSwap.Surface], covers: [CGRect], resolved: [WindowTarget]) -> Bool {
-        guard !blocked(by: covers), required.isSubset(of: resolved) else { return false }
+    func recheck(_ windows: [WindowStack.Surface], resolved: [WindowTarget]) -> Bool {
         guard resolved.count == frames.count, zip(resolved, frames).allSatisfy({ target, frame in
             windows.first(where: { $0.target == target })?.frame == frame
         }) else { return false }
-        var remaining = Set(resolved)
-        for pair in pairs.values where remaining.contains(pair.back) {
-            guard FixedHelpers.Pair.candidate(pair.front, in: windows) == pair else { return false }
+        for pair in pairs.values where resolved.contains(pair.back) {
+            let members = Set([pair.front, pair.back] + pair.controls.map(\.target))
+            let layers = windows.filter { members.contains($0.target) }
+            guard FixedHelpers.Pair.candidate(pair.front, in: layers) == pair else { return false }
         }
-        for window in windows {
-            if let pair = pairs[window.target], remaining.contains(pair.back) { continue }
-            if remaining.remove(window.target) != nil {
-                if remaining.isEmpty { return true }
-            } else if window.frame.contains(center) || window.frame.contains(origin) {
-                guard let neighbor = neighbors[window.target], neighbor.frame == window.frame else { return false }
-                let above = Set(neighbor.above.map { resolved.contains($0) ? $0 : pairs[$0]?.back ?? $0 })
-                guard above == Set(resolved).subtracting(remaining) else { return false }
-            }
-        }
-        return false
+        return true
     }
 
-    func resolve<Handle>(_ targets: [WindowTarget], frames: [CGRect],
-                         lookup: (WindowTarget, CGRect) -> Handle?,
+    func resolve<Handle>(lookup: (WindowTarget, CGRect) -> Handle?,
                          overlay: (WindowTarget, Handle) -> Bool) -> (targets: [WindowTarget], windows: [Handle])? {
         var ids: [WindowTarget] = []
         var windows: [Handle] = []
@@ -115,73 +39,14 @@ struct LinkedLanding: Sendable {
                 ids.append(front)
                 windows.append(direct)
             } else {
-                guard let back = behind[front], let window = lookup(back, frame),
+                guard let back = pairs[front]?.back, let window = lookup(back, frame),
                     overlay(front, window) else { return nil }
                 ids.append(back)
                 windows.append(window)
             }
         }
-        guard Set(ids).count == targets.count, required.isSubset(of: ids) else { return nil }
+        guard Set(ids).count == targets.count else { return nil }
         return (ids, windows)
-    }
-}
-
-extension VisibleSplit {
-    func neighbors(in windows: [WindowSwap.Surface]) -> LinkedPress {
-        var result = LinkedPress()
-        var seen: [WindowSwap.Surface] = []
-        for (index, row) in windows.enumerated() {
-            if seen.count == targets.count { break }
-            guard targets.contains(row.target) else {
-                let hidden = seen.contains { $0.target.pid != row.target.pid && $0.frame.contains(row.frame) }
-                // A window on just one side can be in front of both panes
-                // (active Finder) or between them. Preserve that exact order.
-                let onOneSide = targets.count == 2 && !targets.contains { $0.pid == row.target.pid }
-                    && !seam.strip.intersects(row.frame)
-                    && (seam.frames[0].intersects(row.frame) != seam.frames[1].intersects(row.frame))
-                    && !seen.contains { $0.frame.intersects(row.frame) }
-                if hidden || onOneSide {
-                    result.neighbors[row.target] = .init(above: Set(seen.map(\.target)), frame: row.frame)
-                }
-                continue
-            }
-            seen.append(row)
-            guard let pair = FixedHelpers.Pair.candidate(in: windows, at: index),
-                  !targets.contains(pair.back) else { continue }
-            result.pairs[pair.front] = pair
-        }
-        return result
-    }
-
-    func landing(at proposed: SplitSeam, handle: CGRect, in windows: [WindowSwap.Surface],
-                 pressed: LinkedPress) -> LinkedLanding? {
-        let center = seam.vertical
-            ? CGPoint(x: proposed.strip.midX, y: handle.midY)
-            : CGPoint(x: handle.midX, y: proposed.strip.midY)
-        var plan = LinkedLanding(center: center, origin: handle.center, frames: seam.frames)
-        plan.local = windows.first { $0.target.pid == getpid() }?.target
-        let live = neighbors(in: windows)
-        if !pressed.pairs.isEmpty || !pressed.neighbors.isEmpty {
-            plan.pairs = live.pairs.filter { pressed[$0.key] == $0.value }
-            let path = handle.union(handle.offsetBy(dx: center.x - handle.midX, dy: center.y - handle.midY))
-            guard !plan.pairs.values.contains(where: { pair in
-                pair.controls.contains { path.intersects($0.frame) }
-            }) else { return nil }
-        }
-        var remaining = Set(targets)
-        for window in windows {
-            if remaining.remove(window.target) != nil {
-                if remaining.isEmpty { return plan }
-            } else if window.frame.contains(center) {
-                if let neighbor = live.neighbors[window.target], pressed.neighbors[window.target] == neighbor {
-                    plan.neighbors[window.target] = neighbor
-                    continue
-                }
-                guard plan.behind.values.contains(window.target) else { return nil }
-                plan.required.insert(window.target)
-            }
-        }
-        return nil
     }
 }
 

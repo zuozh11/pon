@@ -44,7 +44,7 @@ final class LinkedResize: @unchecked Sendable {
     private let cancelled = OSAllocatedUnfairLock(initialState: false)
     typealias Recorder = @MainActor @Sendable ([WindowTarget], [CGRect], [CGRect]) -> Void
     private let record: Recorder?
-    let pressed: LinkedPress
+    private let pressed: LinkedParticipants
     private var targets: [WindowTarget]
     private let start: SplitSeam
     @MainActor private var accepted: SplitSeam?
@@ -62,23 +62,23 @@ final class LinkedResize: @unchecked Sendable {
         func setPosition(_ point: CGPoint) { bounds.origin = point }
     }
 
-    init(_ targets: [WindowTarget], seam: SplitSeam, pressed: LinkedPress, record: Recorder?) {
+    init(seam: SplitSeam, pressed: LinkedParticipants, record: Recorder?) {
         self.pressed = pressed
         self.record = record
-        self.targets = targets
+        self.targets = pressed.targets
         start = seam
     }
 
-    func commit(_ next: SplitSeam, plan: LinkedLanding) {
+    func commit(_ next: SplitSeam) {
         let deadline = DispatchTime.now() + .milliseconds(360)
         AXFrameApplier.queue.async { [self] in
             guard next != start else { return }
-            guard let group = plan.resolve(targets, frames: start.frames, lookup: { target, frame -> Window? in
+            guard let group = pressed.resolve(lookup: { target, frame -> Window? in
                 guard !cancelled.withLock({ $0 }), let window = target.resolve(at: frame),
                     window.target == target, window.frame == frame else { return nil }
                 return window
             }, overlay: { front, window in
-                guard let pair = plan.pairs[front], pair.verify(window: window, deadline: deadline) else { return false }
+                guard let pair = pressed.pairs[front], pair.verify(window: window, deadline: deadline) else { return false }
                 return front.presentedFrame == pair.frame && pair.back.presentedFrame == pair.frame
             }), !cancelled.withLock({ $0 }) else {
                 if !cancelled.withLock({ $0 }) {
@@ -87,7 +87,6 @@ final class LinkedResize: @unchecked Sendable {
                 }
                 return
             }
-            let substituted = group.targets != targets
             // Both undo and the post-write presentation check use the actual AX owners.
             targets = group.targets
             let restore = Set(targets.map(\.pid)).compactMap(AXUIElement.suspendEnhancedUI)
@@ -96,21 +95,10 @@ final class LinkedResize: @unchecked Sendable {
             if let local { participants[local] = SettingsParticipant(start.frames[local]) }
             var stage = "Initial frame mismatch"
             let result = Self.applyResize(participants, start: start, from: start, verified: start.position...start.position) {
-                // Recheck after the last potentially slow AX reads and just
-                // before the first write. Plain unobstructed pairs need no extra scan.
+                stage = "Participant changed before resize"
+                let live = WindowTarget.visible(including: local.map { targets[$0] })
+                guard pressed.recheck(live, resolved: targets) else { return nil }
                 if let local, group.windows[local].frame != start.frames[local] { return nil }
-                if substituted || !plan.neighbors.isEmpty || !plan.passThrough.isEmpty {
-                    stage = "Pre-write verification timed out"
-                    guard DispatchTime.now() < deadline, !cancelled.withLock({ $0 }) else { return nil }
-                    var floating: [WindowTarget.Floating] = []
-                    let live = WindowTarget.stack(including: plan.local) { floating.append($0) }
-                    let covers = plan.unverified(floating)
-                    guard plan.recheck(live, covers: covers, resolved: group.targets) else {
-                        stage = plan.blocked(by: covers) ? "Floating layer appeared or changed after release" : "Pre-write stack changed"
-                        return nil
-                    }
-                    guard DispatchTime.now() < deadline else { return nil }
-                }
                 stage = "Write or readback failed"
                 return cancelled.withLock { $0 ? nil : next }
             }
