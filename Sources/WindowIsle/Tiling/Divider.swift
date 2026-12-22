@@ -1096,8 +1096,10 @@ final class Divider {
         tracking = false
     }
     fileprivate func begin(at p: CGPoint) {
-        guard drag == nil, !panel.ignoresMouseEvents, footprint?.contains(p) == true,
-              let handle = hoverHandle else { return }
+        // A fade tick can see the button down before AppKit delivers
+        // mouseDown. Click-through governs future hits, not this delivered
+        // press. Still require the event to land on the rounded white ink.
+        guard drag == nil, footprint?.contains(p) == true, let handle = hoverHandle else { return }
         cursorSession = nil
         stopRetiring()
         // AppKit delivered the press on the drawn grip. A change elsewhere
@@ -1111,8 +1113,7 @@ final class Divider {
         let seam = v.seam
         timer?.invalidate()
         timer = nil
-        // A second press can arrive before the lost mouse-up timer fires.
-        drag = nil
+        panel.ignoresMouseEvents = false
         guide?.hide()
         guide = nil
         handleDrag = LinkedHandleDrag(start: seam, press: p)
