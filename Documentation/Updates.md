@@ -31,7 +31,7 @@ swift Scripts/verify-update.swift
 
 ## 隔离复测
 
-`Scripts/build.sh` 仅为正式应用标识的 release 包接入 Sparkle，`PullUpdates.start()` 也会检查标识。普通 SwiftPM 构建、调试包和验收包均不启用更新。直接修改 Pull 的标识无法复测。原测试在 out 下临时创建独立的无界面 Probe.app，未修改 Pull 或安装版，测试程序不随仓库分发。
+`Scripts/build.sh` 仅为正式应用标识的 release 包接入 Sparkle，`PonUpdates.start()` 也会检查标识。普通 SwiftPM 构建、调试包和验收包均不启用更新。直接修改 Pull 的标识无法复测。原测试在 out 下临时创建独立的无界面 Probe.app，未修改 Pull 或安装版，测试程序不随仓库分发。
 
 ### 检查与手动继续
 

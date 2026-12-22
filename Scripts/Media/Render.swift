@@ -7,44 +7,46 @@ extension Bundle {
 
 @main
 struct Render {
-    let kind: DemoKind
+    let demo: WindowDemo
     let captions: [String]
     let changes: [Double]
-    let end: Double
 
     init(_ name: String) {
-        end = 1
+        let topic: WindowDemo.Topic
         switch name {
-        case "pair-windows":
-            kind = .partner
-            captions = ["按住 ⌃，从窗口中央拖到边缘", "别松手，按 Tab 选同屏搭档", "松开鼠标，两窗一起就位"]
-            changes = [0.45, 0.745]
         case "resize-together":
-            kind = .divider
-            captions = ["把指针移到两窗接缝中间", "拖动白条", "两扇窗同步调整大小"]
-            changes = [0.29, 0.80]
+            topic = .handle
+            captions = ["把两个窗口靠在一起", "指向接缝中间的白色把手", "拖动把手调整两边的大小"]
+            changes = [0.4, 0.59]
         case "switch-windows":
-            kind = .overview
-            captions = ["轻按 ⌘ Tab 快切，长按展开", "在调度中心选中相册", "松开 ⌘，回到相册"]
-            changes = [0.32, 0.735]
-        case "restore-layout":
-            kind = .layout
-            captions = ["收藏当前布局", "窗口挪乱了", "从菜单栏点「工作」恢复布局"]
-            changes = [0.32, 0.55]
-        default: fatalError("Unknown film")
+            topic = .commandTab
+            captions = ["按住 ⌘Tab 打开调度中心", "指向想切换的窗口", "松开 ⌘ 切换窗口"]
+            changes = [0.32, 0.85]
+        default: fatalError("Unknown demo: \(name)")
         }
+        demo = WindowDemo(topic: topic, options: Preferences())
+    }
+
+    @MainActor private func stage(_ progress: Double) -> some View {
+        let sample = demo.frame(progress)
+        return StudioArtwork(pane: demo.pane, scene: sample.scene, options: sample.options, grabbing: false)
+            .scaleEffect(504.0 / 640)
+            .frame(width: 504, height: 240)
+            .overlay(alignment: .bottom) {
+                StudioKeystrokes(keys: demo.keys(at: progress, scene: sample.scene))
+            }
+            .background(Color(white: 0.09))
     }
 
     @MainActor func scene(_ time: Double, reset: Double) -> some View {
         let step = reset >= 0.5 ? 0 : changes.filter { time >= $0 }.count
         return VStack(spacing: 0) {
-            FeatureFilm(kind: kind, progress: time, options: Preferences())
-                .frame(width: 504, height: 240)
+            stage(time)
                 .overlay {
                     // Wipe only the stage so the caption stays readable through the loop.
                     if reset > 0 {
                         let fraction = reset * reset * (3 - 2 * reset)
-                        FeatureFilm(kind: kind, progress: 0, options: Preferences())
+                        stage(0)
                             .mask(alignment: .leading) {
                                 Rectangle().frame(width: 504 * fraction)
                             }
@@ -63,7 +65,7 @@ struct Render {
             .frame(width: 504, height: 48)
             .background(Color(white: 0.09))
         }
-        .environment(\.colorScheme, kind == .divider || kind == .overview ? .dark : .light)
+        .environment(\.colorScheme, .dark)
         .environment(\.locale, Locale(identifier: "zh-Hans"))
     }
 
@@ -77,10 +79,10 @@ struct Render {
             bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
         let scale = CGFloat(width) / 504
         context.scaleBy(x: scale, y: scale)
-        let duration = Int(80 * film.end)
+        let duration = Int(20 * film.demo.topic.seconds)
         for tick in -9...(duration + 26) {
             autoreleasepool {
-                let time = min(film.end, Double(max(0, tick)) / 80)
+                let time = min(1, Double(max(0, tick)) / Double(duration))
                 let reset = Double(max(0, tick - duration - 17)) / 9
                 let renderer = ImageRenderer(content: film.scene(time, reset: reset))
                 renderer.scale = scale
