@@ -511,6 +511,40 @@ final class LinkedResizeTests: XCTestCase {
         XCTAssertEqual(LinkedResize.applyResize(group.windows, start: split.seam, from: split.seam, latest: { next }), next)
     }
 
+    @MainActor func testDividerCanCrossStationaryWindowOverFarPane() throws {
+        let helper = WindowTarget(pid: 11, number: 101)
+        let left = WindowTarget(pid: 11, number: 102)
+        let right = WindowTarget(pid: 22, number: 103)
+        let other = WindowTarget(pid: 33, number: 104)
+        let a = CGRect(x: 10, y: 47, width: 650, height: 1043)
+        let b = CGRect(x: 670, y: 47, width: 1013, height: 1043)
+        let cover = CGRect(x: 812, y: 337, width: 920, height: 492)
+        let rows: [WindowSwap.Surface] = [(helper, a), (left, a), (other, cover), (right, b)]
+        let point = CGPoint(x: 665, y: 580)
+        let split = try XCTUnwrap(VisibleSplit.at(point, windows: rows,
+            screen: CGRect(x: 0, y: 0, width: 1693, height: 1100), options: Preferences()))
+        let handle = try XCTUnwrap(split.hoverHandle(at: point))
+        let next = split.seam.moved(by: 300)
+        let pressed = split.neighbors(in: rows)
+        let plan = try XCTUnwrap(split.landing(at: next, handle: handle, in: rows, pressed: pressed))
+        let group = try XCTUnwrap(plan.resolve(split.targets, frames: split.seam.frames,
+            lookup: { id, frame in id == helper ? nil : Peer(frame) }, overlay: { _, _ in true }))
+        XCTAssertEqual(group.targets, [left, right])
+        XCTAssertTrue(plan.recheck(rows, covers: [], resolved: group.targets))
+        XCTAssertEqual(LinkedResize.applyResize(group.windows, start: split.seam, from: split.seam,
+            latest: { next }), next)
+        var moved = rows
+        moved[2].frame.origin.x += 10
+        var raised = rows
+        raised.insert(raised.remove(at: 2), at: 0)
+        for changed in [moved, raised] {
+            XCTAssertNil(split.landing(at: next, handle: handle, in: changed, pressed: pressed))
+            XCTAssertFalse(plan.recheck(changed, covers: [], resolved: group.targets))
+        }
+        XCTAssertNil(split.landing(at: next, handle: handle, in: rows,
+            pressed: split.neighbors(in: rows.filter { $0.target != other })))
+    }
+
     @MainActor func testCoveredBackgroundBetweenLinkedWindows() throws {
         let front = WindowTarget(pid: 1570, number: 129)
         let left = WindowTarget(pid: 1570, number: 115)

@@ -1980,8 +1980,9 @@ final class Divider {
               let handle = hoverHandle else { return }
         cursorSession = nil
         stopRetiring()
-        var floating: [WindowTarget.Floating] = []
-        let windows = WindowTarget.stack(including: SettingsWindow.visibleTarget) { floating.append($0) }
+        // AppKit delivered mouseDown to the grip. Click effects can already
+        // cover it by now. Verify both points on release before any AX write.
+        let windows = WindowTarget.visible(including: SettingsWindow.visibleTarget)
         guard let v = visible, v.hoverFrame.contains(p), v.contains(probe(p)),
             VisibleSplit.at(probe(p), options: options, snapshot: windows) == v,
             !options.matchesDrag(CGEventFlags(rawValue: UInt64(NSEvent.modifierFlags.rawValue))), AXIsProcessTrusted()
@@ -1989,12 +1990,7 @@ final class Divider {
             hide()
             return
         }
-        var pressed = v.neighbors(in: windows)
-        guard let proof = GripHit.verified(floating, at: [handle.center], in: windows, pairs: pressed.pairs,
-                                          hit: { GripHit.read($0, grip: panel) }) else {
-            LinkedResize.log.notice("Floating hit or unknown at press")
-            return hide()
-        }
+        let pressed = v.neighbors(in: windows)
         let seam = v.seam
         timer?.invalidate()
         timer = nil
@@ -2004,7 +2000,6 @@ final class Divider {
         guide = nil
         handleDrag = LinkedHandleDrag(start: seam, press: p)
         began?()
-        pressed.required = proof.required
         let session = LinkedResize(v.targets, seam: seam, pressed: pressed,
                                    record: placement?.linkedRecorder())
         drag = session
