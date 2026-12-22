@@ -69,7 +69,8 @@ extension StudioScene {
     }
 
     /// The final frame becomes an interactive desktop without replaying the intro.
-    static func playback(_ pane: Pane, at t: Double, options: Preferences, heightScale: CGFloat = 1) -> Self {
+    static func playback(_ pane: Pane, at t: Double, options: Preferences, heightScale: CGFloat = 1,
+                         candidateCount: Int = 1) -> Self {
         var scene = StudioScene()
         func ease(_ from: Double, _ to: Double) -> Double {
             let p = max(0, min(1, (t - from) / (to - from)))
@@ -127,11 +128,12 @@ extension StudioScene {
                     }
                 }
             }
-            let paired = options.autoFill ? 0.67 : 0.87
+            let singleCandidate = candidateCount == 1
+            let paired = singleCandidate ? 0.67 : 0.87
             if !options.companions {
                 scene.windows = [Window(.gallery, gallery), Window(.writing, placed)]
             } else if t < paired {
-                if options.autoFill {
+                if singleCandidate {
                     let other = gallery.blend(to: right, at: ease(land + 0.06, paired))
                     scene.windows = [Window(.gallery, other), Window(.writing, placed)]
                 } else {
@@ -139,9 +141,9 @@ extension StudioScene {
                                      progress: (t - land) / (paired - land))
                 }
             } else {
-                let from = options.autoFill ? point : Self.choices(for: .writing, in: right)[1].frame.center
+                let from = singleCandidate ? point : Self.choices(for: .writing, in: right)[1].frame.center
                 let reach = ease(paired, paired + 0.08)
-                let slide = options.divider && options.autoFill ? ease(0.78, 0.94) : 0
+                let slide = options.divider && singleCandidate ? ease(0.78, 0.94) : 0
                 let seam = screen.midX + 79 * slide
                 scene.pair(at: seam, gap: gap)
                 if options.divider {

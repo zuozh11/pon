@@ -5,13 +5,7 @@
 "gestures.film.notes" = "Notes";
 "gestures.film.photos" = "Photos";
 
-"gestures.lesson.partner" = "Pair Windows";
-"gestures.lesson.quick" = "Dynamic Island Tiling";
-"gestures.lesson.mission" = "Mission Control";
-"gestures.key.drag" = "⌃  Drag";
-"gestures.key.release" = "Release";
 "gestures.drag.undo" = "Undo";
-"gestures.lesson.quick.presets" = "Drag to the top center, then release over a tile.";
 "gestures.key.releaseCommand" = "Release ⌘";
 
 "gestures.move.keys" = "Drag keys";
@@ -67,7 +61,6 @@
 "gestures.demo.center" = "The move area spans %@ of the window’s width and height. A larger area makes moving easier.";
 "gestures.demo.gap" = "The outer margins and the gap between the windows both end up at %@.";
 "gestures.demo.single" = "Notes fills the left tile. Photos stays where it was.";
-"gestures.demo.choose" = "Place Notes on the left, then choose Photos or Calendar for the right tile.";
 "gestures.demo.auto" = "Only Photos is available for the last tile, so it fills the space automatically.";
 "gestures.demo.quick" = "Calendar was used last. Photos is behind Notes. Watch which window each mode selects.";
 "gestures.demo.focus" = "Moving over partially hidden Photos leaves focus alone. Moving over fully visible Calendar focuses it.";

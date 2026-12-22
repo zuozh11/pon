@@ -124,8 +124,6 @@
 "settings.diagnostics.exceptions" = "Eccezioni %ld";
 "settings.diagnostics.islandOff" = "Dynamic Island disattivata";
 "settings.diagnostics.single" = "Finestra singola";
-"settings.diagnostics.choose" = "Riempimento manuale";
-"settings.diagnostics.automatic" = "Riempimento automatico";
 "settings.diagnostics.edges" = "Affianca ai bordi";
 "settings.diagnostics.handle" = "Maniglia divisoria";
 "settings.diagnostics.tile" = "Affiancamento  spazio %ld pt";

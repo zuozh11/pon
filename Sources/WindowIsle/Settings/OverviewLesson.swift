@@ -74,7 +74,7 @@ enum OverviewLesson: Int, CaseIterable {
         options.grid = true
         options.edge = true
         options.divider = true
-        options.islandMode = .choose
+        options.islandMode = .assisted
         options.smartFocus = true
         options.commandTab = true
         options.smartQuickSwitch = true

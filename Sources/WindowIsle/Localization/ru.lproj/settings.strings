@@ -124,8 +124,6 @@
 "settings.diagnostics.exceptions" = "Исключения %ld";
 "settings.diagnostics.islandOff" = "Dynamic Island отключён";
 "settings.diagnostics.single" = "Одно окно";
-"settings.diagnostics.choose" = "Ручное заполнение";
-"settings.diagnostics.automatic" = "Автозаполнение";
 "settings.diagnostics.edges" = "Размещение у краёв";
 "settings.diagnostics.handle" = "Разделитель";
 "settings.diagnostics.tile" = "Раскладка  отступ %ld пт";

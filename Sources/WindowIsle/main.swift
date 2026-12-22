@@ -9,17 +9,6 @@ if CommandLine.arguments.contains("--check-access") {
     exit(0)
 }
 #if DEBUG || ISLE_LAB
-    if let i = CommandLine.arguments.firstIndex(of: "--setup-film"), CommandLine.arguments.indices.contains(i + 1) {
-        do {
-            let folder = URL(fileURLWithPath: CommandLine.arguments[i + 1])
-            try SetupFilm(folder, night: CommandLine.arguments.contains("--night"))
-                .render(proof: CommandLine.arguments.contains("--proof"))
-        } catch {
-            FileHandle.standardError.write(Data("Setup movie: \(error)\n".utf8))
-            exit(1)
-        }
-        exit(0)
-    }
     if let i = CommandLine.arguments.firstIndex(of: "--setup-gallery"),
         CommandLine.arguments.indices.contains(i + 1)
     {
@@ -41,13 +30,6 @@ if CommandLine.arguments.contains("--check-access") {
         exit(1)
     }
 
-    if CommandLine.arguments.contains("--showcase") {
-        do { try Showcase().render() } catch {
-            FileHandle.standardError.write(Data("Showcase: \(error)\n".utf8))
-            exit(1)
-        }
-        exit(0)
-    }
     if let i = CommandLine.arguments.firstIndex(of: "--gallery"), CommandLine.arguments.indices.contains(i + 1) {
         let folder = URL(fileURLWithPath: CommandLine.arguments[i + 1])
         Task { @MainActor in

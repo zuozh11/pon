@@ -1,21 +1,5 @@
 import SwiftUI
 
-#if DEBUG || ISLE_LAB
-// Legacy showcase and guide copy. Settings use the interactive desktop.
-enum Lesson: CaseIterable {
-    case partner, quick, mission
-
-    var rawValue: String {
-        switch self {
-        case .partner: L10n.text("gestures.lesson.partner")
-        case .quick: L10n.text("gestures.lesson.quick")
-        case .mission: L10n.text("gestures.lesson.mission")
-        }
-    }
-
-}
-#endif
-
 struct MiniWindow: View {
     enum Kind { case writing, gallery, calendar }
     let kind: Kind

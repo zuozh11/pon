@@ -10,7 +10,7 @@
 | `Mission` | 同屏焦点历史、原生调度中心、选择与关闭 | 只在对象唯一且仍被指向时执行，保持系统原生行为 |
 | `Settings` | 设置与交互预览、快捷键录制、权限引导 | 关闭窗口后停止演示并解除临时监听 |
 | `Shared` | 屏幕坐标、窗口编号、AX 操作和系统可选接口 | AX 和 WindowServer 可能在不同帧报告变化 |
-| `Lab` | 实机回放、画面检查、教程视频 | 仅 Debug / Lab 编译，正式应用不包含 |
+| `Lab` | 实机回放、画面检查、权限向导验收 | 仅 Debug / Lab 编译，正式应用不包含 |
 
 侧栏有八个入口。概览展示自由拖放、智能平铺、调度中心 Plus，偏好设置包括快捷键、应用例外、通用、关于 Pon!。整段演示播放完后开放交互，功能页可点播具体动作。默认值和依赖见[设置清单](SettingsInventory.md)。
 
@@ -46,7 +46,7 @@ SwiftPM 产品与可执行文件名为 Pull。源码沿用 `Sources/WindowIsle` 
 
 合并自己提交的 PR 时，先确认仓库的 `git config --local user.email` 是本人 GitHub 隐私邮箱。GitHub 合并时可能使用账户邮箱，可用 `gh pr merge <编号> --squash --author-email "$(git config --local user.email)" --match-head-commit <已验证的提交哈希>` 指定邮箱和已检查的版本。合并外部 PR 时保留贡献者身份。
 
-根目录的 [LICENSE](../LICENSE) 随应用一起打包。发布时从验证过的 `main` 提交创建 `vX.Y.Z` 标签，再用该标签创建 GitHub Release。支持更新的正式包默认联网检查，自动下载安装默认关闭。应用本地签名与更新的 Ed25519 验签分开。首次安装和不带更新器的旧版需手动安装，打包、验签和上传要求见[更新发布](Updates.md)。
+根目录的 [LICENSE](../LICENSE) 随应用一起打包。发布时从验证过的 `main` 提交创建 `vX.Y.Z` 标签，再用该标签创建 GitHub Release。支持更新的正式包默认联网检查，全新安装默认自动下载安装，升级沿用已有选择。应用本地签名与更新的 Ed25519 验签分开。首次安装和不带更新器的旧版需手动安装，打包、验签和上传要求见[更新发布](Updates.md)。
 
 主分支保护模板在 [main.json](../.github/rulesets/main.json)。文件本身不会启用保护。仓库支持规则集后，确认 PR 中的 `Swift tests` 已通过，再到 Settings → Rules → Rulesets 导入 JSON。确认仅匹配 `main`、状态为 Active、审批人数为 0，并要求通过该检查。修改 CI 任务名称时同步更新线上规则和模板。
 
@@ -95,24 +95,7 @@ Scripts/measure-idle.sh 60
 
 [首页](../README.md)沿用 [Scripts/Media/export.sh](../Scripts/Media/export.sh) 导出的示例动图，文件位于 `Documentation/Media`。平铺把手示例可用 `Scripts/Media/export.sh resize-together` 重新生成。
 
-## 重建双语离线指南（旧版流程）
-
-以下保留旧版导出步骤，未按新版页面复验。[历史验证记录](Verification.md)只对应所列版本。
-
-以下命令使用原生示例视图和测试数据，离屏模式不获取真实桌面，也不激活窗口。开发演示构建使用临时签名，仅用于本地导出。需要 ffmpeg、ffprobe 与 Python 3。安装 cwebp 后会尝试无损压缩画面。
-
-```sh
-mkdir -p out
-for lang in zh-Hans en; do
-    Scripts/showcase.sh "$PWD/out/Pull-$lang.mp4" "$lang"
-    out/tour/debug/Pull.app/Contents/MacOS/Pull -AppleLanguages "($lang)" \
-        --gallery "$PWD/out/gallery/$lang" --offscreen
-done
-Scripts/setup-guide.sh zh-Hans out/Setup-zh-Hans.mp4
-Scripts/setup-guide.sh en out/Setup-en.mp4 --night
-python3 Scripts/Guide/export.py --setup out/Setup-zh-Hans.mp4 --setup-en out/Setup-en.mp4 --gallery out/gallery/zh-Hans --movie out/Pull-zh-Hans.mp4 \
-    --gallery-en out/gallery/en --movie-en out/Pull-en.mp4 --output out/Pull.html
-```
+[历史验证记录](Verification.md)只对应所列版本。旧版离线指南生成工具随 1.4.3 源码归档。
 
 只在运行中临时保留直接访问窗口的对象。定位故障时优先使用「关于 Pon! → 复制诊断」。避免记录用户键入内容、窗口标题或屏幕截图。
 

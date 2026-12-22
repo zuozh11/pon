@@ -5,13 +5,7 @@
 "gestures.film.notes" = "Notes";
 "gestures.film.photos" = "Photos";
 
-"gestures.lesson.partner" = "Jumeler les fenêtres";
-"gestures.lesson.quick" = "Mosaïque Dynamic Island";
-"gestures.lesson.mission" = "Mission Control";
-"gestures.key.drag" = "⌃  Glisser";
-"gestures.key.release" = "Relâcher";
 "gestures.drag.undo" = "Annuler";
-"gestures.lesson.quick.presets" = "Glissez au centre du bord supérieur et relâchez sur une zone.";
 "gestures.key.releaseCommand" = "Relâcher ⌘";
 
 "gestures.move.keys" = "Touches de déplacement";
@@ -67,7 +61,6 @@
 "gestures.demo.center" = "La zone couvre %@ de la largeur et de la hauteur. Agrandissez-la pour faciliter le déplacement.";
 "gestures.demo.gap" = "Les marges et l’écart entre les fenêtres passent à %@.";
 "gestures.demo.single" = "Notes occupe la gauche. Photos reste en place.";
-"gestures.demo.choose" = "Placez Notes à gauche et choisissez Photos ou Calendrier à droite.";
 "gestures.demo.auto" = "Seule Photos reste disponible et remplit donc la dernière zone.";
 "gestures.demo.quick" = "Calendrier était la dernière app utilisée. Photos est derrière Notes. Comparez les deux modes.";
 "gestures.demo.focus" = "Survoler Photos, en partie masquée, ne change rien. Calendrier, entièrement visible, s’active au survol.";

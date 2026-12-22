@@ -5,13 +5,7 @@
 "gestures.film.notes" = "笔记";
 "gestures.film.photos" = "相册";
 
-"gestures.lesson.partner" = "拖窗配对";
-"gestures.lesson.quick" = "灵动岛分屏";
-"gestures.lesson.mission" = "调度中心";
-"gestures.key.drag" = "⌃  拖动";
-"gestures.key.release" = "松开鼠标";
 "gestures.drag.undo" = "撤回";
-"gestures.lesson.quick.presets" = "拖到顶部中央，滑入布局格后松手。";
 "gestures.key.releaseCommand" = "松开 ⌘";
 
 "gestures.move.keys" = "拖动修饰键";
@@ -67,7 +61,6 @@
 "gestures.demo.center" = "移动区占窗口宽、高各 %@。越大越容易移动窗口。";
 "gestures.demo.gap" = "窗口之间和屏幕四周同步留出 %@ 的间距。";
 "gestures.demo.single" = "把笔记放在左边，相册保持原来的位置和大小。";
-"gestures.demo.choose" = "把笔记放在左边，再从相册和日历中选一扇填到右边。";
 "gestures.demo.auto" = "放好笔记后，右边只剩相册可选，它会自动填入。";
 "gestures.demo.quick" = "上次用的是日历，相册被笔记挡住。两种快切会分别选中日历和相册。";
 "gestures.demo.focus" = "移过被遮挡的相册时焦点不变。移入无遮挡的日历时，日历自动聚焦。";

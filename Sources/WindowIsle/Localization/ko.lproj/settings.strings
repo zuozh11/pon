@@ -124,8 +124,6 @@
 "settings.diagnostics.exceptions" = "예외 %ld개";
 "settings.diagnostics.islandOff" = "다이내믹 아일랜드 분할 꺼짐";
 "settings.diagnostics.single" = "단일 윈도우";
-"settings.diagnostics.choose" = "수동 채우기";
-"settings.diagnostics.automatic" = "자동 채우기";
 "settings.diagnostics.edges" = "가장자리 분할";
 "settings.diagnostics.handle" = "분할 핸들";
 "settings.diagnostics.tile" = "분할  간격 %ld pt";

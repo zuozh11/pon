@@ -1,18 +1,16 @@
 extension Preferences {
-    enum IslandMode { case off, single, choose, automatic }
+    enum IslandMode { case off, single, assisted }
 
     // Leave dormant choices intact when a parent is switched off.
     var islandMode: IslandMode {
         get {
             guard quickIsland else { return .off }
-            guard companions else { return .single }
-            return autoFill ? .automatic : .choose
+            return companions ? .assisted : .single
         }
         set {
             quickIsland = newValue != .off
             guard quickIsland else { return }
-            companions = newValue != .single
-            if companions { autoFill = newValue == .automatic }
+            companions = newValue == .assisted
         }
     }
 }

@@ -5,13 +5,7 @@
 "gestures.film.notes" = "メモ";
 "gestures.film.photos" = "写真";
 
-"gestures.lesson.partner" = "ウインドウを並べる";
-"gestures.lesson.quick" = "Dynamic Island 分割";
-"gestures.lesson.mission" = "Mission Control";
-"gestures.key.drag" = "⌃  ドラッグ";
-"gestures.key.release" = "放す";
 "gestures.drag.undo" = "取り消す";
-"gestures.lesson.quick.presets" = "画面上部の中央にドラッグし、枠の上で放します。";
 "gestures.key.releaseCommand" = "⌘ を放す";
 
 "gestures.move.keys" = "ドラッグ用のキー";
@@ -67,7 +61,6 @@
 "gestures.demo.center" = "移動範囲は幅と高さの各 %@ です。広げると移動しやすくなります。";
 "gestures.demo.gap" = "外側とウインドウ間の余白は %@ になります。";
 "gestures.demo.single" = "メモを左に配置し、写真は動かしません。";
-"gestures.demo.choose" = "メモを左に配置し、右には写真かカレンダーを選びます。";
 "gestures.demo.auto" = "残りの候補は写真だけなので自動で配置されます。";
 "gestures.demo.quick" = "前回使ったのはカレンダーで、写真はメモの後ろにあります。選択の違いを確認できます。";
 "gestures.demo.focus" = "一部が隠れた写真では変わらず、全体が見えるカレンダーに移るとフォーカスします。";

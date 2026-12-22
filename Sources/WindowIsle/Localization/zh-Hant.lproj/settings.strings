@@ -124,8 +124,6 @@
 "settings.diagnostics.exceptions" = "例外 %ld 項";
 "settings.diagnostics.islandOff" = "動態島分割畫面停用";
 "settings.diagnostics.single" = "只放目前視窗";
-"settings.diagnostics.choose" = "手動補位";
-"settings.diagnostics.automatic" = "自動補位";
 "settings.diagnostics.edges" = "邊緣分割畫面";
 "settings.diagnostics.handle" = "平鋪把手";
 "settings.diagnostics.tile" = "平鋪　間距 %ld pt";

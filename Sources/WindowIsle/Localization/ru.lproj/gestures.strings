@@ -5,13 +5,7 @@
 "gestures.film.notes" = "Заметки";
 "gestures.film.photos" = "Фото";
 
-"gestures.lesson.partner" = "Пара окон";
-"gestures.lesson.quick" = "Раскладки Dynamic Island";
-"gestures.lesson.mission" = "Mission Control";
-"gestures.key.drag" = "⌃  Тянуть";
-"gestures.key.release" = "Отпустить";
 "gestures.drag.undo" = "Отменить";
-"gestures.lesson.quick.presets" = "Перетяните в центр верхнего края и отпустите над ячейкой.";
 "gestures.key.releaseCommand" = "Отпустите ⌘";
 
 "gestures.move.keys" = "Клавиши для перетягивания";
@@ -67,7 +61,6 @@
 "gestures.demo.center" = "Зона занимает %@ ширины и высоты. Чем она больше, тем проще двигать окно.";
 "gestures.demo.gap" = "Внешние и внутренние отступы составят %@.";
 "gestures.demo.single" = "«Заметки» займут левую половину. «Фото» останется на месте.";
-"gestures.demo.choose" = "Поместите «Заметки» слева, а справа выберите «Фото» или «Календарь».";
 "gestures.demo.auto" = "Для последней ячейки доступно только «Фото», поэтому она заполнится автоматически.";
 "gestures.demo.quick" = "Последним был «Календарь». «Фото» за «Заметками». Сравните выбор в двух режимах.";
 "gestures.demo.focus" = "Над частично скрытым окном «Фото» фокус не меняется. Полностью видимый «Календарь» получает фокус.";

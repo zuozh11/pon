@@ -5,13 +5,7 @@
 "gestures.film.notes" = "Notizen";
 "gestures.film.photos" = "Fotos";
 
-"gestures.lesson.partner" = "Fenster koppeln";
-"gestures.lesson.quick" = "Kacheln per Dynamic Island";
-"gestures.lesson.mission" = "Mission Control";
-"gestures.key.drag" = "⌃  Ziehen";
-"gestures.key.release" = "Loslassen";
 "gestures.drag.undo" = "Widerrufen";
-"gestures.lesson.quick.presets" = "Ziehe das Fenster oben in die Mitte und lasse es über einem Feld los.";
 "gestures.key.releaseCommand" = "⌘ loslassen";
 
 "gestures.move.keys" = "Tasten zum Ziehen";
@@ -67,7 +61,6 @@
 "gestures.demo.center" = "Die Mitte umfasst %@ der Breite und Höhe. Je größer sie ist, desto leichter lässt sich das Fenster verschieben.";
 "gestures.demo.gap" = "Die Ränder und der Abstand zwischen den Fenstern betragen jeweils %@.";
 "gestures.demo.single" = "Notizen füllt die linke Hälfte. Fotos bleibt an seinem Platz.";
-"gestures.demo.choose" = "Platziere Notizen links und wähle rechts Fotos oder Kalender.";
 "gestures.demo.auto" = "Nur Fotos ist noch verfügbar und füllt das letzte Feld automatisch.";
 "gestures.demo.quick" = "Kalender wurde zuletzt verwendet. Fotos liegt hinter Notizen. Vergleiche die Auswahl beider Modi.";
 "gestures.demo.focus" = "Über dem teils verdeckten Fenster von Fotos bleibt der Fokus gleich. Der vollständig sichtbare Kalender erhält den Fokus.";

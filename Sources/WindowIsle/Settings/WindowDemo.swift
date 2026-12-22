@@ -139,8 +139,7 @@ struct WindowDemo {
         case .edges: L10n.text("settings.tour.edges.detail")
         case .island: L10n.text("settings.tour.island.detail")
         case .fill(.single), .fill(.off): L10n.text("gestures.demo.single")
-        case .fill(.choose): L10n.text("gestures.demo.choose")
-        case .fill(.automatic): L10n.text("gestures.demo.auto")
+        case .fill(.assisted): L10n.text("gestures.demo.auto")
         case .commandTab: L10n.text("gestures.mission.commandTab.detail")
         case .quick: L10n.text("gestures.demo.quick")
         case .focus: L10n.text("gestures.demo.focus")
@@ -208,9 +207,9 @@ struct WindowDemo {
             state = .edgePair(at: t, options: sample)
         case .island:
             sample.edge = false
-            sample.islandMode = .choose
+            sample.islandMode = .assisted
             sample.divider = true
-            state = .playback(.snap, at: t, options: sample, heightScale: heightScale)
+            state = .playback(.snap, at: t, options: sample, heightScale: heightScale, candidateCount: 2)
         case .fill(let mode):
             let left = Tile.left.frame(StudioScene.screen, gap: sample.spacing)
             let right = Tile.right.frame(StudioScene.screen, gap: sample.spacing)
@@ -218,19 +217,13 @@ struct WindowDemo {
             let gallery = CGRect(x: 393, y: 37, width: 216, height: 145)
             let drop = ease(0, 0.27)
             let placed = origin.blend(to: left, at: drop)
-            if mode == .choose {
-                state.playChoice(placed: placed, gallery: gallery, right: right, pointer: CGPoint(x: 160, y: 120),
-                                 progress: (t - 0.08) / 0.82)
-                if t >= 0.83 { state.pointer = nil }
-            } else {
-                var other = gallery
-                if mode == .automatic {
-                    let fill = ease(0.28, 0.68)
-                    other = gallery.blend(to: StudioScene.candidate(in: right), at: drop).blend(to: right, at: fill)
-                    if drop > 0.8 && fill == 0 { state.pending = .right }
-                }
-                state.windows = [.init(.gallery, other), .init(.writing, placed)]
+            var other = gallery
+            if mode == .assisted {
+                let fill = ease(0.28, 0.68)
+                other = gallery.blend(to: StudioScene.candidate(in: right), at: drop).blend(to: right, at: fill)
+                if drop > 0.8 && fill == 0 { state.pending = .right }
             }
+            state.windows = [.init(.gallery, other), .init(.writing, placed)]
         case .focus:
             state.windows = StudioScene.desktop
             let point = CGPoint(x: 328 - 260 * ease(0, 0.32) + 470 * ease(0.45, 0.88), y: 126)

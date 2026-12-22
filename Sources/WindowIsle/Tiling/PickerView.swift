@@ -42,7 +42,7 @@ final class PickerView: NSView {
                 selection = nil
                 stopFlight()
                 needsDisplay = true
-            } else if oldValue == nil || model?.nearby != oldValue?.nearby || model?.screen != oldValue?.screen {
+            } else if model != oldValue {
                 beginPresentation()
             }
         }
@@ -202,7 +202,7 @@ final class PickerView: NSView {
         let time = animationTime
         let size = visualSize ?? bounds.size
         let big = model != nil && (sampleMode || size.width > 210)
-        let nativeSize = big ? CGSize(width: model?.width ?? 660, height: model?.height ?? 158) : size
+        let nativeSize = big ? model.map { CGSize(width: $0.width, height: $0.height) } ?? size : size
         let sx = size.width / (sampleMode ? 594 : nativeSize.width)
         let sy = size.height / (sampleMode ? 128 : nativeSize.height)
         CATransaction.begin()
@@ -218,7 +218,7 @@ final class PickerView: NSView {
         let changed = lastTint != tint || nativeSize != plateSize
         if nativeSize != plateSize {
             plateSize = nativeSize
-            updatePlate(expanded: big, attached: model?.attached ?? true)
+            updatePlate(expanded: big)
         }
         layouts.isHidden = !big
         actions.layer.isHidden = !big || shelf == nil
@@ -234,38 +234,32 @@ final class PickerView: NSView {
         lastTint = tint
     }
 
-    private func updatePlate(expanded: Bool, attached: Bool) {
-        let left: CGFloat = expanded ? (attached ? 16 : 33) : 6
+    private func updatePlate(expanded: Bool) {
+        let left: CGFloat = expanded ? 16 : 6
         let right = plateSize.width - left
         let bottom = max(1, plateSize.height - (expanded ? 14 : 2))
         let radius: CGFloat = expanded ? 18 : min(9, bottom / 2)
         let path = CGMutablePath()
-        if expanded && !attached {
-            path.addRoundedRect(
-                in: CGRect(x: left, y: 16, width: right - left, height: bottom - 16),
-                cornerWidth: 24, cornerHeight: 24)
-        } else {
-            let lip = min(bottom / 2, 14)
-            path.move(to: .init(x: left - lip, y: 0))
-            path.addCurve(
-                to: .init(x: left, y: lip), control1: .init(x: left - 3, y: 0), control2: .init(x: left, y: 3))
-            path.addLine(to: .init(x: left, y: bottom - radius))
-            path.addCurve(
-                to: .init(x: left + radius, y: bottom), control1: .init(x: left, y: bottom - 3),
-                control2: .init(x: left + 3, y: bottom))
-            path.addLine(to: .init(x: right - radius, y: bottom))
-            path.addCurve(
-                to: .init(x: right, y: bottom - radius), control1: .init(x: right - 3, y: bottom),
-                control2: .init(x: right, y: bottom - 3))
-            path.addLine(to: .init(x: right, y: lip))
-            path.addCurve(
-                to: .init(x: right + lip, y: 0), control1: .init(x: right, y: 3),
-                control2: .init(x: right + 3, y: 0))
-            path.closeSubpath()
-        }
+        let lip = min(bottom / 2, 14)
+        path.move(to: .init(x: left - lip, y: 0))
+        path.addCurve(
+            to: .init(x: left, y: lip), control1: .init(x: left - 3, y: 0), control2: .init(x: left, y: 3))
+        path.addLine(to: .init(x: left, y: bottom - radius))
+        path.addCurve(
+            to: .init(x: left + radius, y: bottom), control1: .init(x: left, y: bottom - 3),
+            control2: .init(x: left + 3, y: bottom))
+        path.addLine(to: .init(x: right - radius, y: bottom))
+        path.addCurve(
+            to: .init(x: right, y: bottom - radius), control1: .init(x: right - 3, y: bottom),
+            control2: .init(x: right, y: bottom - 3))
+        path.addLine(to: .init(x: right, y: lip))
+        path.addCurve(
+            to: .init(x: right + lip, y: 0), control1: .init(x: right, y: 3),
+            control2: .init(x: right + 3, y: 0))
+        path.closeSubpath()
         backdrop.frame = stage.bounds
         backdrop.path = path
-        backdrop.fillColor = NSColor(white: attached ? 0 : 0.075, alpha: 1).cgColor
+        backdrop.fillColor = NSColor.black.cgColor
         backdrop.shadowPath = path
         backdrop.shadowOpacity = sampleMode ? 0 : 0.32
     }

@@ -124,8 +124,6 @@
 "settings.diagnostics.exceptions" = "例外 %ld 项";
 "settings.diagnostics.islandOff" = "灵动岛分屏停用";
 "settings.diagnostics.single" = "只放当前窗口";
-"settings.diagnostics.choose" = "手动补位";
-"settings.diagnostics.automatic" = "自动补位";
 "settings.diagnostics.edges" = "边缘分屏";
 "settings.diagnostics.handle" = "平铺把手";
 "settings.diagnostics.tile" = "平铺　间距 %ld pt";

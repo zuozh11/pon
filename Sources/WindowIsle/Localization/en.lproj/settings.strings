@@ -124,8 +124,6 @@
 "settings.diagnostics.exceptions" = "Exceptions %ld";
 "settings.diagnostics.islandOff" = "Dynamic Island Tiling disabled";
 "settings.diagnostics.single" = "Single window";
-"settings.diagnostics.choose" = "Manual fill";
-"settings.diagnostics.automatic" = "Auto fill";
 "settings.diagnostics.edges" = "Edge tiling";
 "settings.diagnostics.handle" = "Tiling Handle";
 "settings.diagnostics.tile" = "Tiling  %ld pt gap";

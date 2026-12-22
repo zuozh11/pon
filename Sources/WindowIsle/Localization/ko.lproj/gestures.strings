@@ -5,13 +5,7 @@
 "gestures.film.notes" = "메모";
 "gestures.film.photos" = "사진";
 
-"gestures.lesson.partner" = "윈도우 나란히 배치";
-"gestures.lesson.quick" = "다이내믹 아일랜드 분할";
-"gestures.lesson.mission" = "Mission Control";
-"gestures.key.drag" = "⌃  드래그";
-"gestures.key.release" = "놓기";
 "gestures.drag.undo" = "실행 취소";
-"gestures.lesson.quick.presets" = "화면 상단 중앙으로 드래그한 뒤 원하는 칸에 놓으세요.";
 "gestures.key.releaseCommand" = "⌘ 놓기";
 
 "gestures.move.keys" = "드래그 키";
@@ -67,7 +61,6 @@
 "gestures.demo.center" = "이동 영역은 너비와 높이의 %@입니다. 넓을수록 이동하기 쉽습니다.";
 "gestures.demo.gap" = "윈도우 사이와 화면 가장자리 간격은 모두 %@입니다.";
 "gestures.demo.single" = "메모는 왼쪽을 채우고 사진은 그대로 있습니다.";
-"gestures.demo.choose" = "메모를 왼쪽에 놓고 오른쪽에 사진이나 캘린더를 선택합니다.";
 "gestures.demo.auto" = "마지막 칸에 사진만 남아 자동 배치됩니다.";
 "gestures.demo.quick" = "마지막으로 쓴 앱은 캘린더이고 사진은 메모 뒤에 있습니다. 모드별 전환 대상을 비교하세요.";
 "gestures.demo.focus" = "일부 가려진 사진 위에서는 초점이 그대로이고 전체가 보이는 캘린더 위에서는 초점이 이동합니다.";

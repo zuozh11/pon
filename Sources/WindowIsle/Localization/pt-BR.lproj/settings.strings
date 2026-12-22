@@ -124,8 +124,6 @@
 "settings.diagnostics.exceptions" = "Exceções %ld";
 "settings.diagnostics.islandOff" = "Mosaico na Dynamic Island desativado";
 "settings.diagnostics.single" = "Uma janela";
-"settings.diagnostics.choose" = "Preenchimento manual";
-"settings.diagnostics.automatic" = "Preenchimento automático";
 "settings.diagnostics.edges" = "Mosaico nas bordas";
 "settings.diagnostics.handle" = "Alça de ajuste";
 "settings.diagnostics.tile" = "Mosaico  intervalo %ld pt";

@@ -126,55 +126,28 @@ struct Island: Equatable {
     // The same tile can belong to different layouts, e.g. the two left halves.
     static let layouts = [[Tile.full], Tile.halves, Tile.wideLeft, [.left, .tr, .br], Tile.quarters]
     let screen: CGRect
-    var nearby: CGRect? = nil
-    private(set) var attachedCells: [Cell]? = nil
-    var attached: Bool { attachedCells != nil }
-    var width: CGFloat { attached ? 800 : 660 }
-    var height: CGFloat { attached ? (attachedCells?.first?.rect.minY ?? 32) + 118 : 158 }
-    var scale: CGFloat { min(1, (nearby?.width ?? screen.width) / width) }
+    let frame: CGRect
+    let scale: CGFloat
+    let cells: [Cell]
+    var width: CGFloat { 800 }
+    var height: CGFloat { cells[0].rect.minY + 118 }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.screen == rhs.screen && lhs.nearby == rhs.nearby && lhs.attached == rhs.attached
+        lhs.screen == rhs.screen && lhs.frame == rhs.frame
     }
 
     static func top(in area: CGRect, inset: CGFloat) -> Island {
-        var model = Island(screen: area)
         let scale = min(1, area.width / 800, (area.height - inset) / 154)
-        model.attachedCells = buildCells(x: 33, width: 114, y: ceil(inset / scale) + 12)
-        model.nearby = CGRect(x: area.midX - 400 * scale, y: area.minY,
-                              width: 800 * scale, height: model.height * scale)
-        return model
-    }
-    var frame: CGRect {
-        nearby ?? .zero
+        let y = ceil(inset / scale) + 12
+        let frame = CGRect(x: area.midX - 400 * scale, y: area.minY, width: 800 * scale, height: (y + 118) * scale)
+        return Island(screen: area, frame: frame, scale: scale, cells: buildCells(x: 33, width: 114, y: y))
     }
 
-    // The trigger and the tiles both need to fit in the transition area.
-    func retains(_ point: CGPoint) -> Bool {
-        guard let nearby else { return false }
-        return nearby.insetBy(dx: -300, dy: -144).contains(point)
-    }
-
-    static func near(_ p: CGPoint, in area: CGRect) -> Island {
-        var model = Island(screen: area)
-        let above = p.y - area.minY, below = area.maxY - p.y
-        let w = 660 * model.scale
-        let h = model.height * model.scale
-        let x = min(max(area.minX, p.x - w / 2), area.maxX - w)
-        let gap = 36 * model.scale
-        // Preserve the neutral gap on either side of the pointer when possible.
-        let placeAbove = above >= h + gap || (below < h + gap && above >= below)
-        let y = placeAbove ? p.y - h - gap : p.y + gap
-        model.nearby = CGRect(x: x, y: max(area.minY, min(area.maxY - h, y)), width: w, height: h)
-        return model
-    }
     func index(at point: CGPoint) -> Int? {
         let q = CGPoint(x: (point.x - frame.minX) / scale, y: (point.y - frame.minY) / scale)
         return cells.firstIndex { $0.rect.contains(q) }
     }
     typealias Cell = (tile: Tile, rect: CGRect, layout: [Tile])
-    var cells: [Cell] { attachedCells ?? Self.layoutCells }
-    private static let layoutCells = buildCells(x: 35, width: 110, y: 39)
     private static func buildCells(x start: CGFloat, width: CGFloat, y: CGFloat) -> [Cell] {
         return Self.layouts.enumerated().flatMap { index, layout in
             let x = start + (width + 10) * CGFloat(index)
@@ -200,10 +173,21 @@ struct Hover {
     private(set) var remaining: [Tile] = []
     var previewsEdge: Bool { tile != nil && !expanded }
     var allowsSwap: Bool { tile == nil && !expanded }
-    mutating func update(
-        _ p: CGPoint, _ island: Island, edge: Bool = true, threshold: CGFloat = 16
-    ) {
-        let s = island.screen
+    // DragShelf owns entry and exit. A cell changes the selection immediately.
+    mutating func select(_ p: CGPoint, in island: Island) {
+        self = Hover()
+        expanded = true
+        guard let i = island.index(at: p) else { return }
+        let cell = island.cells[i]
+        index = i
+        tile = cell.tile
+        remaining = cell.layout.filter { $0 != cell.tile }
+    }
+
+    mutating func updateEdge(_ p: CGPoint, screen s: CGRect, enabled: Bool, threshold: CGFloat = 16) {
+        let prior = tile
+        self = Hover()
+        guard enabled else { return }
         let x = p.x - s.minX
         let y = p.y - s.minY
         let w = s.width
@@ -212,23 +196,6 @@ struct Hover {
         let side = min(x, w - x)
         let end = min(y, h - y)
         let upper = y < h / 2
-        let prior = tile
-        tile = nil
-        fitted = nil
-        index = nil
-        remaining = []
-        if island.nearby != nil {
-            expanded = island.retains(p)
-            if expanded, let i = island.index(at: p) {
-                let cell = island.cells[i]
-                index = i
-                tile = cell.tile
-                remaining = cell.layout.filter { $0 != tile }
-            }
-            return
-        }
-        expanded = false
-        guard edge else { return }
         if side <= 40 && end <= 40 {
             tile = upper ? (left ? .tl : .tr) : (left ? .bl : .br)
         } else if side <= threshold {

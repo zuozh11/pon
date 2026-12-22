@@ -620,7 +620,6 @@ final class TilingEngine {
         let destination = drag.swap?.destination(at: point)
         let hit = destination.flatMap { drag.unavailable.contains($0.target) ? nil : $0 }
         let bounds = flip(screen.frame)
-        let edge = Island(screen: bounds)
         let now = CACurrentMediaTime()
         let oldDeadline = drag.deadline
         let priorShelf = drag.shelf
@@ -630,7 +629,7 @@ final class TilingEngine {
         // and preview already own their destination, even on release.
         if let shelf = drag.shelf, insideIsland, priorShelf == shelf, drag.hover.expanded,
            shelf.island.index(at: point) == drag.hover.index { return }
-        drag.rawEdge.update(point, edge, edge: options.edge && !insideIsland)
+        drag.rawEdge.updateEdge(point, screen: bounds, enabled: options.edge && !insideIsland)
         let target: DragDwell.Target?
         if let tile = drag.rawEdge.tile {
             target = .edge(tile)
@@ -642,7 +641,7 @@ final class TilingEngine {
         drag.landing.update(target, at: now, releasing: released)
         if oldDeadline != drag.deadline || (drag.dwell == nil && drag.deadline != nil) { scheduleDwell(drag) }
         drag.hover = drag.landing.armed ? drag.rawEdge : Hover()
-        if let shelf = drag.shelf, shelf.visible { drag.hover.update(point, shelf.island, edge: false) }
+        if let shelf = drag.shelf, shelf.visible { drag.hover.select(point, in: shelf.island) }
         if drag.hover.previewsEdge, let tile = drag.hover.tile,
             Tile.halves.contains(tile) || Tile.quarters.contains(tile) || tile == .top || tile == .bottom
         {

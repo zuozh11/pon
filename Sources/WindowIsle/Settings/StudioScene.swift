@@ -164,10 +164,8 @@ struct StudioScene {
         let screen = Self.screen
         let gap = options.spacing
         self = StudioScene()
-        if options.quickIsland && options.companions && options.autoFill {
+        if options.islandMode == .assisted {
             pair(at: screen.midX, gap: gap)
-        } else if options.quickIsland && options.companions {
-            offerChoices(in: .right, gap: gap, beside: Window(.writing, Tile.left.frame(screen, gap: gap)))
         } else {
             let right = Tile.right.frame(screen, gap: gap)
             windows = [
@@ -296,13 +294,13 @@ extension StudioScene {
             // The island stays pinned to the top at its native proportions.
             let shelfPoint = CGPoint(x: virtual.x, y: virtual.y * heightScale)
             shelf?.update(shelfPoint, blocked: !options.quickIsland)
-            rawEdge.update(virtual, Island(screen: virtualScreen), edge: options.edge && shelf?.visible != true, threshold: 24)
+            rawEdge.updateEdge(virtual, screen: virtualScreen, enabled: options.edge && shelf?.visible != true, threshold: 24)
             landing.update(rawEdge.tile.map(DragDwell.Target.edge), at: time, releasing: false)
             hover = landing.armed ? rawEdge : Hover()
             scene.dwellDeadline = landing.deadline
             scene.shelf = shelf
             scene.island = shelf?.visible == true ? shelf?.island : nil
-            if let island = scene.island { hover.update(shelfPoint, island, edge: false) }
+            if let island = scene.island { hover.select(shelfPoint, in: island) }
             scene.slot = hover.index
             scene.preview = hover.tile?.frame(screen, gap: options.spacing)
         }
@@ -315,7 +313,7 @@ extension StudioScene {
             let opposite: Tile = tile == .left ? .right : .left
             let fits = scene.windows.first?.frame.matchesPlacement(opposite.frame(screen, gap: options.spacing)) == true
             let fill = options.companions && hover.remaining == [opposite]
-            if fill && !options.autoFill {
+            if fill && scene.windows.count > 2 {
                 scene.offerChoices(in: opposite, gap: options.spacing, beside: Window(start.id, target))
             } else if fits || fill {
                 let leading = tile == .left ? start.id : scene.windows[0].id

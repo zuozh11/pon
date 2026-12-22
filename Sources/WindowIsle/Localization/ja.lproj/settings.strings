@@ -124,8 +124,6 @@
 "settings.diagnostics.exceptions" = "除外 %ld件";
 "settings.diagnostics.islandOff" = "Dynamic Island 分割オフ";
 "settings.diagnostics.single" = "単一ウインドウ";
-"settings.diagnostics.choose" = "手動配置";
-"settings.diagnostics.automatic" = "自動配置";
 "settings.diagnostics.edges" = "画面の端で分割";
 "settings.diagnostics.handle" = "分割ハンドル";
 "settings.diagnostics.tile" = "分割　間隔 %ld pt";

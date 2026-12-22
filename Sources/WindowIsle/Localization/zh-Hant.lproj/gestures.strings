@@ -5,13 +5,7 @@
 "gestures.film.notes" = "備忘錄";
 "gestures.film.photos" = "照片";
 
-"gestures.lesson.partner" = "拖窗配對";
-"gestures.lesson.quick" = "動態島分割畫面";
-"gestures.lesson.mission" = "指揮中心";
-"gestures.key.drag" = "⌃  拖移";
-"gestures.key.release" = "鬆開滑鼠";
 "gestures.drag.undo" = "撤回";
-"gestures.lesson.quick.presets" = "拖到頂部中央，滑入佈置格後鬆手。";
 "gestures.key.releaseCommand" = "鬆開 ⌘";
 
 "gestures.move.keys" = "拖移修飾鍵";
@@ -67,7 +61,6 @@
 "gestures.demo.center" = "移動區佔視窗寬、高各 %@。越大越容易移動視窗。";
 "gestures.demo.gap" = "視窗之間和螢幕四周同步留出 %@ 的間距。";
 "gestures.demo.single" = "把備忘錄放在左邊，照片保持原來的位置和大小。";
-"gestures.demo.choose" = "把備忘錄放在左邊，再從照片和行事曆中選一個填到右邊。";
 "gestures.demo.auto" = "放好備忘錄後，右邊只剩照片可選，它會自動填入。";
 "gestures.demo.quick" = "上次用的是行事曆，照片被備忘錄擋住。兩種快切會分別選取行事曆和照片。";
 "gestures.demo.focus" = "移過被遮擋的照片時焦點不變。移入無遮擋的行事曆時，行事曆自動聚焦。";

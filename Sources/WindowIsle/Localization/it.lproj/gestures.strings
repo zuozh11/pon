@@ -5,13 +5,7 @@
 "gestures.film.notes" = "Note";
 "gestures.film.photos" = "Foto";
 
-"gestures.lesson.partner" = "Affianca finestre";
-"gestures.lesson.quick" = "Affianca con Dynamic Island";
-"gestures.lesson.mission" = "Mission Control";
-"gestures.key.drag" = "⌃  Trascina";
-"gestures.key.release" = "Rilascia";
 "gestures.drag.undo" = "Annulla";
-"gestures.lesson.quick.presets" = "Trascina al centro del bordo superiore e rilascia su un riquadro.";
 "gestures.key.releaseCommand" = "Rilascia ⌘";
 
 "gestures.move.keys" = "Tasti di trascinamento";
@@ -67,7 +61,6 @@
 "gestures.demo.center" = "L’area copre il %@ di larghezza e altezza. Ampliala per facilitare lo spostamento.";
 "gestures.demo.gap" = "I margini e la distanza tra le finestre sono di %@.";
 "gestures.demo.single" = "Note riempie la metà sinistra. Foto resta al suo posto.";
-"gestures.demo.choose" = "Posiziona Note a sinistra e scegli Foto o Calendario a destra.";
 "gestures.demo.auto" = "Rimane solo Foto per l’ultimo spazio, che viene riempito automaticamente.";
 "gestures.demo.quick" = "Calendario è l’ultima app usata. Foto è dietro Note. Confronta la scelta delle due modalità.";
 "gestures.demo.focus" = "Il focus non cambia su Foto parzialmente coperta. Passando su Calendario del tutto visibile, si attiva.";
