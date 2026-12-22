@@ -244,7 +244,6 @@ struct IgnoredPage: View {
 struct ShortcutsPage: View {
     @ObservedObject var settings: Settings
     @State private var notification: String?
-    @State private var invalidAction: Action?
     @State private var monitor: Any?
     @State private var confirmClear = false
     var body: some View {
@@ -325,7 +324,7 @@ struct ShortcutsPage: View {
                         .accessibilityLabel(L10n.text("settings.shortcuts.record.label", action.title))
                         .accessibilityValue(active ? L10n.text("settings.shortcuts.recording") : saved?.title ?? "")
                 }
-                if invalidAction == action, let notification {
+                if settings.recording == action, let notification {
                     Label(notification, systemImage: "exclamationmark.circle")
                         .font(.system(size: 12)).foregroundStyle(Color.orange)
                         .padding(.horizontal, 17).padding(.bottom, 10)
@@ -337,13 +336,12 @@ struct ShortcutsPage: View {
     private func stopRecording() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+        notification = nil
         settings.recording = nil
     }
 
     private func startRecording(_ action: Action) {
         stopRecording()
-        notification = nil
-        invalidAction = action
         settings.recording = action
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { event in
             guard settings.recording == action else { return event }
@@ -352,12 +350,12 @@ struct ShortcutsPage: View {
                 stopRecording()
                 return nil
             }
-            if event.keyCode == 51 || event.keyCode == 117 {
+            let shortcut = Shortcut(code: event.keyCode, flags: event.cgEvent?.flags ?? [])
+            if shortcut.clearsBinding {
                 settings.options.hotkeys[action.rawValue] = nil
                 stopRecording()
                 return nil
             }
-            let shortcut = Shortcut(code: event.keyCode, flags: event.cgEvent?.flags ?? [])
             if !shortcut.isAllowed {
                 notification = L10n.text("settings.shortcuts.invalid")
             } else if let duplicate = settings.options.activeHotkeys.first(where: {
@@ -368,9 +366,8 @@ struct ShortcutsPage: View {
                 notification = L10n.text("settings.shortcuts.duplicate", owner.title)
             } else {
                 settings.options.hotkeys[action.rawValue] = shortcut
-                notification = nil
+                stopRecording()
             }
-            stopRecording()
             return nil
         }
     }

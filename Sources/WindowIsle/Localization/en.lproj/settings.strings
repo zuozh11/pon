@@ -188,8 +188,8 @@
 "settings.exceptions.prompt" = "Add";
 "settings.exceptions.invalid" = "Choose another Mac app with a bundle identifier.";
 
-"settings.shortcuts.detail" = "Click Record or a shortcut, then press a key combination. Press ⎋ to cancel or ⌫ to clear.";
-"settings.shortcuts.detail.accessibility" = "Click Record or a shortcut, then press a key combination. Press Escape to cancel or Delete to clear.";
+"settings.shortcuts.detail" = "Click Record or a shortcut, then press a key combination. Press ⎋ to cancel. Press ⌫ or ⌦ alone to clear.";
+"settings.shortcuts.detail.accessibility" = "Click Record or a shortcut, then press a key combination. Press Escape to cancel. Press Delete or Forward Delete without modifiers to clear.";
 "settings.shortcuts.clearAll" = "Clear All…";
 "settings.shortcuts.tools" = "Window Actions";
 "settings.shortcuts.confirm" = "Clear All Custom Shortcuts?";

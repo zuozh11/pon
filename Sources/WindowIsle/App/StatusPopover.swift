@@ -142,12 +142,7 @@ final class StatusController: NSObject, NSMenuDelegate {
         guard sender.isEnabled, let command = sender.representedObject as? Command,
             command.action == .undo || command.target != nil
         else { return }
-        let ticket = hub.tiling.placement.token
-        AXFrameApplier.afterUpdates { [weak self] in
-            guard let self, self.settings.running, self.hub.tiling.placement.token == ticket else { return }
-            self.hub.tiling.interrupt()
-            self.hub.tiling.placement.perform(command.action, on: command.target)
-        }
+        hub.enqueue(command.action, on: command.target)
     }
 }
 

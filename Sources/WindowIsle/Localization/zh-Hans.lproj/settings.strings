@@ -188,8 +188,8 @@
 "settings.exceptions.prompt" = "添加";
 "settings.exceptions.invalid" = "请选取其他具有应用标识的 Mac 应用。";
 
-"settings.shortcuts.detail" = "点按「录制」或已有快捷键，再按组合键。按 ⎋ 取消，按 ⌫ 清除。";
-"settings.shortcuts.detail.accessibility" = "点按「录制」或已有快捷键，再按组合键。按 Escape 键取消，按 Delete 键清除。";
+"settings.shortcuts.detail" = "点按「录制」或已有快捷键，再按组合键。按 ⎋ 取消，单按 ⌫ 或 ⌦ 清除。";
+"settings.shortcuts.detail.accessibility" = "点按「录制」或已有快捷键，再按组合键。按 Escape 键取消，单按 Delete 键或向前删除键清除。";
 "settings.shortcuts.clearAll" = "全部清除…";
 "settings.shortcuts.tools" = "窗口操作";
 "settings.shortcuts.confirm" = "清除所有自定快捷键？";
