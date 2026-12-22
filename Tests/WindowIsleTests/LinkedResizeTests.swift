@@ -537,6 +537,10 @@ final class LinkedResizeTests: XCTestCase {
         moved[2].frame.origin.x += 10
         var raised = rows
         raised.insert(raised.remove(at: 2), at: 0)
+        let active = try XCTUnwrap(split.landing(at: next, handle: handle, in: raised,
+            pressed: split.neighbors(in: raised)))
+        XCTAssertTrue(active.recheck(raised, covers: [], resolved: group.targets))
+        XCTAssertFalse(active.recheck(rows, covers: [], resolved: group.targets))
         for changed in [moved, raised] {
             XCTAssertNil(split.landing(at: next, handle: handle, in: changed, pressed: pressed))
             XCTAssertFalse(plan.recheck(changed, covers: [], resolved: group.targets))
