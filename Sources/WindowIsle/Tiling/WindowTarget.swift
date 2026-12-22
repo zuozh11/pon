@@ -207,24 +207,22 @@ struct WindowSwap {
         return areas.contains(sourceArea) && areas.contains(invitation.area) && hit.frame == invitation.item.frame
     }
 
-    func liveSource(for hit: Surface, at point: CGPoint) -> CGRect? {
-        guard !covered.contains(hit.target), let zone = invitations.first(where: { $0.item.target == hit.target })?.zone,
-            zone.swapContains(point), stillFits(hit, in: NSScreen.screens.map({ flip($0.visibleFrame) }))
-        else { return nil }
-        return releasedSource(for: hit, at: point, zone: zone, live: Self.stack(at: point))
+    // The drag already hit an armed invitation. Only validate its two
+    // windows; a new overlay cannot change the user's selection.
+    func liveSource(for hit: Surface) -> CGRect? {
+        guard stillFits(hit, in: NSScreen.screens.map({ flip($0.visibleFrame) })) else { return nil }
+        return releasedSource(for: hit, in: WindowTarget.visible(including: SettingsWindow.visibleTarget))
     }
 
-    func releasedSource(for hit: Surface, at point: CGPoint, zone: CGRect, live: Stack) -> CGRect? {
-        guard !live.floating.contains(where: { zone.swapIntersects($0) }) else { return nil }
-        var windows = live.windows
-        for target in [source.target, hit.target] {
+    func releasedSource(for hit: Surface, in windows: [Surface]) -> CGRect? {
+        guard let released = windows.first(where: { $0.target == source.target })?.frame,
+              windows.contains(where: { $0.target == hit.target && $0.frame == hit.frame }) else { return nil }
+        for (target, frame) in [(source.target, released), hit] {
             guard let front = helpers[target] else { continue }
-            guard let pressed = pairs[front], let current = FixedHelpers.Pair.candidate(front, in: live.windows),
-                  current.back == target, current.sameMembers(as: pressed),
-                  live.clipped[front] == live.clipped[target] else { return nil }
-            windows.removeAll { $0.target == front }
+            guard let pair = pairs[front], pair.back == target,
+                  pair.selectedLayers(in: windows)?.frame == frame else { return nil }
         }
-        return Placement.swapSource(source.target, hit: hit, at: point, in: windows, clipped: live.clipped, zone: zone)
+        return released
     }
 }
 

@@ -70,21 +70,18 @@ final class ExchangeBadgeTests: XCTestCase {
         var drag = WindowSwap(source: stack[2], down: right.center, area: screen, windows: stack, floating: atPress)
         let offer = try XCTUnwrap(drag.invitations.first)
         XCTAssertNil(drag.accepted(offer, replies: [helper: false]))
-        let verified = try XCTUnwrap(drag.accepted(offer, replies: [helper: false, standard: true]))
+        _ = try XCTUnwrap(drag.accepted(offer, replies: [helper: false, standard: true]))
         let target = try XCTUnwrap(drag.destination(at: left.center))
         XCTAssertEqual(target.target, standard)
-        func release(_ layers: [CGRect]) -> CGRect? {
-            drag.releasedSource(for: target, at: left.center, zone: verified.zone, live: (stack, layers, [:]))
-        }
-        XCTAssertEqual(release(covers(left.center, standard.number)), right)
-        XCTAssertNil(release(covers(left.center, system.number)))
-        XCTAssertNil(release(covers(left.center, nil)))
-        XCTAssertNil(release(covers(left.center, peer.number)))
-        XCTAssertNil(release(covers(left.center, standard.number, trusted: false)))
+        XCTAssertEqual(drag.releasedSource(for: target, in: stack), right)
+        XCTAssertFalse(covers(left.center, system.number).isEmpty)
+        XCTAssertFalse(covers(left.center, nil).isEmpty)
+        XCTAssertFalse(covers(left.center, peer.number).isEmpty)
+        XCTAssertFalse(covers(left.center, standard.number, trusted: false).isEmpty)
         let control = WindowTarget.Floating(target: system, frame: left.swapZone, level: level)
-        XCTAssertNil(release(covers(left.center, standard.number, layers: [layer, control])))
+        XCTAssertFalse(covers(left.center, standard.number, layers: [layer, control]).isEmpty)
         let menu = WindowTarget.Floating(target: system, frame: screen, level: level + 1)
-        XCTAssertNil(release(covers(left.center, standard.number, layers: [menu])))
+        XCTAssertFalse(covers(left.center, standard.number, layers: [menu]).isEmpty)
     }
 
     @MainActor func testOnlyVisibleCapsuleAcceptsSwapAndBlocksOtherWindows() throws {
@@ -106,11 +103,9 @@ final class ExchangeBadgeTests: XCTestCase {
             for point in [corner.center, shadow] {
                 XCTAssertTrue(zone.swapCanvas.contains(point))
                 XCTAssertNil(swap.destination(at: point))
-                XCTAssertNil(swap.releasedSource(for: hit, at: point, zone: zone, live: (stack, [], [:])))
             }
-            XCTAssertEqual(swap.releasedSource(for: hit, at: inner, zone: zone, live: (stack, [corner], [:])), from)
+            XCTAssertEqual(swap.releasedSource(for: hit, in: stack), from)
             let cover = corner.offsetBy(dx: 0, dy: zone.height / 2)
-            XCTAssertNil(swap.releasedSource(for: hit, at: inner, zone: zone, live: (stack, [cover], [:])))
             XCTAssertEqual(WindowSwap(source: stack[0], down: from.center, area: area,
                                       windows: stack, floating: [corner]).invitations.count, 1)
             XCTAssertTrue(WindowSwap(source: stack[0], down: from.center, area: area,

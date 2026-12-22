@@ -94,7 +94,7 @@ final class LinkedResize: @unchecked Sendable {
             var participants: [any LinkedWindow] = group.windows
             if let local { participants[local] = SettingsParticipant(start.frames[local]) }
             var stage = "Initial frame mismatch"
-            let result = Self.applyResize(participants, start: start, from: start, verified: start.position...start.position) {
+            let result = Self.applyResize(participants, from: start) {
                 stage = "Participant changed before resize"
                 let live = WindowTarget.visible(including: local.map { targets[$0] })
                 guard pressed.recheck(live, resolved: targets) else { return nil }
@@ -152,20 +152,14 @@ final class LinkedResize: @unchecked Sendable {
 
         // A separate barrier between size and position exposes the
         // temporary far edge until the slowest sibling completes.
-        func write(from frames: [CGRect], to seam: SplitSeam, shrinking: Range<Int>? = nil) {
+        func write(from frames: [CGRect], to seam: SplitSeam, shrinking: Range<Int>) {
             DispatchQueue.concurrentPerform(iterations: windows.count) { offset in
                 let i = offset == 0 ? 0 : windows.count - offset
                 let window = windows[i], from = frames[i], to = seam.frames[i]
-                let sizeFirst = shrinking?.contains(i) ?? (seam.length(from) > seam.length(to))
+                let sizeFirst = shrinking.contains(i)
                 if sizeFirst && from.size != to.size { window.setSize(to.size) }
                 if from.origin != to.origin { window.setPosition(to.origin) }
-                if !sizeFirst && from.size != to.size {
-                    // During clamp correction a rejected inward move would
-                    // otherwise grow the window past its original outer edge.
-                    if shrinking == nil, from.origin != to.origin,
-                        window.rollbackFrame != CGRect(origin: to.origin, size: from.size) { return }
-                    window.setSize(to.size)
-                }
+                if !sizeFirst && from.size != to.size { window.setSize(to.size) }
             }
         }
 
@@ -180,8 +174,7 @@ final class LinkedResize: @unchecked Sendable {
     }
 
     static func applyResize(
-        _ windows: [any LinkedWindow], start: SplitSeam, from seam: SplitSeam,
-        verified: ClosedRange<CGFloat>? = nil, latest: () -> SplitSeam?
+        _ windows: [any LinkedWindow], from seam: SplitSeam, latest: () -> SplitSeam?
     ) -> SplitSeam? {
         let peers = Participants(windows: windows)
         let before = peers.read { i, window in
@@ -268,35 +261,24 @@ final class LinkedResize: @unchecked Sendable {
             return nil
         }
 
-        // On a return trip the same windows have already accepted the
-        // smaller lengths. Never infer limits for new travel or translation.
-        let fixedEdges = first.allSatisfy { seam.frames[$0].origin == next.frames[$0].origin }
-            && second.allSatisfy {
-                let a = seam.frames[$0], b = next.frames[$0]
-                return seam.vertical ? a.maxX == b.maxX : a.maxY == b.maxY
-            }
-        let grouped = verified != nil && fixedEdges
-        let known = grouped && verified?.contains(next.position) == true
+        // Probe the shrinking windows once per release, including reversals.
         var excess: CGFloat = 0
-        // New travel needs every shrinking window’s limit before moving any row.
-        if !known {
-            let sizes = peers.read { i, window in
-                guard shrinking.contains(i), next.frames[i].size != seam.frames[i].size else { return seam.frames[i] }
-                window.setSize(next.frames[i].size)
-                let read = window.frame
-                guard read == seam.frames[i] || read == nil else { return read }
-                let second = window.frame
-                return second == seam.frames[i] ? window.frame : second
-            }
-            for i in shrinking {
-                requested[i].size = sizes[i]?.size ?? next.frames[i].size
-                excess = max(excess, seam.length(requested[i]) - seam.length(next.frames[i]))
-            }
-            guard shrinking.allSatisfy({ sizes[$0]?.origin == seam.frames[$0].origin }) else {
-                return rollback(requested)
-            }
+        let sizes = peers.read { i, window in
+            guard shrinking.contains(i), next.frames[i].size != seam.frames[i].size else { return seam.frames[i] }
+            window.setSize(next.frames[i].size)
+            let read = window.frame
+            guard read == seam.frames[i] || read == nil else { return read }
+            let second = window.frame
+            return second == seam.frames[i] ? window.frame : second
         }
-        let actual = start.adjusted(next, forExcess: excess, growingFirst: growFirst)
+        for i in shrinking {
+            requested[i].size = sizes[i]?.size ?? next.frames[i].size
+            excess = max(excess, seam.length(requested[i]) - seam.length(next.frames[i]))
+        }
+        guard shrinking.allSatisfy({ sizes[$0]?.origin == seam.frames[$0].origin }) else {
+            return rollback(requested)
+        }
+        let actual = seam.adjusted(next, forExcess: excess, growingFirst: growFirst)
         let accepted = requested
         peers.write(from: accepted, to: actual, shrinking: shrinking)
         let after = peers.read { i, window in
@@ -313,44 +295,12 @@ final class LinkedResize: @unchecked Sendable {
             }
             return observed
         }
-        if known { requested = actual.frames }
-        var clamp: CGFloat = 0
         for i in windows.indices where after[i] != actual.frames[i] {
             let target = actual.frames[i]
-            guard let live = readBack(i, from: seam.frames[i], to: target) else { return rollback(actual.frames) }
-            if live == target { continue }
-            // A changed minimum can also prevent the move. Distinguish
-            // a real refusal from stale AX coordinates before correcting.
-            let stayed = live.origin == seam.frames[i].origin && live.origin != target.origin
-                && windows[i].rollbackFrame == live
-            guard known, shrinking.contains(i), live.origin == target.origin || stayed,
-                (seam.vertical ? live.height == target.height : live.width == target.width),
-                seam.length(live) > seam.length(target), seam.length(live) <= seam.length(seam.frames[i])
-            else { return rollback(actual.frames) }
-            requested[i] = live
-            clamp = max(clamp, seam.length(live) - seam.length(target))
-        }
-        guard clamp > 0 else { return actual }
-
-        // Correct the group in place. Rolling back and probing again would
-        // create another round of delayed reads on the limiting window.
-        let limited = start.adjusted(next, forExcess: clamp, growingFirst: growFirst)
-        sent = actual.frames
-        let observed = requested
-        guard peers.read({ i, window in
-            // Both sources can briefly show the pre-move origin after
-            // a clamp. Reconfirm a refused move before retrying it.
-            if observed[i].origin != actual.frames[i].origin, window.rollbackFrame != observed[i] { return nil }
-            return window.frame
-        }) == observed.map(Optional.some) else {
-            return rollback(actual.frames)
-        }
-        peers.write(from: observed, to: limited)
-        for i in windows.indices {
-            guard readBack(i, from: observed[i], to: limited.frames[i]) == limited.frames[i] else {
-                return rollback(limited.frames)
+            guard readBack(i, from: seam.frames[i], to: target) == target else {
+                return rollback(actual.frames)
             }
         }
-        return limited
+        return actual
     }
 }

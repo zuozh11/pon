@@ -429,10 +429,10 @@ final class Placement {
         return .applied
     }
 
-    func exchange(_ window: Window, swap: WindowSwap, hit: WindowSwap.Surface, at p: CGPoint, controlled: Bool) {
+    func exchange(_ window: Window, swap: WindowSwap, hit: WindowSwap.Surface, controlled: Bool) {
         exchangeLookup = nil
         let source = swap.source
-        guard !options.excludes(hit.target), let released = swap.liveSource(for: hit, at: p),
+        guard !options.excludes(hit.target), let released = swap.liveSource(for: hit),
             controlled || !released.matchesPlacement(source.frame)
         else { return }
         let ticket = token
@@ -454,7 +454,7 @@ final class Placement {
             guard let other = result?.window, !window.same(as: other),
                 self.settings.running, !self.settings.secure, NSEvent.pressedMouseButtons == 0,
                 window.identity == source.target,
-                swap.liveSource(for: hit, at: p) == released
+                swap.liveSource(for: hit) == released
             else { return }
             let first = source.frame
             guard self.applyTogether([(window, first, hit.frame), (other, hit.frame, first)]) else { return }
@@ -469,18 +469,6 @@ final class Placement {
             self.didExchange?(pointer)
             hit.target.focus(other.element, verifyOnFailure: false)
         }
-    }
-
-    static func swapSource(
-        _ source: WindowTarget, hit: WindowSwap.Surface, at point: CGPoint, in list: [WindowSwap.Surface],
-        clipped: [WindowTarget: CGRect] = [:], zone: CGRect? = nil
-    ) -> CGRect? {
-        let badge = zone ?? hit.frame.swapZone
-        guard badge.swapContains(point), (clipped[hit.target] ?? hit.frame).contains(badge),
-            let front = list.first(where: { $0.target != source && badge.swapIntersects(clipped[$0.target] ?? $0.frame) }),
-            front.target == hit.target, front.frame == hit.frame
-        else { return nil }
-        return list.first { $0.target == source }?.frame
     }
 
     @discardableResult

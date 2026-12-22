@@ -743,7 +743,7 @@ final class TilingEngine {
                     self.companion.prepare(slots, excluding: drag.window, screen: flip(screen.frame))
                 }
             } else if let swap = drag.swap, let hit = drag.candidate {
-                self.placement.exchange(drag.window, swap: swap, hit: hit, at: drag.point, controlled: drag.controlled)
+                self.placement.exchange(drag.window, swap: swap, hit: hit, controlled: drag.controlled)
             }
         }
         if let driver { driver.endForPlacement(apply) } else { apply() }

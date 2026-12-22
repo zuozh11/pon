@@ -23,9 +23,7 @@ struct LinkedParticipants: Sendable {
             windows.first(where: { $0.target == target })?.frame == frame
         }) else { return false }
         for pair in pairs.values where resolved.contains(pair.back) {
-            let members = Set([pair.front, pair.back] + pair.controls.map(\.target))
-            let layers = windows.filter { members.contains($0.target) }
-            guard FixedHelpers.Pair.candidate(pair.front, in: layers) == pair else { return false }
+            guard pair.selectedLayers(in: windows) == pair else { return false }
         }
         return true
     }

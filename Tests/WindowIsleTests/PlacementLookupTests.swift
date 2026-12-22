@@ -116,19 +116,21 @@ final class PlacementLookupTests: XCTestCase {
         XCTAssertFalse(follows(live, at: 1.11))
     }
 
-    func testSwapRechecksBothWindowsAndStack() {
+    @MainActor func testSwapKeepsSelectedWindowsWhenCovered() {
         let source = WindowTarget(pid: 1, number: 1)
         let release = CGRect(x: 200, y: 0, width: 300, height: 200)
         let hit: WindowSwap.Surface = (WindowTarget(pid: 2, number: 2), release)
         let cover: WindowSwap.Surface = (WindowTarget(pid: 2, number: 3), release)
         let moved = release.offsetBy(dx: 20, dy: 0)
+        let swap = WindowSwap(source: (source, release), down: .zero, area: release, windows: [hit])
         func valid(_ surfaces: [WindowSwap.Surface]) -> Bool {
-            Placement.swapSource(source, hit: hit, at: release.center, in: surfaces) == release
+            swap.releasedSource(for: hit, in: surfaces) == release
         }
         XCTAssertTrue(valid([(source, release), hit]))
         XCTAssertFalse(valid([(source, moved), hit]))
         XCTAssertFalse(valid([(source, release), (hit.target, moved)]))
-        XCTAssertFalse(valid([(source, release), cover, hit]))
+        XCTAssertTrue(valid([(source, release), cover, hit]))
+        XCTAssertFalse(valid([(source, release), cover]))
         XCTAssertFalse(valid([hit]))
     }
 
