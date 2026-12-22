@@ -15,6 +15,16 @@
 
 侧栏有八个入口。概览展示自由拖放、智能平铺、调度中心 Plus，偏好设置包括快捷键、应用例外、通用、关于 Pon!。整段演示播放完后开放交互，功能页可点播具体动作。默认值和依赖见[设置清单](SettingsInventory.md)。
 
+## 从改动找到入口
+
+| 想改什么 | 先看哪里 | 需要保持的行为 |
+|---|---|---|
+| 分屏比例、接缝、最小尺寸 | [PonLayout](../Sources/PonLayout) 的 [Tile](../Sources/PonLayout/Tile.swift)、[SplitSeam](../Sources/PonLayout/SplitSeam.swift)、[WindowDestination](../Sources/PonLayout/WindowDestination.swift) | 同一组屏幕坐标的计算可离线重放，实窗读写留在应用层 |
+| 拖动与松手 | [WindowDrag](../Sources/Pon/Tiling/WindowDrag.swift)、[SwapOffers](../Sources/Pon/Tiling/SwapOffers.swift)、[TilingEngine](../Sources/Pon/Tiling/TilingEngine.swift) | 换屏时清空原来的停留状态，松手后固定目标，后到的事件不重选窗口 |
+| 白色平铺把手 | [Divider](../Sources/Pon/Tiling/Divider.swift)、[DividerAppearance](../Sources/Pon/Tiling/DividerAppearance.swift)、[DividerHints](../Sources/Pon/Tiling/DividerHints.swift) | 只有交互把手接鼠标。动画结束不能覆盖新按下的操作 |
+| 窗口执行、菜单、撤回 | [Placement](../Sources/Pon/Tiling/Placement.swift)、[GroupPlacement](../Sources/Pon/Tiling/GroupPlacement.swift)、[LayoutCommands](../Sources/Pon/Tiling/LayoutCommands.swift)、[LayoutUndo](../Sources/Pon/Tiling/LayoutUndo.swift) | 按实际落位记账，换位复核两端，撤销逐窗处理 |
+| 调度中心选窗 | [MissionSession](../Sources/Pon/Mission/MissionSession.swift)、[MissionController](../Sources/Pon/Mission/MissionController.swift) | 会话决定选谁，控制器独立处理事件投递和焦点转移 |
+
 ## 关键取舍
 
 - 菜单栏左右键共用 `NSStatusItem.menu`。打开时按进程和窗口编号绑定目标，延迟执行前核实操作编号。更新可用时置顶显示更新入口。手动退出走 `confirmPonQuit()`，不改变系统注销、安装升级和服务交还流程。
@@ -98,7 +108,7 @@ Scripts/measure-idle.sh 60
 
 `OverviewPage` 与三个功能页共用 `MiniDesktop`，使用示例窗口。页面关闭或不可见时停止播放。滑杆拖动期间只把草稿值传给预览，松手再提交偏好，避免反复重配输入监听。
 
-[首页](../README.md)沿用 [Scripts/Media/export.sh](../Scripts/Media/export.sh) 导出的示例动图，文件位于 `Documentation/Media`。平铺把手示例可用 `Scripts/Media/export.sh resize-together` 重新生成。
+[首页](../README.md)沿用 [Scripts/Media/export.sh](../Scripts/Media/export.sh) 导出的示例动图，文件位于 `Documentation/Media`。导出脚本复用设置页的 `WindowDemo`，可单独指定 `resize-together` 或 `switch-windows`。本地检查时设置 `MEDIA_OUTPUT` 为临时目录，避免覆盖首页文件。
 
 [历史验证记录](Verification.md)只对应所列版本。旧版离线指南生成工具随 1.4.3 源码归档。
 
