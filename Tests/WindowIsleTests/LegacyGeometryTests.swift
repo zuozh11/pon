@@ -12,7 +12,7 @@ final class LegacyGeometryTests: XCTestCase {
         hover.update(point, island)
         XCTAssertTrue(hover.expanded)
         XCTAssertNil(hover.tile)
-        hover.update(CGPoint(x: island.frame.minX + 70 * island.scale, y: island.frame.minY + 75 * island.scale), island)
+        hover.update(CGPoint(x: island.frame.minX + 182 * island.scale, y: island.frame.minY + 75 * island.scale), island)
         XCTAssertEqual(hover.tile, .left)
     }
 
@@ -78,27 +78,26 @@ final class LegacyGeometryTests: XCTestCase {
         func check(_ x: Int, _ y: Int, _ expected: Tile?) {
             h.update(CGPoint(x: x, y: y), model)
             if h.index == nil { precondition(h.remaining.isEmpty, "Only island cells may offer choices") }
-            precondition(h.tile == expected, "\(x),\(y) \(String(describing:h.tile))")
+            XCTAssertEqual(h.tile, expected, "\(x),\(y) \(String(describing:h.tile))")
         }
         check(1280, 42, nil)
         precondition(!h.expanded)
         check(1280, 40, nil)
         precondition(!h.expanded)
         model = Island.near(CGPoint(x: 1280, y: 0), in: main.screen)
-        let tiles: [Tile] = [.left, .right, .leading, .last, .left, .tr, .br, .tl, .bl, .tr, .br]
-        let remaining: [[Tile]] = [
-            [.right], [.left], [.last], [.leading],
-            [.tr, .br], [.left, .br], [.left, .tr],
-            [.bl, .tr, .br], [.tl, .tr, .br], [.tl, .bl, .br], [.tl, .bl, .tr],
-        ]
-        let samples = [
-            (1020, 75), (1100, 75), (1170, 75), (1240, 75), (1350, 75), (1390, 55), (1390, 100), (1470, 55),
-            (1470, 100), (1540, 55), (1540, 100),
+        // Sample each cell in island-local coordinates on both displays.
+        let samples: [(x: Int, y: Int, tile: Tile, remaining: [Tile])] = [
+            (90, 81, .full, []),
+            (182, 81, .left, [.right]), (237, 81, .right, [.left]),
+            (311, 81, .leading, [.last]), (366, 81, .last, [.leading]),
+            (422, 81, .left, [.tr, .br]), (477, 60, .tr, [.left, .br]), (477, 102, .br, [.left, .tr]),
+            (542, 60, .tl, [.bl, .tr, .br]), (542, 102, .bl, [.tl, .tr, .br]),
+            (597, 60, .tr, [.tl, .bl, .br]), (597, 102, .br, [.tl, .bl, .tr]),
         ]
         for (i, p) in samples.enumerated() {
-            check(p.0, p.1 + Int(model.frame.minY), tiles[i])
-            precondition(h.index == i)
-            precondition(h.remaining == remaining[i])
+            check(Int(model.frame.minX) + p.x, Int(model.frame.minY) + p.y, p.tile)
+            XCTAssertEqual(h.index, i)
+            XCTAssertEqual(h.remaining, p.remaining)
         }
         model = main
         check(2559, 1, .tr)
@@ -141,9 +140,11 @@ final class LegacyGeometryTests: XCTestCase {
         let nearby = Island.near(CGPoint(x: 846, y: 22), in: notebook.screen)
         for (i, p) in samples.enumerated() {
             let point = CGPoint(
-                x: CGFloat(p.0) - main.screen.midX + notebook.screen.midX, y: CGFloat(p.1) + nearby.frame.minY)
+                x: nearby.frame.minX + CGFloat(p.x), y: nearby.frame.minY + CGFloat(p.y))
             notebookHover.update(point, nearby, edge: false)
-            precondition(notebookHover.tile == tiles[i] && notebookHover.remaining == remaining[i])
+            XCTAssertEqual(notebookHover.index, i)
+            XCTAssertEqual(notebookHover.tile, p.tile)
+            XCTAssertEqual(notebookHover.remaining, p.remaining)
         }
         for (path, tile, target, wrongOrigin) in [
             (
@@ -151,7 +152,7 @@ final class LegacyGeometryTests: XCTestCase {
                 CGPoint(x: 606, y: 247)
             ),
             (
-                [CGPoint(x: 770, y: 3), CGPoint(x: 775, y: 126)], .leading,
+                [CGPoint(x: 770, y: 3), CGPoint(x: 827, y: 126)], .leading,
                 CGRect(x: 10, y: 47, width: 1113, height: 1043), CGPoint(x: 242, y: 251)
             ),
             (
