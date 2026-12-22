@@ -99,7 +99,7 @@ final class TilingEngine {
     let placement: Placement
     let hud = HUD()
     let companion = Companion()
-    let divider = Divider()
+    let divider: Divider
     private let settings: Settings
     private var options: Preferences { settings.options }
     private var move: Move?
@@ -118,18 +118,18 @@ final class TilingEngine {
     init(_ settings: Settings) {
         self.settings = settings
         placement = Placement(settings)
+        divider = Divider(placement: placement)
         companion.dismiss = { [weak self] in self?.interrupt() }
         companion.requestPreviewSetup = { [weak settings] in settings?.beginSetup?(.previews) }
         divider.began = { [weak self] in
             self?.pendingUndo = nil
-            self?.divider.cancelLanding()
+            self?.divider.hints.cancelLanding()
             self?.placement.advance()
             self?.companion.close()
         }
-        divider.placement = placement
         placement.didLand = { [weak self] target, frame, token in
             guard let self, self.settings.running else { return }
-            self.divider.landed(target, at: frame, token: token) { [weak self] in
+            self.divider.hints.landed(target, at: frame, token: token) { [weak self] in
                 self?.companion.reservedSlots ?? []
             }
         }
@@ -155,7 +155,7 @@ final class TilingEngine {
     }
 
     func sync() {
-        divider.options = options
+        if !options.divider || !options.motion { divider.hints.cancelLanding() }
         companion.options = options
         hud.options = options
     }
@@ -164,9 +164,9 @@ final class TilingEngine {
     func escape() -> Bool {
         if divider.cancelHandleDrag() { return true }
         pendingUndo = nil
-        divider.cancelLanding()
+        divider.hints.cancelLanding()
         let captured = moving || companion.active
-        divider.stopHint()
+        divider.hints.stop()
         if captured || placement.correcting || pending != nil { interrupt() }
         // After the picker is gone, also let the foreground app see Escape.
         return captured
@@ -208,7 +208,7 @@ final class TilingEngine {
         }
         if let front = surfaces.first(where: { $0.frame.contains(point) }), front.target.pid == SettingsAccess.pid {
             guard SettingsAccess.accepts(point, target: front.target), let window = Window(settings: front.target) else { return }
-            divider.prepareNativeHint(at: point, in: stack)
+            divider.hints.prepareNative(at: point, in: stack)
             if options.tileDrag {
                 move = Move(window, front.frame, point, controlled: false,
                             atPress: (stack, floating, clipped), nativeSnapshot: stack)
@@ -216,7 +216,7 @@ final class TilingEngine {
             trackSettings(window, from: front.frame)
             return
         }
-        divider.prepareNativeHint(at: point, in: stack)
+        divider.hints.prepareNative(at: point, in: stack)
         guard options.tileDrag, let front = surfaces.first(where: { $0.frame.contains(point) }),
             !options.excludes(front.target)
         else { return }
@@ -265,10 +265,10 @@ final class TilingEngine {
                 self.pending = nil
                 if self.options.divider, press.release == nil {
                     if let hit {
-                        self.divider.trackNativeHint(source, window: hit, in: snapshot)
-                        self.divider.noteNativeMotion(source, frame: observed)
+                        self.divider.hints.trackNative(source, window: hit, in: snapshot)
+                        self.divider.hints.noteNativeMotion(source, frame: observed)
                     }
-                    if let latest = press.point { self.divider.startHint(at: latest) }
+                    if let latest = press.point { self.divider.hints.start(at: latest) }
                 }
                 guard self.settings.running, self.options.tileDrag, !self.settings.secure,
                     press.release == nil || CACurrentMediaTime() - began < 0.18,
@@ -306,7 +306,7 @@ final class TilingEngine {
         localTracking = MainLoop.timer(1.0 / 60, repeats: true) { [weak self] timer in
             guard let self, self.localTracking === timer else { return timer.invalidate() }
             guard let frame = window.frame, self.settings.running, !self.settings.secure else {
-                self.divider.stopHint()
+                self.divider.hints.stop()
                 return self.cancelMove()
             }
             let released = NSEvent.pressedMouseButtons & 1 == 0
@@ -314,13 +314,13 @@ final class TilingEngine {
                 timer.invalidate()
                 self.localTracking = nil
                 self.placement.endHold(click: frame == initial)
-                self.divider.finishHint()
+                self.divider.hints.finish()
             }
             let point = MainLoop.pointer
             if previous != frame {
                 previous = frame
-                self.divider.noteNativeMotion(window.target, frame: frame)
-                if !released { self.divider.startHint(at: point) }
+                self.divider.hints.noteNativeMotion(window.target, frame: frame)
+                if !released { self.divider.hints.start(at: point) }
             }
             guard let drag = self.move, !drag.controlled else { return }
             guard frame.size == initial.size || drag.confirmed else {
@@ -362,7 +362,7 @@ final class TilingEngine {
         }
         guard event.type == .leftMouseDragged || event.type == .leftMouseUp else { return }
         placement.endHold(click: event.type == .leftMouseUp)
-        if event.type == .leftMouseUp { divider.finishHint() }
+        if event.type == .leftMouseUp { divider.hints.finish() }
         // Do not start a desktop-wide probe while the AX hit is in flight.
         if let pending {
             if event.type == .leftMouseDragged {
@@ -377,7 +377,7 @@ final class TilingEngine {
             }
             return
         }
-        if event.type == .leftMouseDragged { divider.startHint(at: point) }
+        if event.type == .leftMouseDragged { divider.hints.start(at: point) }
         guard let drag = move else { return }
         follow(drag, point: point, released: event.type == .leftMouseUp, at: event.timestamp)
     }
@@ -411,7 +411,7 @@ final class TilingEngine {
                 guard let self, let drag, self.move === drag, !drag.confirmed else { return }
                 drag.measuring = nil
                 guard let (frame, resized) = reading else { return }
-                self.divider.noteNativeMotion(drag.window.target, frame: frame)
+                self.divider.hints.noteNativeMotion(drag.window.target, frame: frame)
                 if resized { return self.cancelMove() }
                 guard frame.size == start.size, hypot(frame.minX - start.minX, frame.minY - start.minY) > 2
                 else { return }
@@ -451,7 +451,7 @@ final class TilingEngine {
     func controlPressed(hit: WindowTarget?) {
         if localTracking != nil { cancelMove() }
         pendingUndo = nil
-        divider.cancelLanding()
+        divider.hints.cancelLanding()
         placement.controlPressed(hit: hit)
         if companion.active { companion.close() }
     }
@@ -517,7 +517,7 @@ final class TilingEngine {
         if options.matchesDrag(flags) {
             divider.hideInteractive()
             if pending != nil || move?.controlled == false {
-                divider.stopHint()
+                divider.hints.stop()
                 cancelMove()
             }
         }
@@ -731,7 +731,7 @@ final class TilingEngine {
         guard drag.confirmed, let screen = drag.screen, !drag.bypass,
             drag.hover.tile != nil || drag.candidate != nil || drag.shelf?.undoSelected == true
         else { return false }
-        divider.stopHint()
+        divider.hints.stop()
         hud.hide(released: true)
         let ticket = placement.token
         if drag.shelf?.undoSelected == true { pendingUndo = drag }

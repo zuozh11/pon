@@ -70,7 +70,7 @@ final class ControlDrag {
         guard case .dragging(let driver) = gesture else { return false }
         interruptNative()
         tiling.cancelControl(driver, restore: true)
-        tiling.divider.stopHint()
+        tiling.divider.hints.stop()
         gesture = .cancelled
         feedback.hide()
         return true
@@ -230,7 +230,7 @@ final class ControlDrag {
     private func refreshHint(_ frame: CGRect, measured: Bool) {
         if let i = hintIndex, hintStack[i].frame != frame || (measured && native != nil) {
             hintStack[i].frame = frame
-            tiling.divider.refreshHint(hintStack, measured: measured)
+            tiling.divider.hints.refresh(hintStack, measured: measured)
         }
     }
 
@@ -238,7 +238,7 @@ final class ControlDrag {
         guard settings.options.divider, let snapshot = NativeHintSnapshot(source: target, in: stack) else { return }
         hintStack = stack
         hintIndex = snapshot.index
-        tiling.divider.prepareHint([(target, driver.initial)]) { snapshot.updating(driver.frame) }
+        tiling.divider.hints.prepare([(target, driver.initial)]) { snapshot.updating(driver.frame) }
     }
 
     private func beginIndependentDrag(_ driver: AXFrameApplier, down: CGEvent, post: (CGEvent) -> Void) {
@@ -443,7 +443,7 @@ final class ControlDrag {
 
     private func clear(released: Bool = false) {
         if case .pressed = gesture { tiling.placement.endHold(click: false) }
-        if released { tiling.divider.finishHint(control: true) } else { tiling.divider.stopHint() }
+        if released { tiling.divider.hints.finish(control: true) } else { tiling.divider.hints.stop() }
         endNative()
         verifyRelease?.invalidate()
         verifyRelease = nil
