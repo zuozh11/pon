@@ -82,7 +82,7 @@ final class Placement {
         func remember(_ rect: CGRect) {
             guard flight.goal.accepts(rect), (history.last?.token ?? flight.ticket) <= flight.ticket else { return }
             history.record(held.target, before: flight.before, after: rect, token: flight.ticket,
-                           title: flight.title, mark: flight.mark)
+                           title: flight.title, mark: flight.mark, display: display(of: flight.before))
             settings.undoTitle = history.last?.title
         }
         if !click && !held.other && point == nil {
@@ -146,10 +146,15 @@ final class Placement {
         }
     }
 
+    private func display(of frame: CGRect) -> LayoutHistory.Display? {
+        NSScreen.owning(frame).map { .init(id: $0.displayID, area: options.tilingArea(on: $0)) }
+    }
+
     func record(_ window: Window, before: CGRect, after: CGRect, title: String, mark: Bool = true,
                 landed: Bool = false) {
         guard let target = window.target else { return }
-        history.record(target, before: before, after: after, token: token, title: title, mark: mark)
+        history.record(target, before: before, after: after, token: token, title: title, mark: mark,
+                       display: display(of: before))
         if settings.undoTitle != history.last?.title { settings.undoTitle = history.last?.title }
         if landed { didLand?(target, after, token) }
     }
@@ -162,7 +167,8 @@ final class Placement {
             let title = L10n.text("app.history.linked")
             for (i, target) in targets.enumerated() {
                 let tiled = self.history.saved(for: target, at: start[i]) != nil
-                self.history.record(target, before: start[i], after: end[i], token: ticket, title: title, mark: tiled)
+                self.history.record(target, before: start[i], after: end[i], token: ticket, title: title, mark: tiled,
+                                    display: self.display(of: start[i]))
             }
             if self.settings.undoTitle != self.history.last?.title { self.settings.undoTitle = self.history.last?.title }
         }
@@ -494,38 +500,32 @@ final class Placement {
     func undoDrag(_ step: LayoutHistory.Step, window: Window, start: CGRect) {
         guard history.last == step, settings.running, !settings.secure, let source = window.target else { return }
         let ticket = token
-        typealias Member = (change: LayoutHistory.Change, hit: PlacementLookup)
-        // Share the cancellation path with exchanges, including Esc and a new press.
-        pendingLookup = PlacementLookup.run(attempts: 2, frame: { source.presentedFrame }) { released -> [Member]? in
-            guard let plan = step.undoingDrag(source, start: start, released: released) else { return nil }
+        // A new press and Esc cancel the same lookup used by exchanges.
+        typealias UndoRead = (CGRect, [LayoutHistory.Change], [WindowTarget: PlacementLookup])
+        pendingLookup = PlacementLookup.run(attempts: 2, frame: { source.presentedFrame }) { released -> UndoRead? in
+            let plan = step.undoingDrag(source, start: start, released: released)
             let frames = await MainActor.run {
                 WindowStack.visibleFrames(Set(plan.map(\.target)), local: SettingsAccess.current)
             }
-            var resolved: [Member] = []
+            var hits: [WindowTarget: PlacementLookup] = [:]
             for item in plan {
                 guard !Task.isCancelled, let frame = frames[item.target],
-                      frame.matchesPlacement(item.after, tolerance: 2),
-                      let hit = PlacementLookup.resolve(item.target, at: frame),
-                      hit.window.target == item.target else { return nil }
-                resolved.append((item, hit))
+                      frame.matchesPlacement(item.after, tolerance: 2) else { continue }
+                hits[item.target] = PlacementLookup.resolve(item.target, at: frame)
             }
-            return resolved
+            // Retry a wholly missed read once. A missing peer never delays
+            // the windows that are ready to restore.
+            guard !hits.isEmpty || plan.isEmpty else { return nil }
+            return (released, plan, hits)
         } completion: { [weak self] result in
             guard let self, self.token == ticket else { return }
             self.pendingLookup = nil
             guard self.history.last == step, self.settings.running, !self.settings.secure,
-                  NSEvent.pressedMouseButtons == 0, let result else { return }
-            let visible = WindowStack.visibleFrames(Set(result.map { $0.change.target }), local: SettingsAccess.current)
-            var changes: [Change] = []
-            for (item, hit) in result {
-                guard visible[item.target] == hit.frame,
-                      item.target != source || window.same(as: hit.window),
-                      NSScreen.owning(item.before) != nil, !self.options.excludes(item.target) else { return }
-                changes.append(Change(hit.window, item.target, before: hit.frame, after: item.before))
-            }
+                  NSEvent.pressedMouseButtons == 0, let (released, plan, hits) = result else { return }
             self.advance()
-            guard self.applyTogether(changes) != nil else { return }
-            self.completeUndo(step)
+            guard self.history.last == step else { return }
+            let returning = Change(window, source, before: released, after: start)
+            self.restore(step, plan: plan, hits: hits, returning: returning)
         }
     }
 
@@ -537,15 +537,15 @@ final class Placement {
 
     private func undo(_ step: LayoutHistory.Step, allowPresentationDelay: Bool) {
         guard history.last == step, settings.running, !settings.secure, AXIsProcessTrusted() else { return }
-        let visible = WindowStack.visibleFrames(Set(step.changes.map(\.target)), local: SettingsAccess.current)
-        var changes: [Change] = []
-        for item in step.changes.reversed() {
-            // Immediately after a swap the app can already report the new
-            // bounds while the compositor still shows the release frame.
-            // Keep the record for one frame only if AX confirms the same ID.
-            if allowPresentationDelay, let current = visible[item.target],
-                !current.matchesPlacement(item.after, tolerance: 2), !options.excludes(item.target),
-                item.target.resolve(at: item.after)?.identity == item.target {
+        let plan = Array(step.changes.reversed())
+        let visible = WindowStack.visibleFrames(Set(plan.map(\.target)), local: SettingsAccess.current)
+        var hits: [WindowTarget: PlacementLookup] = [:]
+        for item in plan {
+            guard let current = visible[item.target], !options.excludes(item.target) else { continue }
+            if current.matchesPlacement(item.after, tolerance: 2) {
+                hits[item.target] = PlacementLookup.resolve(item.target, at: current)
+            } else if allowPresentationDelay, item.target.resolve(at: item.after)?.identity == item.target {
+                // WindowServer can trail AX by one frame immediately after a swap.
                 let ticket = token
                 pendingLookup = Task { [weak self] in
                     try? await Task.sleep(for: .seconds(SnapMotion.interval))
@@ -556,26 +556,51 @@ final class Placement {
                 }
                 return
             }
-            guard let current = visible[item.target],
-                current.matchesPlacement(item.after, tolerance: 2),
-                !options.excludes(item.target), NSScreen.owning(item.before) != nil,
-                let window = item.target.resolve(at: current)
-            else {
-                history.pop(restored: false)
-                settings.undoTitle = history.last?.title
-                notify(L10n.text("app.history.skipped"))
-                return
-            }
-            changes.append(Change(window, item.target, before: current, after: item.before))
         }
-        guard applyTogether(changes) != nil else { return }
-        completeUndo(step)
+        restore(step, plan: plan, hits: hits)
     }
 
-    private func completeUndo(_ step: LayoutHistory.Step) {
-        history.pop(restored: true)
+    private func destination(for item: LayoutHistory.Change, current: CGRect) -> CGRect? {
+        if let screen = NSScreen.owning(item.before), item.display == nil || item.display?.id == screen.displayID {
+            return item.before
+        }
+        guard let screen = NSScreen.owning(current) ?? NSScreen.main else { return nil }
+        let area = options.tilingArea(on: screen)
+        guard let old = item.display else { return item.before.centered(in: area) }
+        return item.before.transferred(from: old.area, to: area, gap: options.spacing)
+    }
+
+    private func restore(_ step: LayoutHistory.Step, plan: [LayoutHistory.Change],
+                         hits: [WindowTarget: PlacementLookup], returning: Change? = nil) {
+        guard AXIsProcessTrusted(), settings.running, !settings.secure else { return }
+        let live = WindowStack.visibleFrames(Set(plan.map(\.target)), local: SettingsAccess.current)
+        var restored: [WindowTarget: CGRect] = [:]
+        var retry = Set<WindowTarget>()
+        for item in plan {
+            let id = item.target
+            guard let frame = live[id], !options.excludes(id),
+                  frame.matchesPlacement(item.after, tolerance: 2) else { continue }
+            guard let hit = hits[id], hit.frame.matchesPlacement(frame, tolerance: 2),
+                  returning?.target != id || returning?.window.same(as: hit.window) == true,
+                  let dest = destination(for: item, current: frame),
+                  let actual = applyTogether([Change(hit.window, id, before: frame, after: dest)])?.first
+            else {
+                retry.insert(id)
+                continue
+            }
+            restored[id] = actual
+        }
+        // An unrelated window used to reach the island returns to its press
+        // position only if there was a real layout change to undo.
+        if let returning, !restored.isEmpty, !plan.contains(where: { $0.target == returning.target }),
+            returning.target.currentFrame == returning.before {
+            _ = applyTogether([returning])
+        }
+        history.finishUndo(restored: restored, retry: retry)
         settings.undoTitle = history.last?.title
-        notify(L10n.text("app.history.undone", step.title))
+        if restored.count == step.changes.count { notify(L10n.text("app.history.undone", step.title)) }
+        else if !restored.isEmpty { notify(L10n.text("app.history.partial")) }
+        else if retry.isEmpty { notify(L10n.text("app.history.skipped")) }
     }
 
     func perform(_ action: Action, on explicit: WindowTarget? = nil) {
@@ -711,6 +736,7 @@ struct PlacementLookup: @unchecked Sendable {
     @MainActor
     static func run<Value: Sendable>(
         attempts: Int = 1, frame: @escaping @Sendable () -> CGRect?,
+        followSelection: Bool = false,
         read: @escaping @Sendable (CGRect) async -> Value?,
         completion: @escaping @MainActor @Sendable (Value?) -> Void
     ) -> Task<Void, Never> {
@@ -722,13 +748,16 @@ struct PlacementLookup: @unchecked Sendable {
                 }
                 guard !Task.isCancelled else { return }
                 guard let current = frame() else { continue }
-                if let initial, current != initial { break }
+                if !followSelection, let initial, current != initial { break }
                 initial = current
                 guard !Task.isCancelled, let result = await read(current) else { continue }
-                await MainActor.run {
-                    if !Task.isCancelled { completion(result) }
+                let delivered = await MainActor.run {
+                    guard !Task.isCancelled else { return true }
+                    if followSelection, frame() != current { return false }
+                    completion(result)
+                    return true
                 }
-                return
+                if delivered { return }
             }
             await MainActor.run {
                 if !Task.isCancelled { completion(nil) }

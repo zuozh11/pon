@@ -111,6 +111,7 @@
 "app.history.pair" = "Colocar lado a lado";
 "app.history.empty" = "Não há disposição para desfazer";
 "app.history.skipped" = "Uma janela mudou. A ação não foi desfeita.";
+"app.history.partial" = "As janelas disponíveis foram restauradas.";
 "app.history.undone" = "“%@” foi desfeito";
 
 "app.tiling.moved" = "Uma janela se moveu. Tentamos restaurar a disposição.";

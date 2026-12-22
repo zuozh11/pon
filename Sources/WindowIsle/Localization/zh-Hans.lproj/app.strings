@@ -111,6 +111,7 @@
 "app.history.pair" = "两窗并排";
 "app.history.empty" = "还没有可撤销的布局";
 "app.history.skipped" = "窗口已变化，跳过这次撤销";
+"app.history.partial" = "已恢复仍可撤销的窗口";
 "app.history.undone" = "已撤销「%@」";
 
 "app.tiling.moved" = "窗口位置发生变化，已尝试还原";

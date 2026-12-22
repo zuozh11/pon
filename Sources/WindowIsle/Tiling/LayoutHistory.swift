@@ -8,33 +8,41 @@ struct LayoutHistory {
         let original: CGRect
         var placed: CGRect
     }
+    struct Display: Equatable {
+        let id: CGDirectDisplayID
+        let area: CGRect
+    }
     struct Change: Equatable {
         let target: WindowTarget
         let before: CGRect
         var after: CGRect
         let previous: Slot?
+        let display: Display?
     }
     struct Step: Equatable {
         let token: Int
         let title: String
         var changes: [Change]
 
-        // The dragged member already left its recorded slot. Use the released
-        // frame as rollback, and restore it once, directly to its destination.
-        func undoingDrag(_ source: WindowTarget, start: CGRect, released: CGRect) -> [Change]? {
+        // Match the dragged member at press time. By release it has already
+        // left its recorded slot. Other members must still occupy theirs.
+        func undoingDrag(_ source: WindowTarget, start: CGRect, released: CGRect) -> [Change] {
             var plan = Array(changes.reversed())
             if let i = plan.firstIndex(where: { $0.target == source }) {
-                guard plan[i].after.matchesPlacement(start, tolerance: 2) else { return nil }
-                plan[i].after = released
-            } else {
-                plan.insert(Change(target: source, before: start, after: released, previous: nil), at: 0)
+                if plan[i].after.matchesPlacement(start, tolerance: 2) {
+                    plan[i].after = released
+                } else {
+                    plan.remove(at: i)
+                }
             }
             return plan
         }
 
-        func matches(_ snapshot: [WindowSwap.Surface]) -> Bool {
-            !changes.isEmpty && changes.allSatisfy { change in
-                snapshot.contains { $0.target == change.target && $0.frame.matchesPlacement(change.after, tolerance: 2) }
+        func canUndo(in snapshot: [WindowSwap.Surface], excluding: (WindowTarget) -> Bool) -> Bool {
+            changes.contains { change in
+                !excluding(change.target) && snapshot.contains {
+                    $0.target == change.target && $0.frame.matchesPlacement(change.after, tolerance: 2)
+                }
             }
         }
     }
@@ -51,7 +59,7 @@ struct LayoutHistory {
 
     mutating func record(
         _ target: WindowTarget, before: CGRect, after: CGRect, token: Int, title: String,
-        mark: Bool = true, original: CGRect? = nil
+        mark: Bool = true, original: CGRect? = nil, display: Display? = nil
     ) {
         guard before != after else { return }
         let previous = saved(for: target, at: before)
@@ -63,7 +71,8 @@ struct LayoutHistory {
         if let index = steps[last].changes.firstIndex(where: { $0.target == target }) {
             steps[last].changes[index].after = after
         } else {
-            steps[last].changes.append(Change(target: target, before: before, after: after, previous: previous))
+            steps[last].changes.append(Change(target: target, before: before, after: after,
+                                              previous: previous, display: display))
         }
         if mark {
             if slots.count >= 128, slots[target] == nil, let first = slots.keys.first {
@@ -84,9 +93,20 @@ struct LayoutHistory {
         if steps.last?.changes.isEmpty == true { steps.removeLast() }
     }
 
-    mutating func pop(restored: Bool) {
-        guard let step = steps.popLast(), restored else { return }
-        for change in step.changes { slots[change.target] = change.previous }
+    // Consume each member independently. A transient AX miss is retryable,
+    // a closed or deliberately moved window must never be targeted again.
+    mutating func finishUndo(restored: [WindowTarget: CGRect], retry: Set<WindowTarget>) {
+        guard var step = steps.popLast() else { return }
+        for change in step.changes where !retry.contains(change.target) {
+            if let actual = restored[change.target], var previous = change.previous {
+                previous.placed = actual
+                slots[change.target] = previous
+            } else {
+                slots[change.target] = nil
+            }
+        }
+        step.changes.removeAll { !retry.contains($0.target) }
+        if !step.changes.isEmpty { steps.append(step) }
     }
 }
 

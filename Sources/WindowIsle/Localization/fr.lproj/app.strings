@@ -111,6 +111,7 @@
 "app.history.pair" = "Juxtaposer deux fenêtres";
 "app.history.empty" = "Aucune disposition à annuler";
 "app.history.skipped" = "Une fenêtre a changé. Annulation ignorée.";
+"app.history.partial" = "Les fenêtres disponibles ont été restaurées.";
 "app.history.undone" = "« %@ » annulé";
 
 "app.tiling.moved" = "Une fenêtre a bougé. Tentative de restauration de la disposition.";

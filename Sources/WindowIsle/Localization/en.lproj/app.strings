@@ -111,6 +111,7 @@
 "app.history.pair" = "Tile Two Windows";
 "app.history.empty" = "No layout changes to undo";
 "app.history.skipped" = "A window changed. Undo skipped.";
+"app.history.partial" = "Restored the available windows.";
 "app.history.undone" = "Undid “%@”";
 
 "app.tiling.moved" = "A window moved. Tried to restore the layout.";

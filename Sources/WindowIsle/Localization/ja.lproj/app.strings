@@ -111,6 +111,7 @@
 "app.history.pair" = "2つのウインドウを並べる";
 "app.history.empty" = "取り消せる配置がありません";
 "app.history.skipped" = "ウインドウが変わったため取り消せません";
+"app.history.partial" = "復元できるウインドウを元に戻しました。";
 "app.history.undone" = "「%@」を取り消しました";
 
 "app.tiling.moved" = "ウインドウが移動したため、配置の復元を試みました。";

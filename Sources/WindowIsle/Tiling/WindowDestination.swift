@@ -35,7 +35,7 @@ struct WindowDestination: Sendable {
     }
 
     func accepts(_ actual: CGRect) -> Bool {
-        actual.isUsable && actual.matchesPlacement(fitting(actual.size), tolerance: 2)
+        actual.isUsable && actual.matchesPlacement(fitting(actual.size))
     }
 
     // Only correct a position we just requested, or a size-only write at the

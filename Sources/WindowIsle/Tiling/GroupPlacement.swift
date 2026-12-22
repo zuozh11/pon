@@ -43,7 +43,8 @@ extension Placement {
             guard active(change), change.window.frame?.matchesPlacement(start, tolerance: 2) == true else { return nil }
             if start != rect { change.window.apply(rect) }
             guard let observed = change.window.frame else { return nil }
-            if observed.matchesPlacement(rect, tolerance: 2) { return observed }
+            // Accept small app rounding on arrival, then track the exact result.
+            if observed.matchesPlacement(rect) { return observed }
             let goal = WindowDestination(rect, options: options)
             guard let frame = goal.align(change.window, observed: observed, from: start, active: { active(change) }),
                   goal.accepts(frame) else { return nil }

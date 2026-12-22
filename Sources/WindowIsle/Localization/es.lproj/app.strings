@@ -111,6 +111,7 @@
 "app.history.pair" = "Colocar dos ventanas en mosaico";
 "app.history.empty" = "No hay cambios que deshacer";
 "app.history.skipped" = "Una ventana cambió. No se deshizo la acción.";
+"app.history.partial" = "Se restauraron las ventanas disponibles.";
 "app.history.undone" = "Se deshizo «%@»";
 
 "app.tiling.moved" = "Una ventana se movió. Se intentó restaurar la distribución.";

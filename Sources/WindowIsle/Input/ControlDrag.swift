@@ -199,7 +199,7 @@ final class ControlDrag {
             if driver.target == .move {
                 tiling.control(
                     at: point, bypass: settings.options.bypassesTiling(event.flags),
-                    released: release)
+                    released: release, time: TimeInterval(event.timestamp) / 1_000_000_000)
                 if tiling.hidesDragGrid { feedback.hide() }
                 if release && tiling.finishControl(driver) { return false }
             }

@@ -111,6 +111,7 @@
 "app.history.pair" = "Affianca due finestre";
 "app.history.empty" = "Nessuna disposizione da annullare";
 "app.history.skipped" = "Una finestra è cambiata. Annullamento ignorato.";
+"app.history.partial" = "Le finestre disponibili sono state ripristinate.";
 "app.history.undone" = "“%@” annullato";
 
 "app.tiling.moved" = "Una finestra si è spostata. Tentativo di ripristino della disposizione.";

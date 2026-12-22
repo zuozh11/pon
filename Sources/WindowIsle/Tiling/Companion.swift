@@ -273,24 +273,26 @@ final class Companion {
     private func fillLastSlot() -> Bool {
         guard let candidate = automaticChoice else { return false }
         slots[0].panel?.orderOut(nil)
-        choose(candidate, in: slots[0])
+        choose(candidate, in: slots[0], automatic: true)
         return true
     }
 
-    private func choose(_ candidate: Candidate, in slot: Slot) {
+    private func choose(_ candidate: Candidate, in slot: Slot, automatic: Bool = false) {
         let target = candidate.target
         guard slot.pending == nil, !slots.contains(where: { $0.pending == target }) else { return }
         if candidate.owner.isTerminated { return removeChoice(target) }
         if focus != nil { setFocus(nil) }
         slot.pending = target
         if slot.panel != nil { refreshAvailability() }
-        slot.lookup = PlacementLookup.run(attempts: 3, frame: { target.currentFrame }) { frame in
+        // Only an explicit selection follows the same window through an animation.
+        let follow = !automatic && SystemWindow.supportsNumbers
+        slot.lookup = PlacementLookup.run(attempts: 3, frame: { target.currentFrame }, followSelection: follow) { frame in
             PlacementLookup.resolve(target, at: frame)
         } completion: { [weak self, weak slot] result in
             guard let self, let slot, slot.pending == target else { return }
             slot.lookup = nil
             guard let result, !candidate.owner.isTerminated, !self.options.excludes(target),
-                  result.isCurrent(target), AXIsProcessTrusted() else {
+                  (follow ? result.window.identity == target : result.isCurrent(target)), AXIsProcessTrusted() else {
                 return self.retryManually(candidate, in: slot)
             }
             self.commit(candidate, in: slot, window: result.window, frame: result.frame)

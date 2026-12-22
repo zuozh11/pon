@@ -8,7 +8,8 @@ final class TilingEngine {
     @MainActor private final class Press {
         var point: CGPoint?
         var trail = DragTrail()
-        var release: CGPoint?
+        var eventTime: TimeInterval = 0
+        var release: (point: CGPoint, time: TimeInterval)?
         var task: DispatchWorkItem?
         private(set) var began: CFTimeInterval?
 
@@ -282,10 +283,10 @@ final class TilingEngine {
                                                          visibleTop: nil, at: CACurrentMediaTime()) {
                         self.confirm(drag, at: latest)
                     }
-                    self.follow(drag, point: latest, released: false)
+                    self.follow(drag, point: latest, released: false, at: press.eventTime)
                 }
                 if let release = press.release, self.move === drag {
-                    self.follow(drag, point: release, released: true)
+                    self.follow(drag, point: release.point, released: true, at: release.time)
                 }
             }
         }
@@ -365,33 +366,34 @@ final class TilingEngine {
         if let pending {
             if event.type == .leftMouseDragged {
                 pending.point = point
+                pending.eventTime = event.timestamp
                 pending.trail.note(point, at: CACurrentMediaTime())
                 pending.startLookup()
             } else if pending.point == nil {
                 cancelMove()
             } else {
-                pending.release = point
+                pending.release = (point, event.timestamp)
             }
             return
         }
         if event.type == .leftMouseDragged { divider.startHint(at: point) }
         guard let drag = move else { return }
-        follow(drag, point: point, released: event.type == .leftMouseUp)
+        follow(drag, point: point, released: event.type == .leftMouseUp, at: event.timestamp)
     }
 
-    private func follow(_ drag: Move, point: CGPoint, released: Bool) {
+    private func follow(_ drag: Move, point: CGPoint, released: Bool, at time: TimeInterval) {
         if released {
             if !drag.confirmed, drag.point != drag.press,
                 drag.window.followsPointer(from: drag.start, down: drag.press, to: point, trail: drag.trail)
             {
                 confirm(drag, at: point)
             }
-            if drag.confirmed { update(drag, point: point, released: true) }
+            if drag.confirmed { update(drag, point: point, released: true, at: time) }
             _ = finish(drag)
             return
         }
         drag.point = point
-        guard !drag.confirmed else { return update(drag, point: point) }
+        guard !drag.confirmed else { return update(drag, point: point, at: time) }
         drag.trail.note(point, at: CACurrentMediaTime())
         guard retry == nil, hypot(point.x - drag.press.x, point.y - drag.press.y) > 2 else { return }
 
@@ -476,10 +478,10 @@ final class TilingEngine {
         if !drag.bypass, drag.screen != nil { update(drag, point: drag.point) }
     }
 
-    func control(at point: CGPoint, bypass: Bool, released: Bool = false) {
+    func control(at point: CGPoint, bypass: Bool, released: Bool = false, time: TimeInterval = CACurrentMediaTime()) {
         guard let drag = move, drag.controlled else { return }
         drag.bypass = bypass
-        update(drag, point: point, released: released)
+        update(drag, point: point, released: released, at: time)
     }
 
     func finishControl(_ driver: AXFrameApplier) -> Bool {
@@ -526,8 +528,7 @@ final class TilingEngine {
 
     private func prepareUndo(_ drag: Move) {
         guard options.quickIsland else { return }
-        if let step = placement.history.last, step.matches(drag.snapshot()),
-           step.changes.allSatisfy({ !options.excludes($0.target) && NSScreen.owning($0.before) != nil }) {
+        if let step = placement.history.last, step.canUndo(in: drag.snapshot(), excluding: options.excludes) {
             drag.undoStep = step
         }
     }
@@ -583,7 +584,7 @@ final class TilingEngine {
         }
     }
 
-    private func update(_ drag: Move, point: CGPoint, released: Bool = false) {
+    private func update(_ drag: Move, point: CGPoint, released: Bool = false, at now: TimeInterval = CACurrentMediaTime()) {
         drag.point = point
         guard !drag.bypass, options.tileDrag, let screen = NSScreen.at(point) else {
             drag.dwell?.invalidate()
@@ -620,7 +621,6 @@ final class TilingEngine {
         let destination = drag.swap?.destination(at: point)
         let hit = destination.flatMap { drag.unavailable.contains($0.target) ? nil : $0 }
         let bounds = flip(screen.frame)
-        let now = CACurrentMediaTime()
         let oldDeadline = drag.deadline
         let priorShelf = drag.shelf
         drag.shelf?.update(point, blocked: !options.quickIsland, releasing: released)

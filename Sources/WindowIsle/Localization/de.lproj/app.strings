@@ -111,6 +111,7 @@
 "app.history.pair" = "Zwei Fenster anordnen";
 "app.history.empty" = "Keine Anordnung zum Widerrufen";
 "app.history.skipped" = "Fenster geändert. Widerruf übersprungen.";
+"app.history.partial" = "Die verfügbaren Fenster wurden wiederhergestellt.";
 "app.history.undone" = "„%@“ widerrufen";
 
 "app.tiling.moved" = "Ein Fenster wurde verschoben. Wiederherstellung der Anordnung versucht.";

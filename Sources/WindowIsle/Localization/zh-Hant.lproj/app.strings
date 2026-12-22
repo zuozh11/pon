@@ -111,6 +111,7 @@
 "app.history.pair" = "兩窗並排";
 "app.history.empty" = "沒有可還原的排列";
 "app.history.skipped" = "視窗已變化，跳過這次還原";
+"app.history.partial" = "已還原仍可復原的視窗";
 "app.history.undone" = "已還原「%@」";
 
 "app.tiling.moved" = "視窗位置發生變化，已嘗試還原";
