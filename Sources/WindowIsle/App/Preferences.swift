@@ -68,7 +68,6 @@ struct Preferences: Equatable, Codable {
     var restoreOnDrag = true
     var gap = 10.0
     var companions = true
-    var autoFill = true
     var thumbnails = true
     var commandTab = true
     var smartFocus = true
@@ -144,7 +143,7 @@ struct Preferences: Equatable, Codable {
             var fields = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return base }
         // Disabled or superseded controls must not leave invisible custom behavior behind.
-        let fixed: Set<String> = ["controlDrag", "swap", "restoreOnDrag", "thumbnails", "autoFill"]
+        let fixed: Set<String> = ["controlDrag", "swap", "restoreOnDrag", "thumbnails"]
         for (key, value) in saved where fields[key] != nil && !fixed.contains(key) { fields[key] = value }
         if saved["closeShortcut"] == nil { fields["closeShortcut"] = fields["closeControls"] }
         if let keys = saved["dragModifiers"] as? [String] {

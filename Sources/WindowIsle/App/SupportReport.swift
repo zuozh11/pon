@@ -199,8 +199,7 @@ struct SupportReport {
         let fill = switch options.islandMode {
         case .off: L10n.text("settings.diagnostics.islandOff", in: bundle)
         case .single: L10n.text("settings.diagnostics.single", in: bundle)
-        case .choose: L10n.text("settings.diagnostics.choose", in: bundle)
-        case .automatic: L10n.text("settings.diagnostics.automatic", in: bundle)
+        case .assisted: L10n.text("gestures.tile.auto", in: bundle)
         }
         let handle = L10n.text("settings.diagnostics.handle", in: bundle)
         let tile = line(L10n.text("settings.diagnostics.tile", in: bundle, Int(options.gap)),

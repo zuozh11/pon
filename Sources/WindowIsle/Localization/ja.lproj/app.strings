@@ -111,14 +111,12 @@
 "app.history.pair" = "2つのウインドウを並べる";
 "app.history.empty" = "取り消せる配置がありません";
 "app.history.skipped" = "ウインドウが変わったため取り消せません";
+"app.history.partial" = "復元できるウインドウを元に戻しました。";
 "app.history.undone" = "「%@」を取り消しました";
 
-"app.tiling.limited" = "サイズ制限のため、元の位置への復元を試みました。";
-"app.tiling.noFit" = "この位置にウインドウが収まりません。";
-"app.tiling.groupNoFit" = "ウインドウが収まらないため、配置の復元を試みました。";
 "app.tiling.moved" = "ウインドウが移動したため、配置の復元を試みました。";
-"app.tiling.selectPair" = "同じ画面でサイズ変更できるウインドウを2つ選んでください。";
-"app.tiling.select" = "サイズ変更できるウインドウを選んでください。";
+"app.tiling.selectPair" = "同じ画面で移動できるウインドウを2つ選んでください。";
+"app.tiling.select" = "移動できるウインドウを選んでください。";
 "app.tiling.noTile" = "元に戻せる配置がありません。";
 "app.tiling.noPosition" = "このウインドウの位置は保存されていません。";
 "app.tiling.oneDisplay" = "接続中のディスプレイは1台だけです。";

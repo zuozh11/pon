@@ -113,16 +113,22 @@ struct Shortcut: Codable, Hashable, Sendable {
     }
 
     private var flags: CGEventFlags { CGEventFlags(rawValue: modifiers) }
+    var clearsBinding: Bool { (code == 51 || code == 117) && modifiers == 0 }
+
     var isAllowed: Bool {
         let main = flags.intersection([.maskCommand, .maskControl, .maskAlternate])
         guard !main.isEmpty, Self.names[code] != nil, code != 53 else { return false }
-        if flags.contains(.maskCommand) && [12, 13, 48, 49, 50, 46, 4, 43].contains(code) { return false }
-        // Keep system navigation and selection shortcuts out of a global filter.
+        // Protect navigation, editing and system actions by chord. A Command
+        // shortcut does not automatically reserve its Control/Option variants.
         if Direction(rawValue: code) != nil && main.rawValue.nonzeroBitCount < 2 { return false }
         if flags == .maskControl && code == 49 { return false }
-        if main == .maskCommand && [6, 7, 8, 9, 0, 1, 51, 3].contains(code) { return false }
-        if flags == [.maskShift, .maskCommand] && [20, 21, 23, 22].contains(code) { return false }
-        if flags == .maskCommand && [0, 6, 7, 8, 9, 1, 3, 15, 31, 45, 35, 17, 37].contains(code) { return false }
+        if main == .maskCommand {
+            if [0, 1, 3, 4, 6, 7, 8, 9, 12, 13, 43, 46, 48, 49, 50, 51].contains(code) { return false }
+            if flags == .maskCommand && [15, 17, 31, 35, 37, 45].contains(code) { return false }
+            if flags.contains(.maskShift) && [20, 21, 22, 23].contains(code) { return false }
+        }
+        if main == [.maskCommand, .maskAlternate] && [4, 12, 13, 46, 49].contains(code) { return false }
+        if flags == [.maskCommand, .maskControl] && [12, 49].contains(code) { return false }
         return true
     }
     var title: String {
@@ -145,6 +151,7 @@ struct Shortcut: Codable, Hashable, Sendable {
         case 49: return " "
         case 50: return "`"
         case 51: special = .backspace
+        case 117: special = .deleteForward
         case 123: special = .leftArrow
         case 124: special = .rightArrow
         case 125: special = .downArrow
@@ -168,7 +175,7 @@ struct Shortcut: Codable, Hashable, Sendable {
         26: "7", 27: "−", 28: "8", 29: "0", 30: "]", 31: "O", 32: "U", 33: "[", 34: "I", 35: "P", 36: "↩",
         37: "L", 38: "J", 39: L10n.text("app.key.quote"), 40: "K", 41: L10n.text("app.key.semicolon"),
         42: "\\", 43: ",", 44: "/", 45: "N", 46: "M", 47: ".",
-        49: L10n.text("app.key.space"), 50: L10n.text("app.key.grave"), 51: "⌫", 53: "Esc",
+        49: L10n.text("app.key.space"), 50: L10n.text("app.key.grave"), 51: "⌫", 53: "Esc", 117: "⌦",
         122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5",
         97: "F6", 98: "F7", 100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12",
         123: "←", 124: "→", 125: "↓", 126: "↑",

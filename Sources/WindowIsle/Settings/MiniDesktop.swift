@@ -120,7 +120,7 @@ struct MiniDesktop: View {
             }
             takeOver(result)
         }
-        .onChange(of: [options.quickIsland, options.companions, options.autoFill]) { _ in
+        .onChange(of: [options.quickIsland, options.companions]) { _ in
             guard pane == .snap, interactive, drag == nil else { return }
             var result = scene
             result.showFillMode(options)

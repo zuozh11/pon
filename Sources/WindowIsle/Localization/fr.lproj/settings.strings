@@ -124,8 +124,6 @@
 "settings.diagnostics.exceptions" = "Exceptions %ld";
 "settings.diagnostics.islandOff" = "Mosaïque Dynamic Island désactivée";
 "settings.diagnostics.single" = "Fenêtre seule";
-"settings.diagnostics.choose" = "Remplissage manuel";
-"settings.diagnostics.automatic" = "Remplissage auto";
 "settings.diagnostics.edges" = "Mosaïque par les bords";
 "settings.diagnostics.handle" = "Poignée partagée";
 "settings.diagnostics.tile" = "Mosaïque  écart %ld pt";

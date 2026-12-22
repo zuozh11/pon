@@ -20,12 +20,12 @@ struct UpdateSettingsSection: View {
             Rule()
             OptionRow(
                 L10n.text("app.update.checks"), L10n.text("settings.about.checks.detail"),
-                Binding(get: { updates.checks }, set: updates.setChecks)
+                Binding(get: { updates.checks }, set: { updates.setChecks($0) })
             ).disabled(!updates.enabled)
             Rule()
             OptionRow(
                 L10n.text("app.update.installs"), L10n.text("app.update.installs.detail"),
-                Binding(get: { updates.installs }, set: updates.setInstalls)
+                Binding(get: { updates.installs }, set: { updates.setInstalls($0) })
             )
             .disabled(!updates.checks)
         }

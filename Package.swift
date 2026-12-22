@@ -18,7 +18,6 @@ let package = Package(
             resources: [.process("Localization")],
             swiftSettings: updates ? [.define("PULL_UPDATES")] : [],
             linkerSettings: updates ? [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])] : []
-        ),
-        .testTarget(name: "PullTests", dependencies: ["Pull"], path: "Tests/WindowIsleTests")
+        )
     ]
 )

@@ -111,14 +111,12 @@
 "app.history.pair" = "Affianca due finestre";
 "app.history.empty" = "Nessuna disposizione da annullare";
 "app.history.skipped" = "Una finestra è cambiata. Annullamento ignorato.";
+"app.history.partial" = "Le finestre disponibili sono state ripristinate.";
 "app.history.undone" = "“%@” annullato";
 
-"app.tiling.limited" = "Dimensioni limitate. Tentativo di ripristino della posizione.";
-"app.tiling.noFit" = "La finestra non entra qui.";
-"app.tiling.groupNoFit" = "Spazio insufficiente. Tentativo di ripristino della disposizione.";
 "app.tiling.moved" = "Una finestra si è spostata. Tentativo di ripristino della disposizione.";
-"app.tiling.selectPair" = "Scegli due finestre ridimensionabili sullo stesso schermo.";
-"app.tiling.select" = "Seleziona prima una finestra ridimensionabile.";
+"app.tiling.selectPair" = "Scegli due finestre spostabili sullo stesso schermo.";
+"app.tiling.select" = "Seleziona prima una finestra spostabile.";
 "app.tiling.noTile" = "Nessuna disposizione da ripristinare.";
 "app.tiling.noPosition" = "Nessuna posizione salvata per questa finestra.";
 "app.tiling.oneDisplay" = "È collegato un solo schermo.";

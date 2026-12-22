@@ -111,14 +111,12 @@
 "app.history.pair" = "Tile Two Windows";
 "app.history.empty" = "No layout changes to undo";
 "app.history.skipped" = "A window changed. Undo skipped.";
+"app.history.partial" = "Restored the available windows.";
 "app.history.undone" = "Undid “%@”";
 
-"app.tiling.limited" = "Window size is limited. Tried to restore its position.";
-"app.tiling.noFit" = "The window doesn’t fit here.";
-"app.tiling.groupNoFit" = "A window didn’t fit. Tried to restore the layout.";
 "app.tiling.moved" = "A window moved. Tried to restore the layout.";
-"app.tiling.selectPair" = "Choose two resizable windows on the same display.";
-"app.tiling.select" = "Select a resizable window first.";
+"app.tiling.selectPair" = "Choose two movable windows on the same display.";
+"app.tiling.select" = "Select a movable window first.";
 "app.tiling.noTile" = "No previous tile to restore.";
 "app.tiling.noPosition" = "No saved position for this window.";
 "app.tiling.oneDisplay" = "Only one display is connected.";

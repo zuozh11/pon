@@ -17,6 +17,38 @@ struct WindowTarget: Hashable, Sendable {
 
     var canParticipate: Bool { pid != SettingsAccess.pid || isSettings }
 
+    // A single-window description may include a minimized or off-Space
+    // surface. Only tracking a known drag can use the raw presentation.
+    private var descriptionRow: [String: Any]? {
+        guard number != 0 else { return nil }
+        return (CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]])?.first
+    }
+
+    var presentedFrame: CGRect? { descriptionRow.flatMap(presentedFrame(in:)) }
+
+    func presentedFrame(in row: [String: Any]) -> CGRect? {
+        guard row["kCGWindowOwnerPID"] as? pid_t == pid, row["kCGWindowNumber"] as? CGWindowID == number,
+              let bounds = row["kCGWindowBounds"] as? NSDictionary,
+              let rect = CGRect(dictionaryRepresentation: bounds), rect.isUsable else { return nil }
+        return rect
+    }
+
+    func switchFrame(in row: [String: Any]) -> CGRect? {
+        guard row["kCGWindowIsOnscreen"] as? Bool == true, row["kCGWindowLayer"] as? Int == 0,
+              (row["kCGWindowAlpha"] as? NSNumber)?.doubleValue != 0 else { return nil }
+        return presentedFrame(in: row)
+    }
+
+    var currentFrame: CGRect? {
+        if pid == SettingsAccess.pid { return SettingsAccess.frame(self) }
+        return descriptionRow.flatMap(switchFrame(in:))
+    }
+
+    @MainActor var switchFrame: CGRect? {
+        guard pid != getpid() || self == SettingsWindow.visibleTarget else { return nil }
+        return descriptionRow.flatMap(switchFrame(in:))
+    }
+
     struct Floating: Equatable, Sendable {
         let target: WindowTarget
         let frame: CGRect
@@ -41,6 +73,28 @@ struct WindowTarget: Hashable, Sendable {
 
 enum WindowStack {
     typealias Surface = (target: WindowTarget, frame: CGRect)
+
+    // Stay on the main actor: a concurrent WindowServer read can wait on
+    // this same process's pending Core Animation commit. IDs cannot prove z-order.
+    @MainActor static func visibleFrames(
+        _ targets: Set<WindowTarget>, local: WindowTarget?,
+        describe: (CFArray) -> CFArray? = { CGWindowListCreateDescriptionFromArray($0) }
+    ) -> [WindowTarget: CGRect] {
+        // Quartz expects raw window IDs, not retained NSNumber objects.
+        var ids: [UnsafeRawPointer?] = targets.filter { $0.number != 0 }
+            .map { UnsafeRawPointer(bitPattern: UInt($0.number)) }
+        guard !ids.isEmpty, let list = CFArrayCreate(nil, &ids, ids.count, nil),
+            let rows = describe(list) as? [[String: Any]] else { return [:] }
+        var frames: [WindowTarget: CGRect] = [:]
+        for row in rows {
+            guard let number = row["kCGWindowNumber"] as? CGWindowID,
+                let pid = row["kCGWindowOwnerPID"] as? pid_t else { continue }
+            let target = WindowTarget(pid: pid, number: number)
+            guard targets.contains(target), pid != getpid() || target == local else { continue }
+            frames[target] = target.switchFrame(in: row)
+        }
+        return frames
+    }
 
     static func accepts(level: Int) -> Bool {
         level >= 0 && level != Int(CGWindowLevelForKey(.cursorWindow))

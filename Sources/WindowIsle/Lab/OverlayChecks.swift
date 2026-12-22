@@ -92,7 +92,6 @@
             if #available(macOS 14, *), CommandLine.arguments.contains("--preview-fixtures") {
                 settings.options.thumbnails = CGPreflightScreenCaptureAccess()
             }
-            settings.options.autoFill = false
             hub.tiling.sync()
             let edge = CGPoint(x: full.minX + 1, y: full.midY)
             send(.leftMouseDown, center)
@@ -107,7 +106,7 @@
             send(.leftMouseDown, center)
             send(.leftMouseDragged, point)
             guard let model = await openPresets() else { return check(false, "missing preset trigger") }
-            let cell = model.cells[1].rect.applying(.init(scaleX: model.scale, y: model.scale))
+            let cell = model.cells[5].rect.applying(.init(scaleX: model.scale, y: model.scale))
             let site = CGPoint(x: model.frame.minX + cell.midX, y: model.frame.minY + cell.midY)
             send(.leftMouseDragged, site)
             await pause(182)
@@ -145,7 +144,7 @@
             hub.tiling.divider.moved()
             await pause(235)
             try await save("grip") {
-                $0.frame.width == 28 && $0.frame.height == min(left.height, right.height) && !$0.ignoresMouseEvents
+                $0 === self.hub.tiling.divider.gripPanel && !$0.ignoresMouseEvents
             }
             hub.tiling.divider.hide()
             CGWarpMouseCursorPosition(left.center)

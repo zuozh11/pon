@@ -20,10 +20,11 @@ struct LinkedParticipants: Sendable {
 
     func recheck(_ windows: [WindowStack.Surface], resolved: [WindowTarget]) -> Bool {
         guard resolved.count == frames.count, zip(resolved, frames).allSatisfy({ target, frame in
-            windows.first(where: { $0.target == target })?.frame == frame
+            windows.first(where: { $0.target == target })?.frame.matchesPlacement(frame, tolerance: 2) == true
         }) else { return false }
         for pair in pairs.values where resolved.contains(pair.back) {
-            guard pair.selectedLayers(in: windows) == pair else { return false }
+            guard let live = pair.selectedLayers(in: windows),
+                  live.frame.matchesPlacement(pair.frame, tolerance: 2) else { return false }
         }
         return true
     }

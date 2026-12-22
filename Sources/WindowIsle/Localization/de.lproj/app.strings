@@ -111,14 +111,12 @@
 "app.history.pair" = "Zwei Fenster anordnen";
 "app.history.empty" = "Keine Anordnung zum Widerrufen";
 "app.history.skipped" = "Fenster geändert. Widerruf übersprungen.";
+"app.history.partial" = "Die verfügbaren Fenster wurden wiederhergestellt.";
 "app.history.undone" = "„%@“ widerrufen";
 
-"app.tiling.limited" = "Größe begrenzt. Wiederherstellung der Position versucht.";
-"app.tiling.noFit" = "Das Fenster passt hier nicht hinein.";
-"app.tiling.groupNoFit" = "Ein Fenster passte nicht. Wiederherstellung der Anordnung versucht.";
 "app.tiling.moved" = "Ein Fenster wurde verschoben. Wiederherstellung der Anordnung versucht.";
-"app.tiling.selectPair" = "Wähle zwei skalierbare Fenster auf demselben Bildschirm.";
-"app.tiling.select" = "Wähle zuerst ein skalierbares Fenster.";
+"app.tiling.selectPair" = "Wähle zwei verschiebbare Fenster auf demselben Bildschirm.";
+"app.tiling.select" = "Wähle zuerst ein verschiebbares Fenster.";
 "app.tiling.noTile" = "Keine vorige Anordnung vorhanden.";
 "app.tiling.noPosition" = "Keine Position für dieses Fenster gespeichert.";
 "app.tiling.oneDisplay" = "Nur ein Bildschirm angeschlossen.";

@@ -267,7 +267,7 @@ final class MissionController {
             entrySignal = .display
             // A display shell is not a usable overview. Keep probing without
             // consuming the desktop snapshot or starting an empty session.
-            if !snapshot.pendingHelpers.isEmpty, entryRetry?.isValid != true {
+            if !snapshot.helpers.pending.isEmpty, entryRetry?.isValid != true {
                 retryNativeEntry()
                 return
             }
@@ -286,7 +286,7 @@ final class MissionController {
                 run.engine = snapshot.process
                 run.mouse = true
                 run.originalPoint = MainLoop.pointer
-                captureEntry(run, screen: screen, overview: true, checked: FixedHelpers.inspect(snapshot.stack))
+                captureEntry(run, screen: screen, overview: true, checked: snapshot.helpers)
                 runs.append(run)
                 overview(run, now: now, initial: snapshot)
             } else {
@@ -340,6 +340,20 @@ final class MissionController {
             let input = tail.gesture.input(code, flags: flags, reverseKey: options.reverseKeyCode)
             if tail.gesture.external, input != nil, !OverviewSnapshot.isPresent() { return false }
             if case .confirm = input {
+                if tail.mouse {
+                    // Pin the tile under the pointer at Return, between overview ticks.
+                    // Do not use the previous hover or the nearest tile in a gap.
+                    let point = MainLoop.pointer
+                    guard let snapshot = actions.recent, snapshot.process == tail.engine,
+                        let position = snapshot.pointer(point, in: snapshot.items), position.hit
+                    else { return false }
+                    let item = snapshot.items[position.index]
+                    guard item.display == NSScreen.at(point)?.displayID, !snapshot.helpers.pending.contains(item.target),
+                        item.target.allowsOverview(options, settings: SettingsWindow.visibleTarget)
+                    else { return false }
+                    tail.display = item.display
+                    tail.target = item.target
+                }
                 guard tail.hasSelection else { return false }
                 if !repeated {
                     tail.gesture.release(at: now)
@@ -643,18 +657,17 @@ final class MissionController {
             }
         }
         if run.mouse {
-            if let position = snapshot.pointer(MainLoop.pointer, in: candidates), position.hit {
+            if run.gesture.external && run.gesture.released {
+                guard candidates.contains(where: { $0.target == run.target }) else {
+                    return finish(L10n.text("app.mission.canceled"), dropQueue: true)
+                }
+            } else if let position = snapshot.pointer(MainLoop.pointer, in: candidates), position.hit {
                 run.target = candidates[position.index].target
             } else {
                 run.target = nil
             }
         } else {
             select(run, snapshot: snapshot, candidates: candidates, now: now)
-        }
-        if run.gesture.external && run.gesture.released && run.mouse
-            && (run.target == nil || run.target != run.lastConfirmed)
-        {
-            return finish(L10n.text("app.mission.canceled"), dropQueue: true)
         }
         if !run.gesture.released { run.lastConfirmed = run.target }
         if run.gesture.released {
@@ -775,6 +788,9 @@ final class MissionController {
             visibilityChanged?()
         }
         overviewPID = snapshot.process
+        // Only drawing may be reused. Refresh the live AX handles and the
+        // pointer hit even when every thumbnail is exactly where it was.
+        let stable = snapshot.sameGeometry(as: actions.recent)
         actions.update(snapshot)
         var entries: [CGDirectDisplayID: ScreenHistory.Entry] = [:]
         var selection: WindowTarget?
@@ -794,7 +810,7 @@ final class MissionController {
             if !waiting { navigation = (run.display, run.gesture.external) }
         }
         hud.render(
-            snapshot, entries: entries, selection: selection, navigation: navigation,
+            snapshot, sameGeometry: stable, entries: entries, selection: selection, navigation: navigation,
             cross: actions.cross?.target, options: options, wallpaperOnly: waiting)
     }
 

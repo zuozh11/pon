@@ -111,14 +111,12 @@
 "app.history.pair" = "Colocar lado a lado";
 "app.history.empty" = "Não há disposição para desfazer";
 "app.history.skipped" = "Uma janela mudou. A ação não foi desfeita.";
+"app.history.partial" = "As janelas disponíveis foram restauradas.";
 "app.history.undone" = "“%@” foi desfeito";
 
-"app.tiling.limited" = "Tamanho limitado. Tentamos restaurar a posição.";
-"app.tiling.noFit" = "A janela não cabe aqui.";
-"app.tiling.groupNoFit" = "Uma janela não coube. Tentamos restaurar a disposição.";
 "app.tiling.moved" = "Uma janela se moveu. Tentamos restaurar a disposição.";
-"app.tiling.selectPair" = "Escolha duas janelas redimensionáveis na mesma tela.";
-"app.tiling.select" = "Primeiro, selecione uma janela redimensionável.";
+"app.tiling.selectPair" = "Escolha duas janelas móveis na mesma tela.";
+"app.tiling.select" = "Primeiro, selecione uma janela móvel.";
 "app.tiling.noTile" = "Não há posição anterior para restaurar.";
 "app.tiling.noPosition" = "Não há posição salva para esta janela.";
 "app.tiling.oneDisplay" = "Só há uma tela conectada.";

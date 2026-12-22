@@ -124,8 +124,6 @@
 "settings.diagnostics.exceptions" = "Excepciones %ld";
 "settings.diagnostics.islandOff" = "Mosaico en Dynamic Island desactivado";
 "settings.diagnostics.single" = "Ventana única";
-"settings.diagnostics.choose" = "Relleno manual";
-"settings.diagnostics.automatic" = "Relleno automático";
 "settings.diagnostics.edges" = "Mosaico en bordes";
 "settings.diagnostics.handle" = "Tirador de mosaico";
 "settings.diagnostics.tile" = "Mosaico  separación %ld pt";

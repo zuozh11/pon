@@ -1,6 +1,6 @@
 import AppKit
 
-/// A release can commit an already armed target, never start or finish a wait.
+/// A release may confirm time spent on the same target, never start a wait.
 struct DragDwell: Equatable {
     enum Target: Equatable {
         case edge(Tile)
@@ -9,8 +9,9 @@ struct DragDwell: Equatable {
 
     static let duration = 0.220
     private(set) var target: Target?
-    private(set) var deadline: TimeInterval?
-    var armed: Bool { target != nil && deadline == nil }
+    private var readyAt: TimeInterval?
+    private(set) var armed = false
+    var deadline: TimeInterval? { armed ? nil : readyAt }
 
     var hoveredExchange: WindowTarget? {
         guard case .exchange(let id) = target else { return nil }
@@ -23,14 +24,15 @@ struct DragDwell: Equatable {
     }
 
     mutating func update(_ next: Target?, at now: TimeInterval, releasing: Bool) {
-        if releasing {
-            if !armed || next != target { self = Self() }
-        } else if next != target {
+        if next != target {
+            self = Self()
+            guard !releasing, let next else { return }
             target = next
-            deadline = next == nil ? nil : now + Self.duration
-        } else if let deadline, now >= deadline {
-            self.deadline = nil
+            readyAt = now + Self.duration
         }
+        // The timer may run on either side of a queued mouse-up event.
+        armed = readyAt.map { now >= $0 } ?? false
+        if releasing && !armed { self = Self() }
     }
 }
 

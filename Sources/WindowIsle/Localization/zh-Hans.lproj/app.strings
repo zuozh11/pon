@@ -111,14 +111,12 @@
 "app.history.pair" = "两窗并排";
 "app.history.empty" = "还没有可撤销的布局";
 "app.history.skipped" = "窗口已变化，跳过这次撤销";
+"app.history.partial" = "已恢复仍可撤销的窗口";
 "app.history.undone" = "已撤销「%@」";
 
-"app.tiling.limited" = "窗口尺寸受限，已尝试还原";
-"app.tiling.noFit" = "窗口放不进这个位置";
-"app.tiling.groupNoFit" = "有窗口放不下，已尝试还原";
 "app.tiling.moved" = "窗口位置发生变化，已尝试还原";
-"app.tiling.selectPair" = "请在同一块屏幕选两扇可缩放的窗口";
-"app.tiling.select" = "请先选中一扇可缩放的窗口";
+"app.tiling.selectPair" = "请在同一块屏幕选两扇可移动的窗口";
+"app.tiling.select" = "请先选中一扇可移动的窗口";
 "app.tiling.noTile" = "没有可还原的分屏位置";
 "app.tiling.noPosition" = "没有这扇窗口的原始位置";
 "app.tiling.oneDisplay" = "只连接了一块屏幕";

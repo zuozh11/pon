@@ -7,7 +7,7 @@ final class SupportEvents {
     enum Event {
         case windowLookupTimeout, listenerTimeout, listenerUnavailable, listenerRestored
         case overviewOpenTimeout, overviewCloseTimeout, focusFailed
-        case sizeLimited, tileFailed, groupFailed, groupMoved
+        case groupMoved
 
         fileprivate var description: String {
             switch self {
@@ -18,9 +18,6 @@ final class SupportEvents {
             case .overviewOpenTimeout: L10n.text("app.mission.openTimeout")
             case .overviewCloseTimeout: L10n.text("app.mission.closeTimeout")
             case .focusFailed: L10n.text("app.mission.focusFailed")
-            case .sizeLimited: L10n.text("app.tiling.limited")
-            case .tileFailed: L10n.text("app.tiling.noFit")
-            case .groupFailed: L10n.text("app.tiling.groupNoFit")
             case .groupMoved: L10n.text("app.tiling.moved")
             }
         }

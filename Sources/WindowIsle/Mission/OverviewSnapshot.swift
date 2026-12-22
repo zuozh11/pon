@@ -7,24 +7,6 @@ extension WindowTarget {
     }
 
     @MainActor
-    var switchFrame: CGRect? {
-        guard pid != getpid() || self == SettingsWindow.visibleTarget,
-            let row = (CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]])?.first
-        else { return nil }
-        return switchFrame(in: row)
-    }
-
-    // A single-window description also includes minimized and off-space windows.
-    func switchFrame(in row: [String: Any]) -> CGRect? {
-        guard row["kCGWindowNumber"] as? CGWindowID == number, row["kCGWindowOwnerPID"] as? pid_t == pid,
-            row["kCGWindowIsOnscreen"] as? Bool == true, row["kCGWindowLayer"] as? Int == 0,
-            (row["kCGWindowAlpha"] as? NSNumber)?.doubleValue != 0,
-            let bounds = row["kCGWindowBounds"] as? NSDictionary,
-            let frame = CGRect(dictionaryRepresentation: bounds), frame.isUsable else { return nil }
-        return frame
-    }
-
-    @MainActor
     func focusFromOverview() {
         guard pid == getpid() else {
             focus()
@@ -60,8 +42,12 @@ struct OverviewSnapshot {
     let process: pid_t
     let root: AXUIElement
     let items: [OverviewItem]
-    var stack: [WindowSwap.Surface] = []
-    var pendingHelpers = Set<WindowTarget>()
+    let helpers: FixedHelpers
+
+    func sameGeometry(as previous: Self?) -> Bool {
+        guard let previous, process == previous.process else { return false }
+        return items.elementsEqual(previous.items) { $0.matches($1) && $0.live == $1.live }
+    }
 
     static func children(of element: AXUIElement) -> [AXUIElement] {
         let list = (attribute(element, "AXChildren") as? [AXUIElement]) ?? []
@@ -141,7 +127,7 @@ struct OverviewSnapshot {
                         live: surface.frame, display: displayID))
             }
         }
-        return OverviewSnapshot(process: pid, root: root, items: items, stack: visible, pendingHelpers: checked.pending)
+        return OverviewSnapshot(process: pid, root: root, items: items, helpers: checked)
     }
 
     func item(_ target: WindowTarget?) -> OverviewItem? {

@@ -5,13 +5,7 @@
 "gestures.film.notes" = "Notas";
 "gestures.film.photos" = "Fotos";
 
-"gestures.lesson.partner" = "Juntar janelas";
-"gestures.lesson.quick" = "Mosaico na Dynamic Island";
-"gestures.lesson.mission" = "Mission Control";
-"gestures.key.drag" = "⌃  Arrastar";
-"gestures.key.release" = "Soltar";
 "gestures.drag.undo" = "Desfazer";
-"gestures.lesson.quick.presets" = "Arraste até o centro da borda superior e solte sobre uma área.";
 "gestures.key.releaseCommand" = "Solte ⌘";
 
 "gestures.move.keys" = "Teclas de arrasto";
@@ -67,7 +61,6 @@
 "gestures.demo.center" = "A área ocupa %@ da largura e da altura. Aumente-a para facilitar o movimento.";
 "gestures.demo.gap" = "As margens e o espaço entre as janelas ficam em %@.";
 "gestures.demo.single" = "Notas ocupa a esquerda. Fotos permanece no lugar.";
-"gestures.demo.choose" = "Coloque Notas à esquerda e escolha Fotos ou Calendário à direita.";
 "gestures.demo.auto" = "Só resta Fotos para o último espaço, então ele é preenchido automaticamente.";
 "gestures.demo.quick" = "Calendário foi o último app usado. Fotos está atrás de Notas. Compare as escolhas de cada modo.";
 "gestures.demo.focus" = "Passar sobre Fotos parcialmente coberto não muda o foco. Calendário, totalmente visível, recebe o foco.";

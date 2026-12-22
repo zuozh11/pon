@@ -124,8 +124,6 @@
 "settings.diagnostics.exceptions" = "Ausnahmen %ld";
 "settings.diagnostics.islandOff" = "Dynamic Island deaktiviert";
 "settings.diagnostics.single" = "Einzelfenster";
-"settings.diagnostics.choose" = "Manuell füllen";
-"settings.diagnostics.automatic" = "Automatisch füllen";
 "settings.diagnostics.edges" = "Am Rand anordnen";
 "settings.diagnostics.handle" = "Trenngriff";
 "settings.diagnostics.tile" = "Kacheln  Abstand %ld pt";

@@ -111,14 +111,12 @@
 "app.history.pair" = "Colocar dos ventanas en mosaico";
 "app.history.empty" = "No hay cambios que deshacer";
 "app.history.skipped" = "Una ventana cambió. No se deshizo la acción.";
+"app.history.partial" = "Se restauraron las ventanas disponibles.";
 "app.history.undone" = "Se deshizo «%@»";
 
-"app.tiling.limited" = "Tamaño limitado. Se intentó restaurar la posición.";
-"app.tiling.noFit" = "La ventana no cabe aquí.";
-"app.tiling.groupNoFit" = "Una ventana no cabía. Se intentó restaurar la distribución.";
 "app.tiling.moved" = "Una ventana se movió. Se intentó restaurar la distribución.";
-"app.tiling.selectPair" = "Elige dos ventanas de tamaño ajustable en la misma pantalla.";
-"app.tiling.select" = "Elige primero una ventana de tamaño ajustable.";
+"app.tiling.selectPair" = "Elige dos ventanas que se puedan mover en la misma pantalla.";
+"app.tiling.select" = "Elige primero una ventana que se pueda mover.";
 "app.tiling.noTile" = "No hay una disposición anterior que restaurar.";
 "app.tiling.noPosition" = "Esta ventana no tiene una posición guardada.";
 "app.tiling.oneDisplay" = "Solo hay una pantalla conectada.";

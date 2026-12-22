@@ -111,14 +111,12 @@
 "app.history.pair" = "Juxtaposer deux fenêtres";
 "app.history.empty" = "Aucune disposition à annuler";
 "app.history.skipped" = "Une fenêtre a changé. Annulation ignorée.";
+"app.history.partial" = "Les fenêtres disponibles ont été restaurées.";
 "app.history.undone" = "« %@ » annulé";
 
-"app.tiling.limited" = "Taille limitée. Tentative de restauration de la position.";
-"app.tiling.noFit" = "La fenêtre dépasse de cette zone.";
-"app.tiling.groupNoFit" = "Une fenêtre dépassait. Tentative de restauration de la disposition.";
 "app.tiling.moved" = "Une fenêtre a bougé. Tentative de restauration de la disposition.";
-"app.tiling.selectPair" = "Choisissez deux fenêtres redimensionnables sur le même écran.";
-"app.tiling.select" = "Choisissez d’abord une fenêtre redimensionnable.";
+"app.tiling.selectPair" = "Choisissez deux fenêtres déplaçables sur le même écran.";
+"app.tiling.select" = "Choisissez d’abord une fenêtre déplaçable.";
 "app.tiling.noTile" = "Aucune disposition à rétablir.";
 "app.tiling.noPosition" = "Aucune position enregistrée pour cette fenêtre.";
 "app.tiling.oneDisplay" = "Un seul écran est connecté.";

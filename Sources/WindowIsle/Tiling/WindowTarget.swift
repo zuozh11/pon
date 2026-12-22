@@ -29,11 +29,6 @@ extension WindowTarget {
         return fixedHelper != nil && attribute(element, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole
     }
 
-    var currentFrame: CGRect? {
-        if pid == SettingsAccess.pid { return SettingsAccess.frame(self) }
-        return Self.visible().first { $0.target == self }?.frame
-    }
-
     // Some apps (including WeChat) expose resizable AX windows but do not
     // implement AXUIElementCopyElementAtPosition, even over their title bars.
     func resolve(at frame: CGRect) -> Window? {
@@ -204,14 +199,22 @@ struct WindowSwap {
 
     func stillFits(_ hit: Surface, in areas: [CGRect]) -> Bool {
         guard let invitation = invitations.first(where: { $0.item.target == hit.target }) else { return false }
-        return areas.contains(sourceArea) && areas.contains(invitation.area) && hit.frame == invitation.item.frame
+        // A Dock or menu-bar change can alter the work area mid-drag.
+        return hit.frame == invitation.item.frame
+            && areas.contains { $0.contains(sourceArea.center) }
+            && areas.contains { $0.contains(invitation.area.center) }
     }
 
     // The drag already hit an armed invitation. Only validate its two
     // windows; a new overlay cannot change the user's selection.
     func liveSource(for hit: Surface) -> CGRect? {
-        guard stillFits(hit, in: NSScreen.screens.map({ flip($0.visibleFrame) })) else { return nil }
-        return releasedSource(for: hit, in: WindowTarget.visible(including: SettingsWindow.visibleTarget))
+        guard stillFits(hit, in: NSScreen.screens.map({ flip($0.frame) })) else { return nil }
+        // A batch of IDs does not prove z-order. Only a helper pair needs it.
+        if helpers[source.target] != nil || helpers[hit.target] != nil {
+            return releasedSource(for: hit, in: WindowTarget.visible(including: SettingsWindow.visibleTarget))
+        }
+        let frames = WindowStack.visibleFrames([source.target, hit.target], local: SettingsAccess.current)
+        return frames[hit.target] == hit.frame ? frames[source.target] : nil
     }
 
     func releasedSource(for hit: Surface, in windows: [Surface]) -> CGRect? {

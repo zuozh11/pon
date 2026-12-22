@@ -116,7 +116,7 @@ struct WindowPage: View {
                     Rule()
                     ChoiceCards(title: L10n.text("gestures.tile.fill")) {
                         fill(.single, "macwindow", L10n.text("gestures.tile.single"), L10n.text("gestures.tile.fill.single"))
-                        fill(.automatic, "sparkles", L10n.text("gestures.tile.auto"), L10n.text("gestures.tile.fill.detail"))
+                        fill(.assisted, "sparkles", L10n.text("gestures.tile.auto"), L10n.text("gestures.tile.fill.detail"))
                     }
                 }
             }
