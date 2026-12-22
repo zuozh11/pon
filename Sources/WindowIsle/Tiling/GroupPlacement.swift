@@ -20,8 +20,11 @@ struct GroupChange<Handle> {
     func ownsPartial(_ frame: CGRect, minimum: @autoclosure () -> CGSize?) -> Bool {
         guard frame != atWrite, frame.origin == atWrite.origin || frame.origin == after.origin else { return false }
         if frame.size == after.size || frame.size == atWrite.size { return true }
-        guard let minimum = minimum() else { return false }
-        return frame.size == CGSize(width: max(after.width, minimum.width), height: max(after.height, minimum.height))
+        guard frame.origin == after.origin, let minimum = minimum() else { return false }
+        let width = max(after.width, minimum.width)
+        let height = max(after.height, minimum.height)
+        return width <= max(atWrite.width, after.width) && height <= max(atWrite.height, after.height)
+            && frame.size == CGSize(width: width, height: height)
     }
 }
 
