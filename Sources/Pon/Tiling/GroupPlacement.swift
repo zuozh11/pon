@@ -124,14 +124,12 @@ extension Placement {
                 self.record(
                     other, before: hit.frame, after: frames[1], title: L10n.text("app.history.swap"), landed: true)
 
-                // The pointer is now over the source. Keep the exact destination
-                // handle from the swap, even for two windows of the same process.
                 let pointer = MainLoop.pointer
                 guard self.token == ticket, !self.settings.secure, NSEvent.pressedMouseButtons == 0,
                     hit.frame.contains(pointer)
                 else { return }
                 self.didExchange?(pointer)
-                hit.target.focus(other.element, verifyOnFailure: false)
+                source.target.focus(window.element, verifyOnFailure: false)
             })
     }
 
