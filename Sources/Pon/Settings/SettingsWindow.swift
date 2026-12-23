@@ -41,9 +41,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         self.gallery = gallery
     }
 
-    func show(_ pane: Pane? = nil) {
+    func show(_ pane: Pane = .general) {
         settings.refreshDesktop()
-        if let pane { navigation.pane = pane }
+        navigation.pane = pane
         if window == nil { makeWindow() }
         guard let window else { return }
         window.appearance = settings.options.appearance.value

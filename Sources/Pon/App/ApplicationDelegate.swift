@@ -142,9 +142,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             showMenuBarIcon: settings.options.showMenuBarIcon)
         switch destination {
         case .assistant: presentSetup(nil)
-        case .settings:
-            settingsWindow.show(
-                settings.options.showMenuBarIcon && settings.takeoverError == nil ? .home : .general)
+        case .settings: settingsWindow.show()
         case .none: if reopen { settingsWindow.show() }
         }
     }
@@ -162,9 +160,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             settings: settings, requested: requested, recheck: { [weak self] in self?.recheck() },
             finish: { [weak self] preferences in
                 self?.assistant = nil
-                if preferences, let self {
-                    self.settingsWindow.show(self.settings.running ? .home : .general)
-                }
+                if preferences { self?.settingsWindow.show() }
             })
         assistant = controller
         controller.show()
@@ -416,6 +412,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func quitPon() { confirmPonQuit() }
     @objc private func setupGuide() { presentSetup(nil) }
-    @objc private func preferences() { settingsWindow.show(.general) }
+    @objc private func preferences() { settingsWindow.show() }
     @objc private func about() { settingsWindow.show(.about) }
 }

@@ -2,13 +2,13 @@ import AppKit
 import SwiftUI
 
 enum Pane: String, Identifiable, CaseIterable {
+    case general
     case home
     case snap
     case mission
     case motion
     case shortcuts
     case ignored
-    case general
     case about
     var id: String { rawValue }
     var title: String {
@@ -51,7 +51,7 @@ enum Pane: String, Identifiable, CaseIterable {
 
 @MainActor
 final class SettingsNavigation: ObservableObject {
-    @Published var pane: Pane = .home
+    @Published var pane: Pane = .general
     @Published var lesson: OverviewLesson = .handle
     @Published var visible = false
 }
@@ -138,11 +138,12 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }.padding(.leading, 4).padding(.bottom, 21)
+            row(.general)
             row(.home)
             sidebarTitle(L10n.text("settings.sidebar.windows"))
             ForEach(OverviewLesson.chapters) { row($0) }
             sidebarTitle(L10n.text("settings.sidebar.preferences"))
-            ForEach([Pane.shortcuts, .ignored, .general, .about]) { row($0) }
+            ForEach([Pane.shortcuts, .ignored, .about]) { row($0) }
             Spacer(minLength: 14)
             DividerLine().padding(.horizontal, 5)
             SidebarButton(icon: "power", title: L10n.text("app.menu.quit", L10n.brand), action: confirmPonQuit)
