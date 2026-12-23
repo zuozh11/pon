@@ -74,7 +74,6 @@ final class StatusController: NSObject, NSMenuDelegate {
             warning || Self.glyph == nil
             ? NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: L10n.brand)
             : Self.glyph
-        item.button?.toolTip = L10n.brand
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
