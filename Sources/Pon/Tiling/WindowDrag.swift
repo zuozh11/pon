@@ -111,10 +111,7 @@ final class WindowDrag {
         guard let next else { return }
         tilingArea = options.tilingArea(on: next)
         if options.quickIsland && !released {
-            let inset = max(next.safeAreaInsets.top, next.frame.maxY - next.visibleFrame.maxY)
-            preview.shelf = DragShelf(
-                in: flip(next.frame), topInset: inset, notch: next.safeAreaInsets.top > 0,
-                canUndo: undoStep != nil)
+            preview.shelf = DragShelf(on: next, canUndo: undoStep != nil)
         }
     }
 

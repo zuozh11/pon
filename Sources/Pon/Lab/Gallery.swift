@@ -41,11 +41,7 @@
 
         private static func extras(settings: Settings, folder: URL) async throws {
             guard let screen = NSScreen.main else { return }
-            let inset = max(screen.safeAreaInsets.top, screen.frame.maxY - screen.visibleFrame.maxY)
-            guard
-                var shelf = DragShelf(
-                    in: flip(screen.frame), topInset: inset, notch: screen.safeAreaInsets.top > 0, canUndo: true)
-            else { return }
+            guard var shelf = DragShelf(on: screen, canUndo: true) else { return }
             shelf.update(shelf.entrance.center, blocked: false)
             let model = shelf.island
             let picker = PickerView()

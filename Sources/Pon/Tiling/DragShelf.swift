@@ -48,15 +48,30 @@ struct DragShelf: Equatable {
     private(set) var undoSelected = false
     private(set) var visible = false
 
-    init?(in area: CGRect, topInset: CGFloat = 0, notch: Bool = false, canUndo: Bool) {
+    @MainActor init?(on screen: NSScreen, canUndo: Bool) {
+        let safe = screen.safeAreaInsets.top
+        let notch: CGSize?
+        if safe > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+            notch = CGSize(width: right.minX - left.maxX, height: safe)
+        } else {
+            notch = safe > 0 ? CGSize(width: 185, height: safe) : nil
+        }
+        self.init(
+            in: flip(screen.frame), topInset: max(safe, screen.frame.maxY - screen.visibleFrame.maxY),
+            notch: notch, canUndo: canUndo)
+    }
+
+    init?(in area: CGRect, topInset: CGFloat = 0, notch: CGSize? = nil, canUndo: Bool) {
         let inset = max(26, topInset)
         guard area.width >= 360, area.height >= inset + 140 else { return nil }
         island = Island.top(in: area, inset: inset)
         self.canUndo = canUndo
-        let width: CGFloat = notch ? 210 : 196
-        compact = CGRect(x: area.midX - width / 2, y: area.minY, width: width, height: notch ? 38 : 30)
+        // The black shell extends past both shoulders and just below the camera.
+        let width = notch.map { ceil(($0.width + 24) / 2) * 2 } ?? 196
+        compact = CGRect(
+            x: area.midX - width / 2, y: area.minY, width: width, height: notch.map { $0.height + 6 } ?? 30)
         let lip = min(224, area.width * 0.4)
-        let depth = min(notch ? 54 : 40, island.cells[0].rect.minY * island.scale)
+        let depth = min(notch != nil ? 54 : 40, island.cells[0].rect.minY * island.scale)
         entrance = CGRect(x: area.midX - lip / 2, y: area.minY, width: lip, height: depth)
     }
 

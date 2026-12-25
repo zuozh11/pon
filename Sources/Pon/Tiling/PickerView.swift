@@ -124,13 +124,9 @@ final class PickerView: NSView {
     // Animate a retained layer tree, with the same point grid as hit testing.
     // During presentation only transforms change. No per-frame island bitmaps.
     var visualSize: CGSize? { didSet { if oldValue != visualSize { needsDisplay = true } } }
-    private final class ShelfInk: NSView {
-        override var isFlipped: Bool { true }
-    }
     private let scene = CALayer()
     private let stage = CALayer()
-    private let glass = PanelMaterial.background(radius: 28, legacy: .hudWindow)
-    private let handle = CALayer()
+    private let backdrop = CAShapeLayer()
     private let divider = CALayer()
     private let selectedBar = CALayer()
     private let layouts = CALayer()
@@ -151,27 +147,18 @@ final class PickerView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        // Glass and the drawings are siblings. The fixed canvas stays click-through
-        // while the shelf expands below the menu bar.
-        glass.appearance = NSAppearance(named: .darkAqua)
-        if #available(macOS 26, *), let effect = glass as? NSGlassEffectView {
-            effect.tintColor = NSColor(white: 0.12, alpha: 0.28)
-        }
-        addSubview(glass)
-        let ink = ShelfInk(frame: bounds)
-        ink.autoresizingMask = [.width, .height]
-        ink.wantsLayer = true
-        ink.layer?.addSublayer(scene)
-        addSubview(ink)
+        layer?.addSublayer(scene)
         stage.anchorPoint = .zero
         scene.addSublayer(stage)
-        stage.addSublayer(handle)
-        stage.addSublayer(divider)
+        stage.addSublayer(backdrop)
         stage.addSublayer(layouts)
         stage.addSublayer(actions.layer)
-        handle.cornerRadius = 1.75
-        handle.backgroundColor = NSColor.white.withAlphaComponent(0.82).cgColor
+        backdrop.shadowColor = NSColor.black.cgColor
+        backdrop.shadowOffset = .zero
+        backdrop.shadowRadius = 8
+        backdrop.contentsScale = 2
         divider.backgroundColor = NSColor.white.withAlphaComponent(0.24).cgColor
+        stage.addSublayer(divider)
         selectedBar.cornerRadius = 1.5
         selectedBar.backgroundColor = NSColor.black.withAlphaComponent(0.54).cgColor
         var cursor = 0
@@ -219,7 +206,7 @@ final class PickerView: NSView {
         guard bounds.width > 0, bounds.height > 0 else { return }
         let time = animationTime
         let size = visualSize ?? bounds.size
-        let big = model != nil && (sampleMode || size.width > 210)
+        let big = model != nil && (sampleMode || size.width > (shelf?.compact.width ?? 210))
         let nativeSize = big ? model.map { CGSize(width: $0.width, height: $0.height) } ?? size : size
         let sx = size.width / (sampleMode ? 594 : nativeSize.width)
         let sy = size.height / (sampleMode ? 128 : nativeSize.height)
@@ -234,46 +221,57 @@ final class PickerView: NSView {
             y: sampleMode ? -16 * sy : 0)
         stage.setAffineTransform(.init(scaleX: sx, y: sy))
         let changed = nativeSize != plateSize
-        plateSize = nativeSize
-        let plate: CGRect
-        if big, let first = model?.cells.first?.rect {
-            let trailing = shelf?.localUndo.maxX ?? (model?.cells.last?.rect.maxX ?? first.maxX)
-            plate = CGRect(
-                x: first.minX - 16, y: first.minY - 14, width: trailing - first.minX + 32,
-                height: first.height + 28)
-            if let shelf, let end = model?.cells.last?.rect {
-                divider.frame = CGRect(
-                    x: (end.maxX + shelf.localUndo.minX) / 2, y: plate.midY - 27,
-                    width: 1, height: 54)
-            }
-        } else {
-            let depth = min(10, size.height)
-            plate = CGRect(x: 0, y: size.height - depth, width: size.width, height: depth)
-            handle.frame = CGRect(x: plate.midX - 22, y: plate.midY - 1.75, width: 44, height: 3.5)
+        if changed {
+            plateSize = nativeSize
+            updatePlate(expanded: big)
         }
-        handle.isHidden = big
         divider.isHidden = !big || shelf == nil
-        let region = plate.applying(stage.affineTransform()).offsetBy(dx: stage.position.x, dy: stage.position.y)
-        if glass.frame != region {
-            glass.frame = region
-            let radius = min(28 * sx, region.height / 2)
-            if #available(macOS 26, *), let effect = glass as? NSGlassEffectView {
-                effect.cornerRadius = radius
-            } else {
-                glass.layer?.cornerRadius = radius
-            }
-        }
         layouts.isHidden = !big
         actions.layer.isHidden = !big || shelf == nil
         guard big, let model else { return }
         layouts.frame = stage.bounds
         if let shelf, changed || actionsDirty {
+            if let last = model.cells.last {
+                divider.frame = CGRect(
+                    x: (last.rect.maxX + shelf.localUndo.minX) / 2,
+                    y: shelf.localUndo.midY - 27, width: 1, height: 54)
+            }
             actions.update(shelf, scale: window?.backingScaleFactor ?? 2)
             actionsDirty = false
         }
         actions.layer.opacity = began < 0 ? 1 : Float(min(1, max(0, (time - began - lead) / revealDuration)))
         updateGroups(model, time: time, force: changed)
         updateLight(model, time: time)
+    }
+
+    private func updatePlate(expanded: Bool) {
+        let left: CGFloat = expanded ? 16 : 6
+        let right = plateSize.width - left
+        let bottom = max(1, plateSize.height - (expanded ? 14 : 2))
+        let radius: CGFloat = expanded ? 18 : min(9, bottom / 2)
+        let path = CGMutablePath()
+        let lip = min(bottom / 2, 14)
+        path.move(to: .init(x: left - lip, y: 0))
+        path.addCurve(
+            to: .init(x: left, y: lip), control1: .init(x: left - 3, y: 0), control2: .init(x: left, y: 3))
+        path.addLine(to: .init(x: left, y: bottom - radius))
+        path.addCurve(
+            to: .init(x: left + radius, y: bottom), control1: .init(x: left, y: bottom - 3),
+            control2: .init(x: left + 3, y: bottom))
+        path.addLine(to: .init(x: right - radius, y: bottom))
+        path.addCurve(
+            to: .init(x: right, y: bottom - radius), control1: .init(x: right - 3, y: bottom),
+            control2: .init(x: right, y: bottom - 3))
+        path.addLine(to: .init(x: right, y: lip))
+        path.addCurve(
+            to: .init(x: right + lip, y: 0), control1: .init(x: right, y: 3),
+            control2: .init(x: right + 3, y: 0))
+        path.closeSubpath()
+        backdrop.frame = stage.bounds
+        backdrop.path = path
+        backdrop.fillColor = NSColor.black.cgColor
+        backdrop.shadowPath = path
+        backdrop.shadowOpacity = sampleMode ? 0 : 0.32
     }
 
     private func updateGroups(_ model: Island, time: Double, force: Bool) {

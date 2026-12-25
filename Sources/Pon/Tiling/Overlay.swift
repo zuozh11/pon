@@ -235,7 +235,8 @@ final class Overlay: NSPanel {
         if !isVisible { orderFrontRegardless() }
     }
 
-    func showIsland(_ rect: CGRect) {
+    func showIsland(_ shelf: DragShelf) {
+        let rect = shelf.visible ? shelf.frame : shelf.compact
         guard target != rect else { return }
         let dest = flip(rect)
         let fresh = target == nil && (!isVisible || alphaValue < 0.02) || abs(displayedFrame.midX - dest.midX) > 1
@@ -244,7 +245,7 @@ final class Overlay: NSPanel {
             alphaValue = 0
             orderFrontRegardless()
         }
-        let kind: Transition = rect.width > 210 ? .expand : (fresh ? .appear : .fold)
+        let kind: Transition = shelf.visible ? .expand : (fresh ? .appear : .fold)
         target = rect
         animate(kind, to: dest, opacity: 1)
     }
@@ -612,12 +613,12 @@ final class HUD {
             if shelf.visible {
                 if picker.model == nil {
                     picker.model = shelf.island
-                } else if opening && island.displayedFrame.width <= 210 {
+                } else if opening && island.displayedFrame.width <= shelf.compact.width {
                     picker.beginPresentation()
                 }
             }
             picker.selection = h.index
-            island.showIsland(shelf.visible ? shelf.frame : shelf.compact)
+            island.showIsland(shelf)
         } else {
             island.hide()
         }
