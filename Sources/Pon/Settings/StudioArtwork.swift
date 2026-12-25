@@ -147,15 +147,13 @@ struct StudioArtwork: View {
 
     @ViewBuilder private func decorations(_ item: StudioScene.Window, caption: Bool) -> some View {
         let rect = item.frame
-        let current = scene.focused == item.id
-        let previous: MiniWindow.Kind = scene.focused == .gallery ? .writing : .gallery
-        if options.originGlow && (current || item.id == previous) {
-            let frames = MissionMarks.origin(on: rect, in: bounds, avoiding: [])
+        if options.tabCorners && item.id != scene.selected && item.id == scene.adjacentSelection(backward: false) {
+            let frames = MissionMarks.corners(on: rect, in: bounds, avoiding: [])
             ForEach(MissionMarks.Corner.allCases, id: \.self) { corner in
                 if let frame = frames[corner] {
                     Path(corner.path(in: frame))
                         .stroke(
-                            current ? accent : Color(nsColor: MissionMarks.previousColor),
+                            Color(nsColor: MissionMarks.cornerColor),
                             lineWidth: MissionMarks.Corner.stroke)
                 }
             }

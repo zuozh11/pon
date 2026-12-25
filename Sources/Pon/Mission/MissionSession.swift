@@ -75,10 +75,34 @@ final class MissionSession {
         moved = false
     }
 
+    private(set) var nextTab: WindowTarget?
+
+    private func navigationOrder(_ candidates: [OverviewItem]) -> [OverviewItem] {
+        let lookup = Dictionary(
+            candidates.map { ($0.target.number, $0) }, uniquingKeysWith: { first, _ in first })
+        return MissionGeometry.ordered(candidates.map(\.tile)).compactMap { lookup[$0.id] }
+    }
+
+    func point(at point: CGPoint, in snapshot: OverviewSnapshot, candidates: [OverviewItem], preview: Bool) {
+        nextTab = nil
+        let items = preview ? navigationOrder(candidates) : candidates
+        guard let pointer = snapshot.pointer(point, in: items) else {
+            target = nil
+            return
+        }
+        target = pointer.hit ? items[pointer.index].target : nil
+        // Tab advances from a hit, but starts on the nearest tile when pointing into a gap.
+        if preview {
+            let next = items[(pointer.index + (pointer.hit ? 1 : 0)) % items.count].target
+            if next != target { nextTab = next }
+        }
+    }
+
     func select(
         in snapshot: OverviewSnapshot, candidates: [OverviewItem],
         now: CFTimeInterval, options: Preferences
     ) -> CGPoint? {
+        nextTab = nil
         let tiles = candidates.map(\.tile)
         let ids = Set(candidates.map(\.target))
         if !ordered.isEmpty,
@@ -100,9 +124,7 @@ final class MissionSession {
             settleDeadline = now + options.openTimeout
         }
         if ordered.isEmpty || phase == .opening {
-            let lookup = Dictionary(
-                candidates.map { ($0.target.number, $0) }, uniquingKeysWith: { first, _ in first })
-            let sorted = MissionGeometry.ordered(tiles).compactMap { lookup[$0.id] }
+            let sorted = navigationOrder(candidates)
             ordered = sorted.map(\.target)
             if let direction = resumeDirection, let pointer = snapshot.pointer(originalPoint, in: sorted) {
                 base = pointer.index
@@ -133,6 +155,16 @@ final class MissionSession {
         }
         let chosen = ordered[index]
         target = chosen
+        if options.tabCorners {
+            // Keep the frozen cycle and skip closed windows just as selection recovery does.
+            for step in 1..<ordered.count {
+                let next = ordered[(index + step) % ordered.count]
+                if ids.contains(next) {
+                    nextTab = next
+                    break
+                }
+            }
+        }
         guard !gesture.released, let target = snapshot.item(chosen),
             selectionChanged || (phase == .navigating && arrived(target, in: snapshot, now: now)),
             let point = MissionGeometry.exposedPoint(for: target.tile, among: tiles)

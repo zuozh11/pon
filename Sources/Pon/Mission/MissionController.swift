@@ -620,10 +620,8 @@ final class MissionController {
                 guard candidates.contains(where: { $0.target == run.target }) else {
                     return finish(L10n.text("app.mission.canceled"), dropQueue: true)
                 }
-            } else if let position = snapshot.pointer(MainLoop.pointer, in: candidates), position.hit {
-                run.target = candidates[position.index].target
             } else {
-                run.target = nil
+                run.point(at: MainLoop.pointer, in: snapshot, candidates: candidates, preview: options.tabCorners)
             }
         } else {
             if let point = run.select(in: snapshot, candidates: candidates, now: now, options: options) {
@@ -685,17 +683,17 @@ final class MissionController {
         let stable = snapshot.sameGeometry(as: actions.recent)
         actions.update(snapshot)
         var entries: [CGDirectDisplayID: ScreenHistory.Entry] = [:]
-        var selection: WindowTarget?
+        var selection, nextTab: WindowTarget?
         var navigation: (display: CGDirectDisplayID, external: Bool)?
         var waiting = false
         if let run, !run.gesture.released, !run.gesture.cancelled {
-            let source = snapshot.item(run.source)
+            nextTab = run.nextTab
             let target = snapshot.item(run.target)
             // Wallpaper can follow live frames while the keyboard HUD waits for landing.
             if !run.presented, !run.mouse, !run.selectionChanged, CACurrentMediaTime() < run.landing {
                 waiting =
                     (options.blueSelection && target?.landed == false)
-                    || (options.originGlow && source?.landed == false)
+                    || (options.tabCorners && snapshot.item(nextTab)?.landed == false)
             }
             if !waiting, !snapshot.items.isEmpty { run.presented = true }
             entries = run.entries
@@ -703,7 +701,8 @@ final class MissionController {
             if !waiting { navigation = (run.display, run.gesture.external) }
         }
         hud.render(
-            snapshot, sameGeometry: stable, entries: entries, selection: selection, navigation: navigation,
+            snapshot, sameGeometry: stable, entries: entries, selection: selection, nextTab: nextTab,
+            navigation: navigation,
             cross: actions.cross?.target, options: options, wallpaperOnly: waiting)
     }
 

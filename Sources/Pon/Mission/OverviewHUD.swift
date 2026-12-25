@@ -7,7 +7,7 @@ final class OverviewHUD {
     // Keep only the remaining visual inputs here, never a second AX tree.
     private struct Layout: Equatable {
         let entries: [CGDirectDisplayID: ScreenHistory.Entry]
-        let selection, cross: WindowTarget?
+        let selection, nextTab, cross: WindowTarget?
         let display: CGDirectDisplayID?
         let external: Bool?
         let options: Preferences
@@ -83,7 +83,7 @@ final class OverviewHUD {
 
     func render(
         _ snapshot: OverviewSnapshot, sameGeometry: Bool, entries: [CGDirectDisplayID: ScreenHistory.Entry],
-        selection: WindowTarget?, navigation: (display: CGDirectDisplayID, external: Bool)?,
+        selection: WindowTarget?, nextTab: WindowTarget?, navigation: (display: CGDirectDisplayID, external: Bool)?,
         cross: WindowTarget?, options: Preferences, wallpaperOnly: Bool
     ) {
         let backdrop = options.depthStrength > 0 ? self.backdrop : nil
@@ -100,7 +100,7 @@ final class OverviewHUD {
         let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let pointer = backdrop.map { _ in MainLoop.pointer }
         let next = Layout(
-            entries: entries, selection: selection, cross: cross, display: navigation?.display,
+            entries: entries, selection: selection, nextTab: nextTab, cross: cross, display: navigation?.display,
             external: navigation?.external, options: options, motion: motion, dark: dark,
             wallpaperOnly: wallpaperOnly, backdropRevision: backdrop?.revision, pointer: pointer)
         if sameGeometry && next == layout { return }
@@ -120,9 +120,6 @@ final class OverviewHUD {
 
         for screen in screens {
             let id = screen.displayID
-            let origin = entries[id]?.current
-            let previousWindow = MissionMarks.previousWindow(
-                defaultTarget: entries[id]?.recent.first, source: origin)
             let area = flip(screen.frame)
             let items = snapshot.items.filter { $0.display == id }
             // A flipped content view keeps every coordinate in Quartz points.
@@ -166,15 +163,11 @@ final class OverviewHUD {
                         progress: progress)
                 }
             }
-            if !wallpaperOnly, options.originGlow {
-                // The close button sits above both sets of corners.
-                for item in items where item.target == origin || item.target == previousWindow {
-                    let color = item.target == origin ? options.tint.color : MissionMarks.previousColor
-                    let corners = MissionMarks.origin(
-                        on: local(item), in: screenBounds, avoiding: obstacles(for: item.target, avoidClose: false))
-                    for (corner, frame) in corners {
-                        marks[.corner(item.target, corner)] = Mark(frame: frame, art: .corner(corner, color))
-                    }
+            if !wallpaperOnly, options.tabCorners, let item = items.first(where: { $0.target == nextTab }) {
+                let corners = MissionMarks.corners(
+                    on: local(item), in: screenBounds, avoiding: obstacles(for: item.target, avoidClose: false))
+                for (corner, frame) in corners {
+                    marks[.corner(item.target, corner)] = Mark(frame: frame, art: .corner(corner))
                 }
             }
             if !wallpaperOnly, options.blueSelection, let selected {
@@ -233,12 +226,7 @@ final class OverviewHUD {
 }
 
 enum MissionMarks {
-    static let previousColor = NSColor(srgbRed: 0.78, green: 0.86, blue: 0.94, alpha: 0.74)
-
-    static func previousWindow(defaultTarget: WindowTarget?, source: WindowTarget?) -> WindowTarget? {
-        guard let source, defaultTarget != source else { return nil }
-        return defaultTarget
-    }
+    static let cornerColor = NSColor(srgbRed: 0.78, green: 0.86, blue: 0.94, alpha: 0.74)
 
     enum Corner: CaseIterable {
         case topLeft, topRight, bottomLeft, bottomRight
@@ -265,7 +253,7 @@ enum MissionMarks {
     }
 
     // Four small backing layers keep the centre transparent even on large Retina displays.
-    static func origin(on tile: CGRect, in screen: CGRect, avoiding covers: [CGRect]) -> [Corner: CGRect] {
+    static func corners(on tile: CGRect, in screen: CGRect, avoiding covers: [CGRect]) -> [Corner: CGRect] {
         let outer = tile.insetBy(dx: -Corner.outset, dy: -Corner.outset)
         let side = min(32, min(outer.width, outer.height) / 3)
         guard side >= 10 else { return [:] }
@@ -330,7 +318,7 @@ private struct Mark: Equatable {
     var progress: CGFloat = 1
 
     enum Art: Equatable {
-        case corner(MissionMarks.Corner, NSColor)
+        case corner(MissionMarks.Corner)
         case selection([CGRect])
         case wallpaper(CGImage, CGRect, CGFloat, [CGRect])
         case caption(NSImage?, String)
@@ -567,8 +555,8 @@ private final class MarkView: NSView {
         switch mark.art {
         case .hint: break  // Shared keyboard guide, hosted as a subview.
         case .wallpaper: break  // Composited by updateLayer().
-        case .corner(let corner, let color):
-            context.setStrokeColor(color.cgColor)
+        case .corner(let corner):
+            context.setStrokeColor(MissionMarks.cornerColor.cgColor)
             context.setLineWidth(MissionMarks.Corner.stroke)
             context.addPath(corner.path(in: bounds))
             context.strokePath()
@@ -620,26 +608,3 @@ private final class MarkView: NSView {
         icon.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     }
 }
-
-#if DEBUG || PON_LAB
-    extension OverviewHUD {
-        static func sample(in frame: CGRect, origin: Bool) {
-            guard let context = NSGraphicsContext.current?.cgContext else { return }
-            let color = origin ? Tint.pon.color : MissionMarks.previousColor
-            var marks = MissionMarks.origin(on: frame, in: .infinite, avoiding: []).map {
-                Mark(frame: $0.value, art: .corner($0.key, color))
-            }
-            if !origin { marks.insert(Mark(frame: frame, art: .selection([])), at: 0) }
-            for mark in marks {
-                let view = MarkView()
-                view.update(mark)
-                context.saveGState()
-                context.translateBy(x: mark.frame.minX, y: mark.frame.minY)
-                context.beginTransparencyLayer(auxiliaryInfo: nil)
-                view.draw(view.bounds)
-                context.endTransparencyLayer()
-                context.restoreGState()
-            }
-        }
-    }
-#endif

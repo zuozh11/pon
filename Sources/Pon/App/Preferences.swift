@@ -80,7 +80,7 @@ struct Preferences: Equatable, Codable {
     var reverseKeyCode: UInt16 { 50 }
     var appIcons = true
     var depthStrength = 1.0
-    var originGlow = false
+    var tabCorners = true
     var blueSelection = true
     var closeControls = true
     var closeShortcut = true
@@ -158,7 +158,7 @@ struct Preferences: Equatable, Codable {
             var result = try? JSONDecoder().decode(Preferences.self, from: merged)
         else { return base }
         // Before the slider, only navigation sessions ever created a backdrop.
-        if saved["depthStrength"] == nil && !result.hasOverview && !result.originGlow && !result.blueSelection {
+        if saved["depthStrength"] == nil && !result.hasOverview && saved["originGlow"] as? Bool != true && !result.blueSelection {
             result.depthStrength = 0
         }
         result.normalize()

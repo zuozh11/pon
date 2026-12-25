@@ -148,7 +148,7 @@ struct MiniDesktop: View {
         .onChange(of: options.smartFocus) { _ in
             if pane == .mission && interactive { showOverview(false) }
         }
-        .onChange(of: [options.commandTab, options.appIcons, options.originGlow, options.blueSelection]) { _ in
+        .onChange(of: [options.commandTab, options.appIcons, options.tabCorners, options.blueSelection]) { _ in
             if pane == .mission && interactive { showOverview(true) }
         }
         .onChange(of: options.depthStrength) { _ in

@@ -178,7 +178,8 @@ struct WindowDemo {
         case .edges, .island: scene.keys
         case .keys, .grid, .center: t < 0.94 ? options.studioKeycaps : []
         case .quick: (0.08...0.21).contains(t) || (0.58...0.71).contains(t) ? ["⌘", "Tab"] : []
-        case .icons, .corners, .highlight, .depth: t < 0.22 ? ["F3"] : []
+        case .corners: t < 0.22 ? ["F3"] : (0.55...0.68).contains(t) ? ["Tab"] : []
+        case .icons, .highlight, .depth: t < 0.22 ? ["F3"] : []
         case .commandTab: t < 0.18 ? ["⌘", "Tab"] : t < 0.85 ? ["⌘"] : []
         case .close, .quit: (0.49...0.68).contains(t) ? ["⌘", topic == .close ? "W" : "Q"] : []
         default: []
@@ -254,12 +255,13 @@ struct WindowDemo {
         case .commandTab, .icons, .corners, .highlight, .depth:
             sample.commandTab = true
             if topic == .icons { sample.appIcons = true }
-            if topic == .corners { sample.originGlow = true }
+            if topic == .corners { sample.tabCorners = true }
             if topic == .highlight { sample.blueSelection = true }
             if topic == .depth {
                 sample.depthStrength = ease(0.2, 0.5) - (1 - options.depthStrength) * ease(0.66, 0.94)
             }
             state.presentOverview(ease(0, 0.42))
+            if topic == .corners && t >= 0.55 { state.cycleSelection(backward: false) }
             if topic == .highlight || topic == .commandTab {
                 let x = 110 + 418 * ease(0.38, 0.85)
                 state.pointer = CGPoint(x: x, y: 110)

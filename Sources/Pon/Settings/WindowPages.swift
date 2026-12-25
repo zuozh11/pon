@@ -181,7 +181,7 @@ struct WindowPage: View {
                 Rule()
                 OptionRow(
                     L10n.text("gestures.mission.glow"), L10n.text("gestures.demo.corners"),
-                    demo: demo(.corners), $settings.options.originGlow)
+                    demo: demo(.corners), $settings.options.tabCorners)
                 Rule()
                 OptionRow(
                     L10n.text("gestures.mission.highlight"), L10n.text("gestures.demo.highlight"),
