@@ -48,8 +48,8 @@ struct GripFootprint: Equatable {
 
     func contains(_ p: CGPoint) -> Bool { frame.contains(p) }
 
-    // Reach one point into each native resize edge without extending along the seam.
-    static let edgeOverlap: CGFloat = 1
+    // Reach three points into each native resize edge without extending along the seam.
+    static let edgeOverlap: CGFloat = 3
 
     static func padded(_ opening: CGRect, vertical: Bool) -> CGRect {
         opening.insetBy(dx: vertical ? -edgeOverlap : 0, dy: vertical ? 0 : -edgeOverlap)
