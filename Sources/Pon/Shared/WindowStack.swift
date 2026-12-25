@@ -169,27 +169,30 @@ enum WindowStack {
 
     @MainActor static func blockingFrames(
         _ layers: [WindowTarget.Floating], windows: [Surface],
-        clipped: [WindowTarget: CGRect] = [:], point: CGPoint? = nil
+        clipped: [WindowTarget: CGRect] = [:], point: CGPoint? = nil,
+        forSwap: Bool = false
     ) -> [CGRect] {
         guard !layers.isEmpty else { return [] }
         return blockingLayers(
             layers, screens: NSScreen.screens.map { flip($0.frame) },
-            windows: windows, clipped: clipped, point: point, systemOwner: systemOwner,
+            windows: windows, clipped: clipped, point: point, forSwap: forSwap, systemOwner: systemOwner,
             hit: { CGWindowID(exactly: top(at: $0)) }
         ).map(\.frame)
     }
 
-    // A display-sized Dock-level surface can be present even when the
-    // system is routing clicks to the ordinary windows below. Keep every
-    // other floating row, including smaller windows from the same owner.
+    // Screen-sized recording overlays may pass clicks through to the dragged
+    // window. Only swap can use that press as proof. Smaller panels still block.
     static func blockingLayers(
         _ layers: [WindowTarget.Floating], screens: [CGRect], windows: [Surface],
-        clipped: [WindowTarget: CGRect], point: CGPoint?,
+        clipped: [WindowTarget: CGRect], point: CGPoint?, forSwap: Bool = false,
         systemOwner: (WindowTarget) -> Bool, hit: (CGPoint) -> CGWindowID?
     ) -> [WindowTarget.Floating] {
         layers.compactMap { layer in
-            guard layer.level == Int(CGWindowLevelForKey(.dockWindow)), screens.contains(layer.frame),
-                systemOwner(layer.target)
+            guard screens.contains(layer.frame) else { return layer }
+            let onPressDisplay = forSwap && point.map { layer.frame.contains($0) } == true
+            guard
+                onPressDisplay
+                    || (layer.level == Int(CGWindowLevelForKey(.dockWindow)) && systemOwner(layer.target))
             else { return layer }
             func visible(_ item: Surface) -> CGRect { clipped[item.target] ?? item.frame }
             let probe: CGPoint

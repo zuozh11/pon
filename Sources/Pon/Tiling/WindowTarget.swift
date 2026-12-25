@@ -79,7 +79,9 @@ struct WindowSwap {
                 }
             }
         }
-        let covers = WindowStack.blockingFrames(layers, windows: windows, clipped: clipped, point: point)
+        let covers = WindowStack.blockingFrames(
+            layers, windows: windows, clipped: clipped, point: point, forSwap: true
+        )
         return (windows, covers, clipped)
     }
 
