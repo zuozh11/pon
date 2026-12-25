@@ -19,7 +19,7 @@
 
 macOS 26 起，设置页开关和滑杆沿用系统交互，操作按钮、侧栏与演示控制条用 [Design.swift](../Sources/Pon/Settings/Design.swift) 的原生玻璃，选窗面板、快捷键提示与操作反馈用 [PanelMaterial.swift](../Sources/Pon/Shared/PanelMaterial.swift)。旧系统回退到系统材质。缩略图卡片保留在面板根视图下，方便按窗口编号更新。灵动岛沿屏幕顶边展开，黑色外壳与布局格共享缩放坐标。内屏通过刘海左右可用区域与安全高度确定收起尺寸，外接无刘海屏沿用顶边入口。分屏预览用低不透明度的系统玻璃，玻璃、轮廓和[落点小地图](../Sources/Pon/Tiling/LandingMap.swift)共用一组弹簧采样。小地图按屏幕或联动区域内的实际目标矩形绘制，避开顶部托盘，空间不足时隐藏。
 
-复看玻璃时在桌面空闲后使用签名的 Debug 应用，传入 `--gallery <目录> --capture-own-windows --compact`。确认已有录屏权限，只检查自建窗口。离屏缓存无法完整呈现系统合成的玻璃。
+复看玻璃时直接使用签名的 Debug 应用，传入 `--gallery <目录> --capture-own-windows --compact`。确认已有录屏权限，只检查自建窗口。离屏缓存无法完整呈现系统合成的玻璃。
 
 ## 从改动找到入口
 
