@@ -403,7 +403,13 @@ final class EventHub {
         }
         guard isStarted && settings.running else { return true }
         if type == .flagsChanged {
-            if mission.watchingPair { mission.cancelPair() }
+            // Mission Control can reset flags while dismissing a native drag.
+            // Only a new modifier chord interrupts the pending placement.
+            if mission.watchingPair,
+                !flags.intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift]).isEmpty
+            {
+                mission.cancelPair()
+            }
             dragChordDown = settings.options.matchesDrag(flags)
             if dragChordDown || !flags.intersection([.maskCommand, .maskControl]).isEmpty {
                 smartFocus.input.cancel(at: event.location)

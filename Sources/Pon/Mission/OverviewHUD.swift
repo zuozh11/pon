@@ -170,6 +170,17 @@ final class OverviewHUD {
                 if let side = highlight.side {
                     frame.size.width /= 2
                     if side == .right { frame.origin.x += frame.width }
+                    // The native drag surface stays above even the highest panel.
+                    // Keep the chosen edge visible when it hides the target half.
+                    if let cover = highlight.cover {
+                        var rim = cover.offsetBy(dx: -area.minX, dy: -area.minY)
+                        let overlap = frame.intersection(rim)
+                        if overlap.width * overlap.height > frame.width * frame.height * 0.75 {
+                            rim.size.width /= 2
+                            if side == .right { rim.origin.x += rim.width }
+                            marks[.pairEdge] = Mark(frame: rim.insetBy(dx: -4, dy: -4), art: .pair(weak: false))
+                        }
+                    }
                 }
                 marks[.pair] = Mark(frame: frame, art: .pair(weak: highlight.side == nil))
             }
@@ -254,14 +265,14 @@ enum MissionMarks {
 }
 
 private enum Slot: Hashable {
-    case selection, pair
+    case selection, pair, pairEdge
     case wallpaper(WindowTarget)
     case badge(WindowTarget)
     case caption, cross, hint
 
     var depth: CGFloat {
         switch self {
-        case .pair: 1
+        case .pair, .pairEdge: 1
         case .selection: 0.5
         case .wallpaper: 0
         case .badge: 2
@@ -401,7 +412,7 @@ private final class OverviewPanel: NSPanel {
             contentView?.addSubview(view)
             views[slot] = view
             view.layer?.zPosition = slot.depth
-            if motion && slot != .pair {
+            if motion && slot != .pair && slot != .pairEdge {
                 view.layer?.opacity = 0
                 appearing.append(view)
             } else if case .wallpaper(_, _, let weight, _) = mark.art {
