@@ -66,6 +66,29 @@ final class ExchangeBadge: NSView {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
+    // The opaque outer path preserves the exposed portion. Only the hole
+    // shows the distance-driven alpha, with no time-based interpolation.
+    private let visibilityMask = CAShapeLayer()
+
+    func reveal(_ reveal: SwapOffers.Reveal?) {
+        guard let layer else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        guard let reveal, reveal.opacity < 1 else {
+            layer.mask = nil
+            return
+        }
+        let path = CGMutablePath()
+        path.addRect(bounds)
+        path.addRect(reveal.covered)
+        visibilityMask.frame = bounds
+        visibilityMask.fillRule = .evenOdd
+        visibilityMask.path = path
+        visibilityMask.backgroundColor = NSColor.white.withAlphaComponent(reveal.opacity).cgColor
+        if layer.mask !== visibilityMask { layer.mask = visibilityMask }
+    }
+
     func highlight(_ value: Bool, armed: Bool = true, animated: @autoclosure () -> Bool) {
         // Dwell completion changes the action label without starting a second animation.
         if ready != (value && armed) {

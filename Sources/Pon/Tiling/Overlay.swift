@@ -144,20 +144,7 @@ final class Overlay: NSPanel {
         displayFrame(flip(rect))
         alphaValue = 1
         layer?.removeAnimation(forKey: "visibility")
-        layer?.removeAnimation(forKey: "pop")
         if let layer, animateChanges, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            let spring = CASpringAnimation(keyPath: "transform")
-            spring.mass = 1
-            spring.stiffness = 540
-            spring.damping = 35
-            let dx = (0.5 - layer.anchorPoint.x) * layer.bounds.width * 0.015
-            let dy = (0.5 - layer.anchorPoint.y) * layer.bounds.height * 0.015
-            let start = CATransform3DScale(CATransform3DMakeTranslation(dx, dy, 0), 0.985, 0.985, 1)
-            spring.fromValue = NSValue(caTransform3D: visible?.transform ?? start)
-            spring.toValue = NSValue(caTransform3D: CATransform3DIdentity)
-            spring.initialVelocity = interrupted ? 0 : 48
-            spring.duration = 0.34
-            layer.add(spring, forKey: "pop")
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = opacity
             fade.toValue = 1
@@ -516,7 +503,7 @@ final class HUD {
     private let originPreview = Overlay(LandingSurface(origin: true), level: NSWindow.Level.floating.rawValue)
     private var invitations: [WindowTarget: Overlay] = [:]
     private var icons: [pid_t: CGImage] = [:]
-    private var raised: WindowTarget?
+    private var revealed: [WindowTarget: SwapOffers.Reveal] = [:]
     private var highlighted: WindowTarget?
     private var visibleCount = 0
 
@@ -531,13 +518,18 @@ final class HUD {
 
     func showInvitations(
         _ boxes: [WindowSwap.Invitation], source: WindowTarget?,
-        raised next: WindowTarget?, over target: WindowTarget?, armed: Bool
+        reveals: [WindowTarget: SwapOffers.Reveal], over target: WindowTarget?, armed: Bool
     ) {
-        if raised != next, let raised, let panel = invitations[raised], let source {
-            panel.level = .normal
-            panel.order(.below, relativeTo: Int(source.number))
+        if let source {
+            for key in revealed.keys where reveals[key] == nil {
+                guard let panel = invitations[key] else { continue }
+                panel.level = .normal
+                panel.order(.below, relativeTo: Int(source.number))
+                (panel.contentView as? ExchangeBadge)?.reveal(nil)
+            }
         }
-        raised = next
+        let previous = revealed
+        revealed = reveals
         if boxes.isEmpty || source == nil {
             guard visibleCount != 0 else { return }
             if let highlighted, let badge = invitations[highlighted]?.contentView as? ExchangeBadge {
@@ -569,10 +561,13 @@ final class HUD {
             panel.pop(box.zone.swapCanvas, below: source.number)
         }
         visibleCount = boxes.count
-        if let next, let panel = invitations[next], panel.level == .normal {
-            // Stay above both landing previews without moving the hit area.
-            panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
-            panel.orderFront(nil)
+        for (key, reveal) in reveals where previous[key] != reveal {
+            guard let panel = invitations[key] else { continue }
+            (panel.contentView as? ExchangeBadge)?.reveal(reveal)
+            if panel.level == .normal {
+                panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+                panel.orderFront(nil)
+            }
         }
         if highlighted != target, let highlighted {
             (invitations[highlighted]?.contentView as? ExchangeBadge)?.highlight(false, animated: options.motion)
@@ -600,7 +595,7 @@ final class HUD {
         } else {
             for panel in invitations.values { panel.clear() }
         }
-        raised = nil
+        revealed.removeAll()
         highlighted = nil
         visibleCount = 0
         invitations.removeAll()

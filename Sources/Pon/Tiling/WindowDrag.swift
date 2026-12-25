@@ -66,6 +66,11 @@ final class WindowDrag {
     var undoStep: LayoutHistory.Step?
     var verifiedHelper: WindowTarget? { didSet { neighbors = nil } }
     var point: CGPoint
+    var restoredSize: CGSize?
+    var movingFrame: CGRect {
+        if window.target?.isSettings == true, let frame = window.frame { return frame }
+        return start.restored(size: restoredSize ?? start.size, press: press, location: point, titleBar: !controlled)
+    }
     var bypass = false
     var deadline: TimeInterval? { preview.landing.deadline }
     var hover: Hover { preview.hover }

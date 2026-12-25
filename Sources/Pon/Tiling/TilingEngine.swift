@@ -378,6 +378,7 @@ final class TilingEngine {
         drag.confirm(options: options)
         prepareUndo(drag)
         if options.restoreOnDrag, let slot = placement.slot(drag.window, at: drag.start) {
+            drag.restoredSize = slot.original.size
             let rect = drag.start.restored(size: slot.original.size, press: drag.press, location: p, titleBar: true)
             drag.window.apply(rect)
         }
@@ -402,6 +403,7 @@ final class TilingEngine {
         if atPress != nil { prepareUndo(drag) }
         move = drag
         if options.restoreOnDrag, let slot = placement.slot(window, at: drag.start) {
+            drag.restoredSize = slot.original.size
             driver.unsnap(
                 to: drag.start.restored(
                     size: slot.original.size, press: drag.press,
@@ -528,7 +530,8 @@ final class TilingEngine {
         let state =
             offer
             ? SwapOffers.Offer(
-                count: drag.offers.ready.count, raised: drag.offers.raised(at: drag.point),
+                count: drag.offers.ready.count,
+                reveals: drag.offers.reveals(at: drag.point, source: drag.movingFrame),
                 hovered: exchange?.target,
                 armed: exchange != nil && drag.preview.landing.armed, compact: drag.shelf?.compact) : nil
         if let state, drag.offers.drawn == state { return }
@@ -536,7 +539,7 @@ final class TilingEngine {
         drag.offers.drawn = state
         hud.showInvitations(
             offer ? drag.offers.ready : [], source: drag.offers.swap?.source.target,
-            raised: state?.raised, over: state?.hovered, armed: state?.armed == true)
+            reveals: state?.reveals ?? [:], over: state?.hovered, armed: state?.armed == true)
         hud.draw(
             drag.hover, area: drag.tilingArea, cursor: drag.point,
             source: drag.offers.swap?.source, swap: exchange, shelf: drag.shelf)

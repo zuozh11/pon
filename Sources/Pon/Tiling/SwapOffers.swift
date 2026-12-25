@@ -3,9 +3,28 @@ import PonLayout
 
 @MainActor
 final class SwapOffers {
+    struct Reveal: Equatable {
+        let covered: CGRect
+        let opacity: CGFloat
+
+        init?(zone: CGRect, pointer: CGPoint, source: CGRect) {
+            let distance = zone.swapDistance(to: pointer)
+            guard distance < 120 else { return nil }
+            let canvas = zone.swapCanvas
+            let overlap = canvas.intersection(source)
+            guard !overlap.isNull else { return nil }
+            let t = min(1, (120 - distance) / 80)
+            opacity = t * t * (3 - 2 * t)
+            // The badge layer uses a bottom-left origin, unlike the drag coordinates.
+            covered = CGRect(
+                x: overlap.minX - canvas.minX, y: canvas.maxY - overlap.maxY,
+                width: overlap.width, height: overlap.height)
+        }
+    }
+
     struct Offer: Equatable {
         let count: Int
-        let raised: WindowTarget?
+        let reveals: [WindowTarget: Reveal]
         let hovered: WindowTarget?
         let armed: Bool
         let compact: CGRect?
@@ -25,22 +44,14 @@ final class SwapOffers {
         return item.target
     }
 
-    // Keep the current badge through the outer band, but never obscure a direct hit.
-    func raised(at point: CGPoint) -> WindowTarget? {
-        var nearest: WindowTarget?
-        var best = CGFloat.infinity
-        var retained: WindowTarget?
+    func reveals(at point: CGPoint, source: CGRect) -> [WindowTarget: Reveal] {
+        var result: [WindowTarget: Reveal] = [:]
         for box in ready {
-            let target = box.item.target
-            if box.zone.swapContains(point) { return target }
-            let distance = box.zone.swapDistance(to: point)
-            if target == drawn?.raised, distance <= 90 { retained = target }
-            if distance <= 60, distance < best {
-                nearest = target
-                best = distance
+            if let reveal = Reveal(zone: box.zone, pointer: point, source: source) {
+                result[box.item.target] = reveal
             }
         }
-        return retained ?? nearest
+        return result
     }
 
     func verify(controlled: Bool, helper: WindowTarget?, changed: @escaping ([WindowSwap.Invitation]) -> Void) {
