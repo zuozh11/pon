@@ -32,6 +32,27 @@ enum UI {
     static let canvas = Color(nsColor: .windowBackgroundColor)
 }
 
+struct PonWordmark: View {
+    @Environment(\.colorScheme) private var scheme
+    let height: CGFloat
+
+    private static let light = load("Wordmark")
+    private static let dark = load("WordmarkDark")
+
+    private static func load(_ name: String) -> NSImage? {
+        Bundle.main.url(forResource: name, withExtension: "svg").flatMap { NSImage(contentsOf: $0) }
+    }
+
+    var body: some View {
+        if let image = scheme == .dark ? Self.dark : Self.light {
+            Image(nsImage: image).resizable().scaledToFit().frame(height: height)
+                .accessibilityLabel(Text(L10n.brand))
+        } else {
+            Text(L10n.brand).font(.system(size: height, weight: .bold, design: .rounded))
+        }
+    }
+}
+
 extension NSColor {
     static let ponYellow = NSColor(srgbRed: 1, green: 0.82, blue: 0.17, alpha: 1)
 }

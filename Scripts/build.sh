@@ -54,7 +54,7 @@ cp LICENSE "$candidate/Contents/Resources/Pon!-LICENSE.txt"
 cp Resources/*LICENSE* "$candidate/Contents/Resources/"
 cp -R Sources/Pon/Localization/*.lproj "$candidate/Contents/Resources/"
 # Icon Composer supplies the system icon. In-app artwork uses the transparent double-window mark.
-cp Resources/{BrandMark.png,MenuBar.svg,GitHub.svg} "$candidate/Contents/Resources/"
+cp Resources/{BrandMark.png,Wordmark.svg,WordmarkDark.svg,MenuBar.svg,GitHub.svg} "$candidate/Contents/Resources/"
 if xcrun -f actool >/dev/null 2>&1 && [[ "$(xcodebuild -version | awk '/^Xcode / {print int($2)}')" -ge 26 ]]; then
     xcrun actool "$PWD/Resources/AppIcon.icon" --compile "$candidate/Contents/Resources" \
         --app-icon AppIcon --platform macosx --target-device mac --minimum-deployment-target 13.0 \

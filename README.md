@@ -1,8 +1,13 @@
 <a name="pull"></a>
 
-# Pon! · 自由拖放、智能平铺、调度中心 Plus
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Documentation/Media/PonDark.svg">
+    <img src="Documentation/Media/Pon.svg" width="236" alt="Pon!">
+  </picture>
+</h1>
 
-<img align="right" src="Resources/AppIcon.png" width="72" height="72" alt="Pon! 应用图标">
+**自由拖放、智能平铺、调度中心 Plus**
 
 Pon! 是一款原生 macOS 窗口管理工具。左边写游记，右边挑照片。想给文稿多留一点位置？把两扇窗口之间的白条往右一拖。
 

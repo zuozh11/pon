@@ -177,7 +177,7 @@ struct SetupGuide: View {
         ZStack {
             HStack(spacing: 5) {
                 Image(nsImage: UI.smallIcon).frame(width: 25, height: 25)
-                Text(L10n.brand).font(.system(size: 15, weight: .bold, design: .rounded))
+                PonWordmark(height: 17)
             }.accessibilityElement(children: .combine)
             HStack(spacing: 11) {
                 Spacer()

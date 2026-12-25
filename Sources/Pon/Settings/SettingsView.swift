@@ -143,8 +143,7 @@ struct SettingsView: View {
             HStack(spacing: 9) {
                 Image(nsImage: UI.sidebarIcon).frame(width: 49, height: 49)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(L10n.brand).font(.system(size: 21, weight: .bold, design: .rounded)).lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    PonWordmark(height: 24)
                     Text(L10n.text("settings.sidebar.subtitle")).font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
@@ -255,8 +254,8 @@ private struct AboutPage: View {
                         Image(nsImage: UI.aboutIcon)
                             .frame(width: 64, height: 64).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack(alignment: .firstTextBaseline, spacing: 9) {
-                                Text(L10n.brand).font(.system(size: 21, weight: .bold, design: .rounded))
+                            HStack(spacing: 9) {
+                                PonWordmark(height: 30)
                                 Text(L10n.text("settings.about.version", UI.version))
                                     .font(.callout).foregroundStyle(.secondary)
                             }
