@@ -42,12 +42,15 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     func show(_ pane: Pane = .general) {
+        // Request activation while the menu action still has user intent, before building the SwiftUI view.
+        if !NSApp.isActive { _ = NSRunningApplication.current.activate(options: []) }
         settings.refreshDesktop()
         navigation.pane = pane
         if window == nil { makeWindow() }
         guard let window else { return }
         window.appearance = settings.options.appearance.value
-        Self.bringToFront(window)
+        window.makeKeyAndOrderFront(nil)
+        if !NSApp.isActive { window.orderFrontRegardless() }
         updateVisibility()
         settings.syncLogin()
     }
