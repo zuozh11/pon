@@ -163,7 +163,9 @@ final class OverviewHUD {
                         progress: progress)
                 }
             }
-            if !wallpaperOnly, options.tabCorners, let item = items.first(where: { $0.target == nextTab }) {
+            if !wallpaperOnly, options.tabCorners, selected != nil,
+                let item = items.first(where: { $0.target == nextTab })
+            {
                 let corners = MissionMarks.corners(
                     on: local(item), in: screenBounds, avoiding: obstacles(for: item.target, avoidClose: false))
                 for (corner, frame) in corners {
@@ -233,20 +235,20 @@ enum MissionMarks {
 
         var left: Bool { self == .topLeft || self == .bottomLeft }
         var top: Bool { self == .topLeft || self == .topRight }
-        // Match the native rim's outer contour. Thicken the accent towards the tile only.
-        static let outset: CGFloat = 6.5
-        static let stroke: CGFloat = 6
-        private static let outerRadius: CGFloat = 18.5
+        static let color = NSColor.ponYellow.withAlphaComponent(0.68)
+        static let outset: CGFloat = 3.5
+        static let stroke: CGFloat = 2.5
 
         func path(in box: CGRect) -> CGPath {
-            let x = left ? box.minX + Self.stroke / 2 : box.maxX - Self.stroke / 2
-            let y = top ? box.minY + Self.stroke / 2 : box.maxY - Self.stroke / 2
-            let end = CGPoint(x: x, y: top ? box.maxY : box.minY)
+            let inset = box.insetBy(dx: Self.stroke / 2, dy: Self.stroke / 2)
+            let x = left ? inset.minX : inset.maxX
+            let y = top ? inset.minY : inset.maxY
+            let end = CGPoint(x: x, y: top ? inset.maxY : inset.minY)
             let path = CGMutablePath()
-            path.move(to: CGPoint(x: left ? box.maxX : box.minX, y: y))
+            path.move(to: CGPoint(x: left ? inset.maxX : inset.minX, y: y))
             path.addArc(
                 tangent1End: CGPoint(x: x, y: y), tangent2End: end,
-                radius: min(Self.outerRadius - Self.stroke / 2, box.width / 2))
+                radius: min(14, inset.width * 0.75))
             path.addLine(to: end)
             return path
         }
@@ -255,7 +257,7 @@ enum MissionMarks {
     // Four small backing layers keep the centre transparent even on large Retina displays.
     static func corners(on tile: CGRect, in screen: CGRect, avoiding covers: [CGRect]) -> [Corner: CGRect] {
         let outer = tile.insetBy(dx: -Corner.outset, dy: -Corner.outset)
-        let side = min(32, min(outer.width, outer.height) / 3)
+        let side = min(22, min(outer.width, outer.height) / 3)
         guard side >= 10 else { return [:] }
         var corners: [Corner: CGRect] = [:]
         for corner in Corner.allCases {
@@ -556,7 +558,8 @@ private final class MarkView: NSView {
         case .hint: break  // Shared keyboard guide, hosted as a subview.
         case .wallpaper: break  // Composited by updateLayer().
         case .corner(let corner):
-            context.setStrokeColor(NSColor.ponYellow.cgColor)
+            context.setStrokeColor(MissionMarks.Corner.color.cgColor)
+            context.setLineCap(.round)
             context.setLineWidth(MissionMarks.Corner.stroke)
             context.addPath(corner.path(in: bounds))
             context.strokePath()

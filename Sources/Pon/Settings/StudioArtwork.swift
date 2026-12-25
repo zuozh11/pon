@@ -149,7 +149,9 @@ struct StudioArtwork: View {
             ForEach(MissionMarks.Corner.allCases, id: \.self) { corner in
                 if let frame = frames[corner] {
                     Path(corner.path(in: frame))
-                        .stroke(UI.gold, lineWidth: MissionMarks.Corner.stroke)
+                        .stroke(
+                            Color(nsColor: MissionMarks.Corner.color),
+                            style: StrokeStyle(lineWidth: MissionMarks.Corner.stroke, lineCap: .round))
                 }
             }
         }

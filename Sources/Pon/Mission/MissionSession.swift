@@ -86,15 +86,13 @@ final class MissionSession {
     func point(at point: CGPoint, in snapshot: OverviewSnapshot, candidates: [OverviewItem], preview: Bool) {
         nextTab = nil
         let items = preview ? navigationOrder(candidates) : candidates
-        guard let pointer = snapshot.pointer(point, in: items) else {
+        guard let pointer = snapshot.pointer(point, in: items), pointer.hit else {
             target = nil
             return
         }
-        target = pointer.hit ? items[pointer.index].target : nil
-        // Tab advances from a hit, but starts on the nearest tile when pointing into a gap.
-        if preview {
-            let next = items[(pointer.index + (pointer.hit ? 1 : 0)) % items.count].target
-            if next != target { nextTab = next }
+        target = items[pointer.index].target
+        if preview && items.count > 1 {
+            nextTab = items[(pointer.index + 1) % items.count].target
         }
     }
 
