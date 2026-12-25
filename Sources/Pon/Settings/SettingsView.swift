@@ -350,6 +350,7 @@ private struct AboutPage: View {
                     }
                 }
             }
+            SwiftUI.Divider().frame(height: 16)
             Button {
                 showFeedback = true
             } label: {
@@ -361,6 +362,7 @@ private struct AboutPage: View {
                     if request == nil { request = .mail(events) }
                 }
             }
+            SwiftUI.Divider().frame(height: 16)
             Button {
                 let urls = [L10n.brand, "MissionTab", "CursorResize", "Sparkle", "Octicons"].compactMap {
                     Bundle.main.url(forResource: $0 + "-LICENSE", withExtension: "txt")
@@ -370,9 +372,8 @@ private struct AboutPage: View {
                 Label(L10n.text("settings.about.licenses"), systemImage: "doc.text")
             }
         }
-        .buttonStyle(AboutActionStyle())
-        .ponGlassGroup()
-        .padding(10)
+        .buttonStyle(AboutActionStyle(animated: settings.options.motion))
+        .padding(6)
     }
 
     // GitHub Primer Octicons, mark-github-16. See Octicons-LICENSE.txt.
@@ -381,16 +382,31 @@ private struct AboutPage: View {
 }
 
 private struct AboutActionStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var enabled
+    let animated: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .medium))
-            .lineLimit(1).minimumScaleFactor(0.88)
-            .foregroundStyle(.primary)
-            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 32)
-            .ponGlass(in: Capsule(), interactive: enabled)
-            .opacity(enabled ? (configuration.isPressed ? 0.68 : 1) : 0.4)
-            .contentShape(Capsule())
+        Item(label: configuration.label, pressed: configuration.isPressed, animated: animated)
+    }
+
+    private struct Item: View {
+        let label: ButtonStyleConfiguration.Label
+        let pressed: Bool
+        let animated: Bool
+        @State private var hovering = false
+
+        var body: some View {
+            label
+                .font(.system(size: 13, weight: .medium))
+                .lineLimit(1).minimumScaleFactor(0.88)
+                .foregroundStyle(.primary)
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 32)
+                .background(
+                    Color.primary.opacity(pressed ? 0.13 : hovering ? 0.065 : 0),
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                )
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+                .animation(animated ? .easeOut(duration: 0.1) : nil, value: hovering)
+        }
     }
 }
