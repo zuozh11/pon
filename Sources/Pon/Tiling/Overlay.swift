@@ -516,6 +516,7 @@ final class HUD {
     private let originPreview = Overlay(LandingSurface(origin: true), level: NSWindow.Level.floating.rawValue)
     private var invitations: [WindowTarget: Overlay] = [:]
     private var icons: [pid_t: CGImage] = [:]
+    private var raised: WindowTarget?
     private var highlighted: WindowTarget?
     private var visibleCount = 0
 
@@ -530,8 +531,13 @@ final class HUD {
 
     func showInvitations(
         _ boxes: [WindowSwap.Invitation], source: WindowTarget?,
-        over target: WindowTarget?, armed: Bool
+        raised next: WindowTarget?, over target: WindowTarget?, armed: Bool
     ) {
+        if raised != next, let raised, let panel = invitations[raised], let source {
+            panel.level = .normal
+            panel.order(.below, relativeTo: Int(source.number))
+        }
+        raised = next
         if boxes.isEmpty || source == nil {
             guard visibleCount != 0 else { return }
             if let highlighted, let badge = invitations[highlighted]?.contentView as? ExchangeBadge {
@@ -563,6 +569,11 @@ final class HUD {
             panel.pop(box.zone.swapCanvas, below: source.number)
         }
         visibleCount = boxes.count
+        if let next, let panel = invitations[next], panel.level == .normal {
+            // Stay above both landing previews without moving the hit area.
+            panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+            panel.orderFront(nil)
+        }
         if highlighted != target, let highlighted {
             (invitations[highlighted]?.contentView as? ExchangeBadge)?.highlight(false, animated: options.motion)
         }
@@ -589,6 +600,7 @@ final class HUD {
         } else {
             for panel in invitations.values { panel.clear() }
         }
+        raised = nil
         highlighted = nil
         visibleCount = 0
         invitations.removeAll()

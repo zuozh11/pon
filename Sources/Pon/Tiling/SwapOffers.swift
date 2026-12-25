@@ -1,12 +1,11 @@
 import AppKit
 import PonLayout
 
-/// Candidates belong to one press. A verified but covered window becomes
-/// available only once the moving source has exposed its whole badge.
 @MainActor
 final class SwapOffers {
     struct Offer: Equatable {
         let count: Int
+        let raised: WindowTarget?
         let hovered: WindowTarget?
         let armed: Bool
         let compact: CGRect?
@@ -16,11 +15,9 @@ final class SwapOffers {
     private var checks: [Task<Void, Never>]?
     private var checked = Set<WindowTarget>()
     private(set) var ready: [WindowSwap.Invitation] = []
-    var exposure: Task<Void, Never>?
 
     func cancel() {
         for task in checks ?? [] { task.cancel() }
-        exposure?.cancel()
     }
 
     func target(at point: CGPoint) -> WindowTarget? {
@@ -28,10 +25,22 @@ final class SwapOffers {
         return item.target
     }
 
-    func reveal(afterMovingSourceTo frame: CGRect) -> Bool {
-        guard let revealed = swap?.reveal(afterMovingSourceTo: frame), !revealed.isEmpty else { return false }
-        ready += revealed.filter { checked.contains($0.item.target) }
-        return true
+    // Keep the current badge through the outer band, but never obscure a direct hit.
+    func raised(at point: CGPoint) -> WindowTarget? {
+        var nearest: WindowTarget?
+        var best = CGFloat.infinity
+        var retained: WindowTarget?
+        for box in ready {
+            let target = box.item.target
+            if box.zone.swapContains(point) { return target }
+            let distance = box.zone.swapDistance(to: point)
+            if target == drawn?.raised, distance <= 90 { retained = target }
+            if distance <= 60, distance < best {
+                nearest = target
+                best = distance
+            }
+        }
+        return retained ?? nearest
     }
 
     func verify(controlled: Bool, helper: WindowTarget?, changed: @escaping ([WindowSwap.Invitation]) -> Void) {
@@ -51,7 +60,7 @@ final class SwapOffers {
                 for invitation in group where replies[invitation.item.target] != nil {
                     guard let actual = self.swap?.accepted(invitation, replies: replies) else { continue }
                     checked.insert(actual.item.target)
-                    if self.swap?.covered.contains(actual.item.target) == false { ready.append(actual) }
+                    ready.append(actual)
                 }
                 if ready.count > count { changed(group) }
             }

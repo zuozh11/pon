@@ -104,7 +104,6 @@ struct WindowSwap {
     private let press: CGPoint
     private var initialHit: WindowTarget?
     private var leftPress = false
-    private(set) var covered = Set<WindowTarget>()
 
     init?(_ window: Window, frame: CGRect, down: CGPoint, atPress: Stack, options: Preferences) {
         guard let screen = NSScreen.at(down), let target = window.target,
@@ -138,8 +137,6 @@ struct WindowSwap {
         let areas = [area] + otherAreas
         var covers = floating
         var offers: [Invitation] = []
-        var sourceInFront = false
-        let origin = clipped[source.target] ?? source.frame
         if let sourceHelper, let pair = FixedHelpers.Pair.candidate(sourceHelper, in: windows),
             pair.back == source.target, !pair.controls.contains(where: { $0.frame.contains(down) })
         {
@@ -148,10 +145,7 @@ struct WindowSwap {
         }
         for (index, item) in windows.enumerated() {
             if item.target == helpers[source.target] { continue }
-            if item.target == source.target {
-                sourceInFront = true
-                continue
-            }
+            if item.target == source.target { continue }
             // Excluded apps and non-resizable helpers still block lower windows.
             defer { covers.append(clipped[item.target] ?? item.frame) }
             let visible = clipped[item.target] ?? item.frame
@@ -161,7 +155,6 @@ struct WindowSwap {
             guard !zone.isNull, !covers.contains(where: { zone.swapIntersects($0) }),
                 item.target.canParticipate, !excluded(item.target.pid)
             else { continue }
-            if sourceInFront, zone.swapIntersects(origin) { covered.insert(item.target) }
             if let pair = FixedHelpers.Pair.candidate(in: windows, at: index),
                 pair.back != source.target, pair.back != helpers[source.target],
                 (clipped[pair.back] ?? pair.frame).contains(zone),
@@ -176,7 +169,7 @@ struct WindowSwap {
     }
 
     // A positive fallback reply is emitted only after AX verified both
-    // roles. Preserve the original badge, cover latch and press guard.
+    // roles. Preserve the original badge and press guard.
     mutating func accepted(_ box: Invitation, replies: [WindowTarget: Bool]) -> Invitation? {
         let front = box.item.target
         if replies[front] == true { return box }
@@ -186,16 +179,8 @@ struct WindowSwap {
         let actual = Invitation(item: (back, box.item.frame), zone: box.zone, area: box.area)
         invitations[i] = actual
         helpers[back] = front
-        if covered.remove(front) != nil { covered.insert(back) }
         if initialHit == front { initialHit = back }
         return actual
-    }
-
-    // Exposure is latched independently. Returning over a revealed target
-    // is precisely how the user drops there. Other blockers remain frozen.
-    mutating func reveal(afterMovingSourceTo frame: CGRect) -> [Invitation] {
-        guard frame.isUsable else { return [] }
-        return invitations.filter { !$0.zone.swapIntersects(frame) && covered.remove($0.item.target) != nil }
     }
 
     // Starting over a hidden destination requires leaving and re-entering
@@ -207,7 +192,7 @@ struct WindowSwap {
             guard hit?.item.target != initialHit else { return nil }
             initialHit = nil
         }
-        guard leftPress, let hit, !covered.contains(hit.item.target) else { return nil }
+        guard leftPress, let hit else { return nil }
         return hit.item
     }
 

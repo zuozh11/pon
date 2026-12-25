@@ -75,6 +75,10 @@ extension CGRect {
         return dx * dx + dy * dy
     }
 
+    package func swapDistance(to point: CGPoint) -> CGFloat {
+        max(0, sqrt(capsuleDistanceSquared(to: CGRect(origin: point, size: .zero))) - height / 2)
+    }
+
     package func swapContains(_ point: CGPoint) -> Bool {
         contains(point) && capsuleDistanceSquared(to: CGRect(origin: point, size: .zero)) <= height * height / 4
     }

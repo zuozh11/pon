@@ -473,46 +473,6 @@ final class TilingEngine {
         }
     }
 
-    private func checkExposure(_ drag: WindowDrag) {
-        guard drag.offers.exposure == nil, let swap = drag.offers.swap, !swap.covered.isEmpty else { return }
-        let target = swap.source.target
-        let screens =
-            NSScreen.screensHaveSeparateSpaces && NSScreen.screens.count > 1
-            ? NSScreen.screens.map {
-                FocusStack.Screen(flip($0.frame), top: flip($0.visibleFrame).minY, id: $0.displayID)
-            }
-            : []
-        drag.offers.exposure = Task { @MainActor [weak self, weak drag] in
-            // One single-window observation per burst of motion. A stationary
-            // pointer gets one final check for a trailing compositor update.
-            var sampled: CGPoint?
-            defer {
-                if let self, let drag, self.move === drag {
-                    drag.offers.exposure = nil
-                    if !drag.bypass, sampled != drag.point { self.checkExposure(drag) }
-                }
-            }
-            for delay in [40, 65] {
-                try? await Task.sleep(for: .milliseconds(delay))
-                guard !Task.isCancelled, let self, let drag, self.move === drag else { return }
-                sampled = drag.point
-                let frame = await Task.detached(priority: .userInitiated) { () -> CGRect? in
-                    guard let frame = target.presentedFrame else { return nil }
-                    return FocusStack.Screen.visible(frame, separate: screens) {
-                        FocusDisplay.owner(of: target.number)
-                    }
-                }.value
-                guard !Task.isCancelled, self.move === drag else { return }
-                if let frame, drag.offers.reveal(afterMovingSourceTo: frame) {
-                    if !drag.bypass, drag.screen != nil {
-                        self.update(drag, point: drag.point)
-                    }
-                }
-                if sampled != drag.point || drag.offers.swap?.covered.isEmpty == true { return }
-            }
-        }
-    }
-
     private func scheduleDwell(_ drag: WindowDrag) {
         drag.dwell?.invalidate()
         drag.dwell = nil
@@ -539,7 +499,6 @@ final class TilingEngine {
             return
         }
         drag.enter(screen, options: options, released: released)
-        if !released { checkExposure(drag) }
         let oldDeadline = drag.deadline
         guard drag.updatePreview(in: flip(screen.frame), at: now, released: released, options: options) else {
             return
@@ -569,14 +528,15 @@ final class TilingEngine {
         let state =
             offer
             ? SwapOffers.Offer(
-                count: drag.offers.ready.count, hovered: exchange?.target,
+                count: drag.offers.ready.count, raised: drag.offers.raised(at: drag.point),
+                hovered: exchange?.target,
                 armed: exchange != nil && drag.preview.landing.armed, compact: drag.shelf?.compact) : nil
         if let state, drag.offers.drawn == state { return }
         if drag.controlled, exchange != nil, drag.offers.drawn?.hovered == nil { onControlSwapPreview?() }
         drag.offers.drawn = state
         hud.showInvitations(
             offer ? drag.offers.ready : [], source: drag.offers.swap?.source.target,
-            over: state?.hovered, armed: state?.armed == true)
+            raised: state?.raised, over: state?.hovered, armed: state?.armed == true)
         hud.draw(
             drag.hover, area: drag.tilingArea, cursor: drag.point,
             source: drag.offers.swap?.source, swap: exchange, shelf: drag.shelf)
