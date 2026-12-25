@@ -119,6 +119,7 @@ final class Divider {
     private var retiring: SeamGuide?
     private var handleDrag: LinkedHandleDrag?
     private var timer: Timer?
+    private var nextProbe: CFTimeInterval = 0
     private var hoverHandle: CGRect?
     private var cursorSession: Timer? { willSet { cursorSession?.invalidate() } }
     private var footprint: GripFootprint?
@@ -170,7 +171,13 @@ final class Divider {
         if visible != nil { return follow(MainLoop.pointer) }
         if timer == nil {
             tracking = true
-            timer = MainLoop.timer(0.075) { [weak self] _ in self?.update() }
+            // Probe immediately after idle, throttle only repeated misses while moving.
+            let delay = max(0, nextProbe - CACurrentMediaTime())
+            timer = MainLoop.timer(delay) { [weak self] _ in
+                guard let self else { return }
+                self.nextProbe = CACurrentMediaTime() + 1.0 / 30
+                self.update()
+            }
         }
         // A landing only brings the scheduled probe forward. Recheck the
         // current stack outside the event tap before making any ink clickable.

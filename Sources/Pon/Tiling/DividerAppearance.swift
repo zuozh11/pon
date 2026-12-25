@@ -280,6 +280,8 @@ final class LiveGrip {
             if next == .hidden { panel.orderOut(nil) }
             return
         }
+        // Present the first hover sample and its hit surface in the same turn.
+        if next == .hover, panel.alphaValue == 0 { panel.alphaValue = 0.05 }
         let initial = panel.alphaValue
         // Critically damped. Keep the velocity on a quick reversal, and
         // move the hit footprint with the visible bar on each display tick.

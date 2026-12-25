@@ -11,7 +11,9 @@ struct GripSpan {
     func center(at position: CGFloat, fixed: Bool = false) -> CGFloat? {
         guard length > 0, position >= lower + inset, position <= lower + length - inset else { return nil }
         let middle = lower + length / 2
-        let travel = fixed ? 0 : length * 0.12
+        // Keep both end stops inside even the 40 pt grip at the start of its fade.
+        let stop = min(length * 0.08, 16)
+        let travel = fixed ? 0 : length / 2 - inset - stop
         return min(max(position, middle - travel), middle + travel)
     }
 }
