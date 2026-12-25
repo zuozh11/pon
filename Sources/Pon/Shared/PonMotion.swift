@@ -11,6 +11,7 @@ enum PonApproach {
 
 /// Pon-10's impact, in points around the grip center, positive Y down.
 struct PonMotion {
+    static let gripWidth: CGFloat = 7
     static let duration: TimeInterval = 0.60
     static let smokeTailEnd: TimeInterval = 0.1
     let opacity: CGFloat
@@ -32,12 +33,12 @@ struct PonMotion {
         let rise = smooth(t / 38)
         opacity = 1
         accent = b * rise
-        // Blend into the native 5 × 50 pt grip over the last third.
+        // Blend into the resting grip over the last third.
         let width = 6 * (1 + 0.52 * b * a - 0.25 * recoil)
         let height = 52 * spring * (1 - 0.28 * b) + 11 * recoil
         let y = -8 * a * b - 3 * recoil - 11 * exp(-t / 29)
         let settle = rise * (1 - smooth((t - 360) / 210))
-        let w = 5 + (width - 5) * settle
+        let w = Self.gripWidth + (width - Self.gripWidth) * settle
         let h = 50 + (height - 50) * settle
         bar = CGRect(x: -w / 2, y: y * settle - h / 2, width: w, height: h)
         let r = 4 * a * (0.6 + 0.65 * b)
@@ -149,6 +150,9 @@ struct PonDrawing {
         capsule(sample.bar)
         c.setAlpha(sample.dotOpacity)
         capsule(sample.dot)
+        c.setFillColor(CGColor(gray: 0, alpha: 0.42))
+        c.setAlpha(smooth((time - 0.42) / 0.16))
+        capsule(CGRect(x: -0.75, y: sample.bar.midY - 8, width: 1.5, height: 16))
     }
 
     // Composite the two immutable paths once at 2× like the source SVG.

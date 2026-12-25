@@ -116,9 +116,10 @@ struct StudioArtwork: View {
                     StudioBurst(elapsed: elapsed).position(handle.applying(vertical))
                 } else {
                     let pressed = grabbing || (scene.pressed && (!scene.floatingPair || scene.pointer == handle))
-                    Capsule().fill(Color(white: (pressed ? 250.0 : 241.0) / 255))
-                        .frame(width: 5, height: pressed ? 62 : 50)
-                        .shadow(color: .black.opacity(0.24), radius: 4)
+                    Capsule().fill(pressed ? UI.gold : Color(white: 241.0 / 255))
+                        .frame(width: PonMotion.gripWidth, height: pressed ? 62 : 50)
+                        .overlay(Capsule().fill(.black.opacity(0.42)).frame(width: 1.5, height: 16))
+                        .shadow(color: .black.opacity(0.32), radius: 4)
                         .animation(
                             options.animate && !reduced ? .spring(response: 0.2, dampingFraction: 1) : nil,
                             value: pressed

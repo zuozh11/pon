@@ -16,7 +16,7 @@ private final class Grip: NSView {
         layerContentsRedrawPolicy = .onSetNeedsDisplay
         // Fully transparent pixels in a borderless panel let clicks through.
         hitArea.backgroundColor = NSColor.black.withAlphaComponent(1.0 / 255).cgColor
-        hitArea.cornerRadius = 2.5
+        hitArea.cornerRadius = PonMotion.gripWidth / 2
         layer?.addSublayer(hitArea)
     }
 

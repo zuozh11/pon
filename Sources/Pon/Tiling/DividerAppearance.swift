@@ -74,12 +74,16 @@ final class LiveGrip {
         case pressed = 62
     }
 
-    private static let colors = (241...250).map { NSColor(white: CGFloat($0) / 255, alpha: 1).cgColor }
+    private static let colors = (0...32).map { step in
+        let white = NSColor(white: 241.0 / 255, alpha: 1)
+        return (white.blended(withFraction: CGFloat(step) / 32, of: .ponYellow) ?? white).cgColor
+    }
     private var lengthVelocity: CGFloat = 0
     private var frameInterval: TimeInterval {
         1 / Double(min(120, max(60, panel.screen?.maximumFramesPerSecond ?? 60)))
     }
     private let bar = CALayer()
+    private let core = CALayer()
     private var state = State.hidden
     var hoverInkChanged: ((GripFootprint?) -> Void)?
     private var transition: Timer?
@@ -96,11 +100,14 @@ final class LiveGrip {
     init() {
         let view = NSView()
         view.wantsLayer = true
-        bar.cornerRadius = 2.5
+        bar.cornerRadius = PonMotion.gripWidth / 2
         bar.borderWidth = 0.5
         bar.borderColor = NSColor.black.withAlphaComponent(0.18).cgColor
         bar.shadowColor = NSColor.black.cgColor
-        bar.shadowOpacity = 0.24
+        bar.shadowOpacity = 0.32
+        core.cornerRadius = 0.75
+        core.backgroundColor = NSColor.black.withAlphaComponent(0.42).cgColor
+        bar.addSublayer(core)
         bar.shadowRadius = 4
         bar.shadowOffset = .zero
         view.layer?.addSublayer(bar)
@@ -280,7 +287,8 @@ final class LiveGrip {
     }
 
     private func draw() {
-        let size = vertical ? CGSize(width: 5, height: length) : CGSize(width: length, height: 5)
+        let width = PonMotion.gripWidth
+        let size = vertical ? CGSize(width: width, height: length) : CGSize(width: length, height: width)
         let frame = CGRect(
             x: center.x - size.width / 2, y: center.y - size.height / 2,
             width: size.width, height: size.height)
@@ -292,7 +300,7 @@ final class LiveGrip {
             hoverInkChanged(panel.alphaValue > 0 && !bar.isHidden ? GripFootprint(frame: ink) : nil)
         }
         let highlight = (length - State.hover.rawValue) / (State.pressed.rawValue - State.hover.rawValue)
-        let color = Self.colors[Int((min(1, max(0, highlight)) * 9).rounded())]
+        let color = Self.colors[Int((min(1, max(0, highlight)) * CGFloat(Self.colors.count - 1)).rounded())]
         let frameChanged = bar.frame != frame
         let colorChanged = bar.backgroundColor != color
         guard frameChanged || colorChanged else { return }
@@ -300,10 +308,17 @@ final class LiveGrip {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        if frameChanged { bar.frame = frame }
+        if frameChanged {
+            bar.frame = frame
+            core.bounds = CGRect(
+                origin: .zero, size: vertical ? CGSize(width: 1.5, height: 16) : CGSize(width: 16, height: 1.5))
+            core.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        }
         if colorChanged { bar.backgroundColor = color }
         if bar.shadowPath?.boundingBoxOfPath.size != size {
-            bar.shadowPath = CGPath(roundedRect: bar.bounds, cornerWidth: 2.5, cornerHeight: 2.5, transform: nil)
+            bar.shadowPath = CGPath(
+                roundedRect: bar.bounds, cornerWidth: bar.cornerRadius, cornerHeight: bar.cornerRadius,
+                transform: nil)
         }
     }
 }
