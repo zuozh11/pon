@@ -75,7 +75,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             backing: .buffered, defer: false)
         window.title = L10n.text("settings.window.title", L10n.brand)
         window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
+        // With a clear background, Liquid Glass already shows the content beneath the toolbar.
+        // Forcing transparency can shift the native drag anchor when crossing displays.
+        if #unavailable(macOS 26) { window.titlebarAppearsTransparent = true }
         window.isReleasedWhenClosed = false
         window.isRestorable = false
         window.isMovableByWindowBackground = true
@@ -88,7 +90,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window.backgroundColor = .clear
         window.isOpaque = false
         let view = NSHostingView(rootView: SettingsView(settings: settings, navigation: navigation))
-        // The full-size content already includes the transparent title bar.
+        // The full-size content already includes the title bar.
         // Let SwiftUI publish its minimum instead of clearing the window's limit.
         if #available(macOS 13.3, *) { view.safeAreaRegions = [] }
         view.sizingOptions = [.minSize]
