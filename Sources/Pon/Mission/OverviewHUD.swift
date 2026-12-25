@@ -167,7 +167,7 @@ final class OverviewHUD {
                 let corners = MissionMarks.corners(
                     on: local(item), in: screenBounds, avoiding: obstacles(for: item.target, avoidClose: false))
                 for (corner, frame) in corners {
-                    marks[.corner(item.target, corner)] = Mark(frame: frame, art: .corner(corner))
+                    marks[.corner(item.target, corner)] = Mark(frame: frame, art: .corner(corner, options.tint))
                 }
             }
             if !wallpaperOnly, options.blueSelection, let selected {
@@ -226,8 +226,6 @@ final class OverviewHUD {
 }
 
 enum MissionMarks {
-    static let cornerColor = Tint.pon.color
-
     enum Corner: CaseIterable {
         case topLeft, topRight, bottomLeft, bottomRight
 
@@ -318,7 +316,7 @@ private struct Mark: Equatable {
     var progress: CGFloat = 1
 
     enum Art: Equatable {
-        case corner(MissionMarks.Corner)
+        case corner(MissionMarks.Corner, Tint)
         case selection([CGRect])
         case wallpaper(CGImage, CGRect, CGFloat, [CGRect])
         case caption(NSImage?, String)
@@ -555,8 +553,8 @@ private final class MarkView: NSView {
         switch mark.art {
         case .hint: break  // Shared keyboard guide, hosted as a subview.
         case .wallpaper: break  // Composited by updateLayer().
-        case .corner(let corner):
-            context.setStrokeColor(MissionMarks.cornerColor.cgColor)
+        case .corner(let corner, let tint):
+            context.setStrokeColor(tint.color.cgColor)
             context.setLineWidth(MissionMarks.Corner.stroke)
             context.addPath(corner.path(in: bounds))
             context.strokePath()

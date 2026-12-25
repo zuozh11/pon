@@ -65,7 +65,7 @@
 "gestures.demo.quick" = "마지막으로 쓴 앱은 캘린더이고 사진은 메모 뒤에 있습니다. 모드별 전환 대상을 비교하세요.";
 "gestures.demo.focus" = "일부 가려진 사진 위에서는 초점이 그대로이고 전체가 보이는 캘린더 위에서는 초점이 이동합니다.";
 "gestures.demo.icons" = "윈도우 아래에 앱 아이콘을 표시합니다.";
-"gestures.demo.corners" = "다음에 Tab 키를 누르면 선택될 윈도우의 네 모서리를 노란색으로 표시합니다.";
+"gestures.demo.corners" = "다음에 Tab 키를 누르면 선택될 윈도우의 네 모서리를 강조 색상으로 표시합니다.";
 "gestures.demo.highlight" = "선택한 윈도우를 파란색으로 강조하고 아래에 앱 이름을 표시합니다.";
 "gestures.demo.depth" = "깊이 효과가 0에서 최대로 증가한 후 현재 값 %@에 멈춥니다. 0으로 설정하면 꺼집니다.";
 "gestures.demo.cross" = "윈도우에 포인터를 올리고 왼쪽 상단의 버튼을 클릭해 닫습니다.";
