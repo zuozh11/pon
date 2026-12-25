@@ -100,6 +100,10 @@ struct WindowPage: View {
                     L10n.text("gestures.tile.divider"), L10n.text("gestures.tile.divider.detail"),
                     demo: demo(.handle), $settings.options.divider)
                 Rule()
+                OptionRow(
+                    L10n.text("gestures.tile.edges"), L10n.text("gestures.tile.edges.detail"),
+                    demo: demo(.edges), $settings.options.edge)
+                Rule()
                 LineItem(L10n.text("gestures.tile.gap"), L10n.text("gestures.tile.gap.detail"), demo: demo(.gap)) {
                     ValueSlider(
                         amount: $settings.options.gap, range: 4...24, step: 2,
@@ -115,10 +119,6 @@ struct WindowPage: View {
                         label: L10n.text("gestures.tile.margin"), unit: .points,
                         initial: Preferences().margin, draft: $marginDraft)
                 }
-                Rule()
-                OptionRow(
-                    L10n.text("gestures.tile.edges"), L10n.text("gestures.tile.edges.detail"),
-                    demo: demo(.edges), $settings.options.edge)
             }
         }
         Surface {
