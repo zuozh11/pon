@@ -74,10 +74,12 @@ final class LiveGrip {
         case pressed = 62
     }
 
-    private static let normalColor = NSColor(white: 241.0 / 255, alpha: 1).cgColor
-    private static let pressedColor = NSColor.ponYellow.cgColor
+    private static let colors = (241...250).map { NSColor(white: CGFloat($0) / 255, alpha: 1).cgColor }
+    private var lengthVelocity: CGFloat = 0
+    private var frameInterval: TimeInterval {
+        1 / Double(min(120, max(60, panel.screen?.maximumFramesPerSecond ?? 60)))
+    }
     private let bar = CALayer()
-    private let core = CALayer()
     private var state = State.hidden
     var hoverInkChanged: ((GripFootprint?) -> Void)?
     private var transition: Timer?
@@ -98,10 +100,7 @@ final class LiveGrip {
         bar.borderWidth = 0.5
         bar.borderColor = NSColor.black.withAlphaComponent(0.18).cgColor
         bar.shadowColor = NSColor.black.cgColor
-        bar.shadowOpacity = 0.32
-        core.cornerRadius = 0.75
-        core.backgroundColor = NSColor.black.withAlphaComponent(0.42).cgColor
-        bar.addSublayer(core)
+        bar.shadowOpacity = 0.24
         bar.shadowRadius = 4
         bar.shadowOffset = .zero
         view.layer?.addSublayer(bar)
@@ -134,7 +133,7 @@ final class LiveGrip {
             if hypot(destination.x - origin.x, destination.y - origin.y) > 2 {
                 let began = CACurrentMediaTime()
                 // Move the existing burst/grip, never cross-fade two bars.
-                landing = MainLoop.timer(1.0 / 60, repeats: true) { [weak self] timer in
+                landing = MainLoop.timer(frameInterval, repeats: true) { [weak self] timer in
                     guard let self, self.landing === timer else { return timer.invalidate() }
                     let t = min(1, (CACurrentMediaTime() - began) / 0.16)
                     let k = t * t * (3 - 2 * t)
@@ -194,7 +193,7 @@ final class LiveGrip {
         canvas.displayIfNeeded()
         CATransaction.commit()
         let start = CACurrentMediaTime()
-        transition = MainLoop.timer(1.0 / 60, repeats: true) { [weak self] timer in
+        transition = MainLoop.timer(frameInterval, repeats: true) { [weak self] timer in
             guard let self, self.transition === timer else { return timer.invalidate() }
             let elapsed = CACurrentMediaTime() - start
             if self.burst?.smokeOnly == true, elapsed >= PonMotion.smokeTailEnd {
@@ -250,19 +249,27 @@ final class LiveGrip {
         let end: CGFloat = next == .hidden ? 0 : 1
         guard animated else {
             panel.alphaValue = end
+            lengthVelocity = 0
             length = next.rawValue
             if next == .hidden { panel.orderOut(nil) }
             return
         }
         let initial = panel.alphaValue
-        let initialLength = length
+        // Critically damped. Keep the velocity on a quick reversal, and
+        // move the hit footprint with the visible bar on each display tick.
+        let delta = length - next.rawValue
+        let rate: CGFloat = 42
+        let speed = lengthVelocity
+        let slope = speed + rate * delta
         let start = CACurrentMediaTime()
-        transition = MainLoop.timer(1.0 / 60, repeats: true) { [weak self] timer in
-            guard let self else { return timer.invalidate() }
-            let t = min(1, (CACurrentMediaTime() - start) / 0.14)
-            let remaining = pow(1 - t, 3)
-            self.panel.alphaValue = end + (initial - end) * remaining
-            self.length = next.rawValue + (initialLength - next.rawValue) * remaining
+        transition = MainLoop.timer(frameInterval, repeats: true) { [weak self] timer in
+            guard let self, self.transition === timer else { return timer.invalidate() }
+            let elapsed = CACurrentMediaTime() - start
+            let t = min(1, elapsed / 0.18)
+            let decay = t >= 1 ? 0 : exp(-rate * elapsed)
+            self.panel.alphaValue = initial + (end - initial) * t * t * (3 - 2 * t)
+            self.length = next.rawValue + (delta + slope * elapsed) * decay
+            self.lengthVelocity = (speed - rate * slope * elapsed) * decay
             self.draw()
             if t >= 1 {
                 timer.invalidate()
@@ -284,7 +291,8 @@ final class LiveGrip {
                 width: frame.width, height: frame.height)
             hoverInkChanged(panel.alphaValue > 0 && !bar.isHidden ? GripFootprint(frame: ink) : nil)
         }
-        let color = state == .pressed ? Self.pressedColor : Self.normalColor
+        let highlight = (length - State.hover.rawValue) / (State.pressed.rawValue - State.hover.rawValue)
+        let color = Self.colors[Int((min(1, max(0, highlight)) * 9).rounded())]
         let frameChanged = bar.frame != frame
         let colorChanged = bar.backgroundColor != color
         guard frameChanged || colorChanged else { return }
@@ -292,12 +300,7 @@ final class LiveGrip {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        if frameChanged {
-            bar.frame = frame
-            core.bounds = CGRect(
-                origin: .zero, size: vertical ? CGSize(width: 1.5, height: 16) : CGSize(width: 16, height: 1.5))
-            core.position = CGPoint(x: size.width / 2, y: size.height / 2)
-        }
+        if frameChanged { bar.frame = frame }
         if colorChanged { bar.backgroundColor = color }
         if bar.shadowPath?.boundingBoxOfPath.size != size {
             bar.shadowPath = CGPath(roundedRect: bar.bounds, cornerWidth: 2.5, cornerHeight: 2.5, transform: nil)

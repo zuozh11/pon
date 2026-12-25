@@ -163,6 +163,8 @@ final class PickerView: NSView {
         selectedBar.backgroundColor = NSColor.black.withAlphaComponent(0.54).cgColor
         var cursor = 0
         for (index, group) in groups.enumerated() {
+            group.cornerRadius = 16
+            group.cornerCurve = .continuous
             group.masksToBounds = true
             group.borderWidth = 1
             layouts.addSublayer(group)
@@ -171,6 +173,8 @@ final class PickerView: NSView {
                 cursor += 1
                 tile.startPoint = .init(x: 0.42, y: 0)
                 tile.endPoint = .init(x: 0.58, y: 1)
+                tile.cornerRadius = 11
+                tile.cornerCurve = .continuous
                 group.addSublayer(tile)
             }
         }
