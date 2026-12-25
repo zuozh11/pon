@@ -1,6 +1,27 @@
 import AppKit
 
 extension ResizeTarget {
+    // A 24-point glyph in the same top-left coordinate system as the grid.
+    var directionPath: CGPath {
+        let path = CGMutablePath()
+        func pair(angle: CGFloat, reach: CGFloat, wing: CGFloat) {
+            let transform = CGAffineTransform(translationX: 12, y: 12).rotated(by: angle)
+            for side: CGFloat in [-1, 1] {
+                let base = side * (reach - wing)
+                path.move(to: CGPoint(x: base, y: -wing), transform: transform)
+                path.addLine(to: CGPoint(x: side * reach, y: 0), transform: transform)
+                path.addLine(to: CGPoint(x: base, y: wing), transform: transform)
+            }
+        }
+        if self == .move {
+            pair(angle: 0, reach: 10.2, wing: 3.2)
+            pair(angle: .pi / 2, reach: 10.2, wing: 3.2)
+        } else {
+            pair(angle: atan2(CGFloat(row.rawValue), CGFloat(column.rawValue)), reach: 9.7, wing: 3.7)
+        }
+        return path
+    }
+
     /// A resizing NSPanel allocates a new Retina backing surface for every size.
     /// Keep a little space on the moving edges. Drawing and hit testing still
     /// use the exact accepted AX frame, including for top and left anchors.
@@ -123,7 +144,11 @@ final class DragFeedbackOverlay {
 final class ResizeRegionPreviewView: NSView {
     var windowRegion: CGRect? { didSet { if windowRegion != oldValue { needsDisplay = true } } }
     var centerFraction: CGFloat = 0.25
-    var target: ResizeTarget = .move { didSet { needsDisplay = true } }
+    var target: ResizeTarget = .move {
+        didSet {
+            if target != oldValue { needsDisplay = true }
+        }
+    }
 
     // No screen-sized bitmap needs repainting during a resize. The fixed
     // layer tree only receives new coordinates and the occasional color change.
@@ -132,6 +157,9 @@ final class ResizeRegionPreviewView: NSView {
     private let row = CALayer()
     private let fill = CALayer()
     private let outline = CALayer()
+    private let direction = CAShapeLayer()
+    private let halo = CAShapeLayer()
+    private var drawnTarget: ResizeTarget?
     private let dark = (0..<4).map { _ in CALayer() }
     private let light = (0..<4).map { _ in CALayer() }
 
@@ -153,6 +181,17 @@ final class ResizeRegionPreviewView: NSView {
         grid.masksToBounds = true
         grid.borderWidth = 1
         outline.borderWidth = 2
+        for stroke in [halo, direction] {
+            stroke.bounds = CGRect(x: 0, y: 0, width: 24, height: 24)
+            stroke.fillColor = nil
+            stroke.lineJoin = .round
+            stroke.lineCap = .round
+            outline.addSublayer(stroke)
+        }
+        halo.strokeColor = NSColor.white.withAlphaComponent(0.88).cgColor
+        halo.lineWidth = 4
+        direction.strokeColor = NSColor.ponYellow.cgColor
+        direction.lineWidth = 2.1
         for bar in dark { bar.backgroundColor = NSColor.black.withAlphaComponent(0.14).cgColor }
         for bar in light { bar.backgroundColor = NSColor.white.withAlphaComponent(0.67).cgColor }
         for part in [column, row, fill] + dark + light + [outline] { grid.addSublayer(part) }
@@ -174,6 +213,16 @@ final class ResizeRegionPreviewView: NSView {
         let zone = target.region(in: area, center: centerFraction)
         let inset = min(4, min(zone.width, zone.height) / 8)
         outline.frame = zone.insetBy(dx: inset, dy: inset)
+        if drawnTarget != target {
+            direction.path = target.directionPath
+            halo.path = direction.path
+            drawnTarget = target
+        }
+        let scale = min(1, min(zone.width, zone.height) / 40)
+        for stroke in [halo, direction] {
+            stroke.position = CGPoint(x: outline.bounds.midX, y: outline.bounds.midY)
+            stroke.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
+        }
         fill.cornerRadius = outline.cornerRadius - inset
         fill.frame = zone.insetBy(dx: 2 * inset, dy: 2 * inset)
 

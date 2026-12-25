@@ -226,22 +226,28 @@ struct StudioArtwork: View {
                                 selected ? UI.gold : .primary.opacity(0.18),
                                 lineWidth: selected ? 2 : 0.5)
                         )
+                        .overlay {
+                            if selected {
+                                let path = Path(zone.directionPath)
+                                path.stroke(
+                                    .white.opacity(0.88),
+                                    style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)
+                                )
+                                .overlay(
+                                    path.stroke(
+                                        UI.gold,
+                                        style: StrokeStyle(lineWidth: 2.1, lineCap: .round, lineJoin: .round))
+                                )
+                                .frame(width: 24, height: 24)
+                                .scaleEffect(min(1, min(frame.width, frame.height) / 40))
+                            }
+                        }
                         .padding(selected ? 2 : 0)
                         .box(frame)
                 }
             }
         }
         .mask(shape.box(rect))
-        .overlay {
-            if scene.pointer == nil && !grabbing, let zone = scene.zone {
-                let selected = zone.region(in: rect, center: options.centerFraction)
-                Image(systemName: zone.symbol)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(UI.onGold)
-                    .padding(5).background(UI.gold, in: Circle())
-                    .position(x: selected.midX, y: selected.midY)
-            }
-        }
     }
 
     private func pointer(_ point: CGPoint) -> some View {
@@ -274,18 +280,6 @@ extension MiniWindow.Kind {
         case .writing: L10n.text("gestures.film.notes")
         case .gallery: L10n.text("gestures.film.photos")
         case .calendar: L10n.text("settings.studio.calendar")
-        }
-    }
-}
-
-extension ResizeTarget {
-    fileprivate var symbol: String {
-        switch (column, row) {
-        case (.middle, .middle): "arrow.up.and.down.and.arrow.left.and.right"
-        case (.middle, _): "arrow.up.and.down"
-        case (_, .middle): "arrow.left.and.right"
-        case (.start, .start), (.end, .end): "arrow.up.left.and.arrow.down.right"
-        default: "arrow.up.right.and.arrow.down.left"
         }
     }
 }
