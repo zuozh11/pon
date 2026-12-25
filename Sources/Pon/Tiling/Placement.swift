@@ -383,10 +383,12 @@ final class Placement {
         var partial = initial
         // Activation may restore the app's old frame. A new gesture supersedes
         // this transaction, including delayed corrections for a failed first try.
-        for delay in SystemWindow.presentationDelay > 0 ? [0.48] : [0.23, 0.48] {
+        let remaining = SystemWindow.presentationDelay
+        let finalCheck = max(0.48, remaining)
+        for delay in remaining > 0 ? [finalCheck] : [0.23, finalCheck] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, self.token == ticket, self.corrections.contains(target) else { return }
-                if delay == 0.48 { self.corrections.remove(target) }
+                if delay == finalCheck { self.corrections.remove(target) }
                 guard self.settings.running, !self.options.excludes(target), AXIsProcessTrusted() else {
                     self.corrections.remove(target)
                     if !reported {
@@ -425,12 +427,12 @@ final class Placement {
                                 landed: true)
                         }
                         success = true
-                    } else if delay == 0.48, current == original {
+                    } else if delay == finalCheck, current == original {
                         self.history.retract(target, token: ticket)
                         self.settings.undoTitle = self.history.last?.title
                     }
                 }
-                if !reported && (success || delay == 0.48) {
+                if !reported && (success || delay == finalCheck) {
                     reported = true
                     completion(success)
                 }

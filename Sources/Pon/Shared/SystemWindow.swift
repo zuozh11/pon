@@ -40,9 +40,9 @@ enum SystemWindow {
         return number
     }
 
-    // WindowServer can present intermediate frames for ~400 ms after AX
+    // WindowServer can present intermediate frames for up to ~500 ms after AX
     // has accepted the destination. Share the interval across both AX lanes.
-    static let presentationDuration = 0.46
+    static let presentationDuration = 0.54
     private static let presentingUntil = OSAllocatedUnfairLock(initialState: CFTimeInterval.zero)
     static var presentationDelay: TimeInterval {
         presentingUntil.withLock { max(0, $0 - CACurrentMediaTime()) }
