@@ -65,8 +65,7 @@ struct SettingsView: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
-        let tint = UI.control(scheme)
-        return HStack(alignment: .top, spacing: 0) {
+        HStack(alignment: .top, spacing: 0) {
             sidebar
                 .frame(width: 200)
                 .ponGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -88,13 +87,12 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 32).padding(.top, 24).padding(.bottom, 16)
                     .frame(maxWidth: 830)
-                content.id(navigation.pane)
+                content.settingsButtons().id(navigation.pane)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(minWidth: SettingsAccess.minimum.width, minHeight: SettingsAccess.minimum.height)
         .background(scheme == .dark ? Color(white: 0.125) : Color(white: 0.958))
-        .tint(tint).accentColor(tint)
         .ignoresSafeArea()
         .environment(\.studioVisible, navigation.visible && settings.recording == nil)
     }
@@ -352,7 +350,6 @@ private struct AboutPage: View {
                     }
                 }
             }
-            SwiftUI.Divider().frame(height: 16)
             Button {
                 showFeedback = true
             } label: {
@@ -364,7 +361,6 @@ private struct AboutPage: View {
                     if request == nil { request = .mail(events) }
                 }
             }
-            SwiftUI.Divider().frame(height: 16)
             Button {
                 let urls = [L10n.brand, "MissionTab", "CursorResize", "Sparkle", "Octicons"].compactMap {
                     Bundle.main.url(forResource: $0 + "-LICENSE", withExtension: "txt")
@@ -374,8 +370,9 @@ private struct AboutPage: View {
                 Label(L10n.text("settings.about.licenses"), systemImage: "doc.text")
             }
         }
-        .buttonStyle(AboutActionStyle(animated: settings.options.motion))
-        .padding(6)
+        .buttonStyle(AboutActionStyle())
+        .ponGlassGroup()
+        .padding(10)
     }
 
     // GitHub Primer Octicons, mark-github-16. See Octicons-LICENSE.txt.
@@ -384,31 +381,16 @@ private struct AboutPage: View {
 }
 
 private struct AboutActionStyle: ButtonStyle {
-    let animated: Bool
+    @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        Item(label: configuration.label, pressed: configuration.isPressed, animated: animated)
-    }
-
-    private struct Item: View {
-        let label: ButtonStyleConfiguration.Label
-        let pressed: Bool
-        let animated: Bool
-        @State private var hovering = false
-
-        var body: some View {
-            label
-                .font(.system(size: 13, weight: .medium))
-                .lineLimit(1).minimumScaleFactor(0.88)
-                .foregroundStyle(.primary)
-                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 32)
-                .background(
-                    Color.primary.opacity(pressed ? 0.13 : hovering ? 0.065 : 0),
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                )
-                .contentShape(Rectangle())
-                .onHover { hovering = $0 }
-                .animation(animated ? .easeOut(duration: 0.1) : nil, value: hovering)
-        }
+        configuration.label
+            .font(.system(size: 13, weight: .medium))
+            .lineLimit(1).minimumScaleFactor(0.88)
+            .foregroundStyle(.primary)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 32)
+            .ponGlass(in: Capsule(), interactive: enabled)
+            .opacity(enabled ? (configuration.isPressed ? 0.68 : 1) : 0.4)
+            .contentShape(Capsule())
     }
 }

@@ -151,7 +151,7 @@ struct WindowPage: View {
             if settings.desktop.stageManager {
                 LineItem(L10n.text("gestures.mission.commandTab"), L10n.text("settings.desktop.stage")) {
                     Toggle(L10n.text("gestures.mission.commandTab"), isOn: .constant(false))
-                        .labelsHidden().toggleStyle(.switch).controlSize(.small).disabled(true)
+                        .labelsHidden().toggleStyle(.switch).disabled(true)
                 }
             } else {
                 OptionRow(

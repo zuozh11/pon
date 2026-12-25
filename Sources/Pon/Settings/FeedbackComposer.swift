@@ -148,7 +148,7 @@ struct FeedbackChoices: View {
                 }
                 Spacer(minLength: 0)
                 Toggle(L10n.text("settings.feedback.attach", language: language), isOn: $includeEvents)
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(UI.gold)
+                    .labelsHidden().toggleStyle(.switch).tint(UI.gold)
                     .disabled(events.isEmpty)
             }
             .padding(.horizontal, 2)

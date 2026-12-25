@@ -48,6 +48,20 @@ extension UI {
 }
 
 extension View {
+    @ViewBuilder func settingsButtons(prominent: Bool = false) -> some View {
+        if #available(macOS 26, *) {
+            if prominent {
+                buttonStyle(.glassProminent).buttonBorderShape(.capsule)
+            } else {
+                buttonStyle(.glass).buttonBorderShape(.capsule)
+            }
+        } else if prominent {
+            buttonStyle(.borderedProminent)
+        } else {
+            self
+        }
+    }
+
     @ViewBuilder func ponGlassGroup() -> some View {
         if #available(macOS 26, *) {
             GlassEffectContainer(spacing: 0) { self }
@@ -113,6 +127,7 @@ struct DividerLine: View {
 }
 
 struct LineItem<Accessory: View>: View {
+    @Environment(\.colorScheme) private var scheme
     let title: String
     let detail: String
     let symbol: String?
@@ -139,9 +154,9 @@ struct LineItem<Accessory: View>: View {
             if let symbol {
                 Image(systemName: symbol).symbolRenderingMode(.hierarchical)
                     .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(glyph ?? .accentColor)
+                    .foregroundStyle(glyph ?? UI.control(scheme))
                     .frame(width: 30, height: 30)
-                    .background((glyph ?? .accentColor).opacity(0.11), in: RoundedRectangle(cornerRadius: 8))
+                    .background((glyph ?? UI.control(scheme)).opacity(0.11), in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -193,7 +208,7 @@ struct OptionRow: View {
     var body: some View {
         LineItem(title, detail, symbol: symbol, titleSymbol: titleSymbol, demo: demo) {
             Toggle(title, isOn: $isOn)
-                .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(UI.gold)
+                .labelsHidden().toggleStyle(.switch).tint(UI.gold)
                 .accessibilityLabel(title).accessibilityHint(detail)
         }
     }
@@ -244,7 +259,7 @@ struct ValueSlider: View {
                 }
             }
             .tint(UI.gold)
-            .controlSize(.small).frame(width: 144)
+            .frame(width: 144)
             .accessibilityAdjustableAction { direction in
                 value.wrappedValue += direction == .increment ? step : -step
             }

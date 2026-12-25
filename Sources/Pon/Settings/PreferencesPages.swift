@@ -18,7 +18,7 @@ struct GeneralPage: View {
                                 ? L10n.text("settings.general.takeover") : L10n.text("settings.general.check")
                         ) {
                             if settings.trusted { settings.retryTakeover?() } else { settings.beginSetup?(.access) }
-                        }.buttonStyle(.borderedProminent)
+                        }.settingsButtons(prominent: true)
                     }
                 }
             }
@@ -314,8 +314,8 @@ struct ShortcutsPage: View {
                         Button {
                             settings.options.hotkeys[action.rawValue] = nil
                         } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                        }.buttonStyle(.plain).help(L10n.text("settings.shortcuts.remove")).accessibilityLabel(
+                            Image(systemName: "xmark").imageScale(.small)
+                        }.buttonStyle(PlainIcon()).help(L10n.text("settings.shortcuts.remove")).accessibilityLabel(
                             L10n.text("settings.shortcuts.remove.label", action.title))
                     }
                     Button {
@@ -332,7 +332,7 @@ struct ShortcutsPage: View {
                                     ? UI.onGold
                                     : (saved == nil ? Color.secondary : Color.primary)
                             )
-                            .background(active ? UI.gold : Color.primary.opacity(0.065), in: Capsule())
+                            .ponGlass(in: Capsule(), gold: active, interactive: true)
                     }.buttonStyle(.plain).fixedSize()
                         .accessibilityLabel(L10n.text("settings.shortcuts.record.label", action.title))
                         .accessibilityValue(active ? L10n.text("settings.shortcuts.recording") : saved?.title ?? "")

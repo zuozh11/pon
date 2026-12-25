@@ -24,6 +24,11 @@ export PON_PACKAGE_UPDATES=0
 if [[ "$mode" == release && "$bundle" == local.zuozhi.Pull ]]; then
     export PON_PACKAGE_UPDATES=1
 fi
+# Swift Build can stamp the deployment target as the linked SDK, opting
+# native controls into the legacy appearance even with a current Xcode.
+minimum=$(plutil -extract LSMinimumSystemVersion raw Resources/Info.plist)
+sdk=$(xcrun --sdk macosx --show-sdk-version)
+flags+=(-Xlinker -platform_version -Xlinker macos -Xlinker "$minimum" -Xlinker "$sdk")
 swift build -j 3 "${flags[@]}"
 dir="$(swift build -j 3 "${flags[@]}" --show-bin-path)"
 output="${PULL_OUTPUT_ROOT:-$PWD/out}/$mode"

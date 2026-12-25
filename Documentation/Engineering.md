@@ -15,7 +15,9 @@
 
 侧栏有八个入口，默认打开第一项「通用」。第二项「概览」展示自由拖放、智能平铺、调度中心 Plus，偏好设置包括快捷键、应用例外、关于 Pon!。整段演示播放完后开放交互，功能页可点播具体动作。默认值和依赖见[设置清单](SettingsInventory.md)。
 
-macOS 26 起，侧栏与演示控制条用 [Design.swift](../Sources/Pon/Settings/Design.swift) 的原生玻璃，选窗面板、快捷键提示与操作反馈用 [PanelMaterial.swift](../Sources/Pon/Shared/PanelMaterial.swift)。旧系统回退到系统材质。缩略图卡片保留在面板根视图下，方便按窗口编号更新。灵动岛沿屏幕顶边展开，黑色外壳与布局格共享缩放坐标。内屏通过刘海左右可用区域与安全高度确定收起尺寸，外接无刘海屏沿用顶边入口。分屏预览用低不透明度的系统玻璃，玻璃、轮廓和[落点小地图](../Sources/Pon/Tiling/LandingMap.swift)共用一组弹簧采样。小地图按屏幕或联动区域内的实际目标矩形绘制，避开顶部托盘，空间不足时隐藏。
+用 Scripts/build.sh 构建时，链接 SDK 取自当前 Xcode，最低系统版本取自 Info.plist。用 `xcrun vtool -show-build out/release/Pull.app/Contents/MacOS/Pull` 核对 sdk 与 minos，避免 Swift Build 把两者都写成旧系统版本，导致标准控件沿用旧外观。
+
+macOS 26 起，设置页开关和滑杆沿用系统交互，操作按钮、侧栏与演示控制条用 [Design.swift](../Sources/Pon/Settings/Design.swift) 的原生玻璃，选窗面板、快捷键提示与操作反馈用 [PanelMaterial.swift](../Sources/Pon/Shared/PanelMaterial.swift)。旧系统回退到系统材质。缩略图卡片保留在面板根视图下，方便按窗口编号更新。灵动岛沿屏幕顶边展开，黑色外壳与布局格共享缩放坐标。内屏通过刘海左右可用区域与安全高度确定收起尺寸，外接无刘海屏沿用顶边入口。分屏预览用低不透明度的系统玻璃，玻璃、轮廓和[落点小地图](../Sources/Pon/Tiling/LandingMap.swift)共用一组弹簧采样。小地图按屏幕或联动区域内的实际目标矩形绘制，避开顶部托盘，空间不足时隐藏。
 
 复看玻璃时在桌面空闲后使用签名的 Debug 应用，传入 `--gallery <目录> --capture-own-windows --compact`。确认已有录屏权限，只检查自建窗口。离屏缓存无法完整呈现系统合成的玻璃。
 
