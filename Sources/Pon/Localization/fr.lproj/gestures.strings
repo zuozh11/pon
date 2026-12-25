@@ -69,7 +69,7 @@
 "gestures.demo.focus" = "Survoler Photos, en partie masquée, ne change rien. Calendrier, entièrement visible, s’active au survol.";
 "gestures.demo.pair" = "Déposez une fenêtre sur la moitié gauche ou droite d’une autre sur le même écran pour les juxtaposer. Survolez une fenêtre pour voir sa partenaire.";
 "gestures.demo.icons" = "Une icône sous chaque fenêtre identifie son app.";
-"gestures.demo.highlight" = "La fenêtre sélectionnée est entourée de bleu et le nom de son app apparaît en dessous.";
+"gestures.demo.highlight" = "La fenêtre sélectionnée est surlignée en jaune doré et le nom de son app apparaît en dessous.";
 "gestures.demo.depth" = "La profondeur passe de zéro au maximum, puis revient à %@. Réglez-la sur zéro pour la désactiver.";
 "gestures.demo.cross" = "Survolez une fenêtre et cliquez en haut à gauche pour la fermer.";
 "gestures.demo.close" = "Survolez Photos et appuyez sur ⌘W pour fermer cette fenêtre.";

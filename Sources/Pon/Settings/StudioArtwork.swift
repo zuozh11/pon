@@ -99,8 +99,8 @@ struct StudioArtwork: View {
                 grid(item.frame.applying(vertical))
             }
             if let highlight = scene.pairHighlight {
-                RoundedRectangle(cornerRadius: 8).fill(Color.blue.opacity(0.34))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.blue, lineWidth: 3))
+                RoundedRectangle(cornerRadius: 8).fill(UI.gold.opacity(MissionMarks.pairOpacity))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(UI.gold, lineWidth: 3))
                     .box(highlight.applying(vertical))
             }
             if let preview = scene.preview {
@@ -162,8 +162,8 @@ struct StudioArtwork: View {
             .opacity(1 - shade)
             .overlay {
                 if selected && pane == .mission {
-                    shape.fill(Color.blue.opacity(highlight ? 0.23 : 0))
-                        .overlay(shape.stroke(.blue, lineWidth: 3))
+                    shape.fill(UI.gold.opacity(highlight ? MissionMarks.selectionOpacity : 0))
+                        .overlay(shape.stroke(highlight ? UI.gold : Color.accentColor, lineWidth: 3))
                         .opacity(overview)
                 }
             }
