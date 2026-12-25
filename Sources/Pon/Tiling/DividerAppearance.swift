@@ -46,12 +46,20 @@ struct GripFootprint: Equatable {
         !buttonsDown && contains(point)
     }
 
-    func contains(_ p: CGPoint) -> Bool {
-        guard frame.contains(p) else { return false }
-        let r = min(frame.width, frame.height) / 2
-        let dx = max(0, frame.minX + r - p.x, p.x - (frame.maxX - r))
-        let dy = max(0, frame.minY + r - p.y, p.y - (frame.maxY - r))
-        return dx * dx + dy * dy <= r * r
+    func contains(_ p: CGPoint) -> Bool { frame.contains(p) }
+
+    // Follow the current animated length. Across the seam take the entire
+    // gap, retaining the visible grip as a minimum on narrow or flush edges.
+    func spanning(_ opening: CGRect, vertical: Bool) -> Self {
+        var hit = frame
+        if vertical {
+            hit.origin.x = min(frame.minX, opening.minX)
+            hit.size.width = max(frame.maxX, opening.maxX) - hit.minX
+        } else {
+            hit.origin.y = min(frame.minY, opening.minY)
+            hit.size.height = max(frame.maxY, opening.maxY) - hit.minY
+        }
+        return Self(frame: hit)
     }
 
     func local(to canvas: CGRect) -> CGRect {

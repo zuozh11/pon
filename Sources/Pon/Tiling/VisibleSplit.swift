@@ -54,9 +54,8 @@ struct VisibleSplit: Equatable {
         region.contains(point) || (widerRegion.contains(point) && !widerCovers.contains { $0.contains(point) })
     }
 
-    // Only the visual hint may extend into a window. Keep contains(_:)
-    // and the click panel tied to the real opening and the drawn capsule.
-    private static let approach: CGFloat = 15
+    // Approaching from inside a window reveals the grip without capturing the press.
+    private static let approach: CGFloat = 20
 
     func revealsGrip(at point: CGPoint) -> Bool {
         if contains(point) { return true }
@@ -67,8 +66,8 @@ struct VisibleSplit: Equatable {
 
     // Use the two real openings instead of a rectangular hit area over
     // the shorter gap's window. Convert to the unflipped panel coordinates.
-    var staggeredAreas: (CGRect, CGRect, CGPath?)? {
-        guard targets.count == 3 else { return nil }
+    var staggeredMask: CGPath? {
+        guard !widerRegion.isNull else { return nil }
         let frame = hoverFrame
         func local(_ area: CGRect) -> CGRect {
             let clipped = area.intersection(frame)
@@ -78,16 +77,14 @@ struct VisibleSplit: Equatable {
                 width: clipped.width, height: clipped.height)
         }
         let wider = local(widerRegion)
-        var mask: CGPath?
-        // Mask only the visible part of the panel. A distant cover should
-        // neither disable the junction nor require a masking layer.
+        var path = CGPath(rect: local(region), transform: nil)
+        if wider.isEmpty { return path }
+        path = path.union(CGPath(rect: wider, transform: nil))
         for cover in widerCovers {
             let cut = local(cover).intersection(wider)
-            guard !cut.isEmpty else { continue }
-            let path = mask ?? CGPath(rect: CGRect(origin: .zero, size: wider.size), transform: nil)
-            mask = path.subtracting(CGPath(rect: cut.offsetBy(dx: -wider.minX, dy: -wider.minY), transform: nil))
+            if !cut.isEmpty { path = path.subtracting(CGPath(rect: cut, transform: nil)) }
         }
-        return (local(region), wider, mask)
+        return path
     }
 
     var panelFrame: CGRect {

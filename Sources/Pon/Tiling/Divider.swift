@@ -1,13 +1,20 @@
 import AppKit
 import PonLayout
 
-// Only the visible ink gets a hit layer. Blank pixels must pass mouseDown
-// to the underlying application before AppKit chooses the event recipient.
+// Capture the gap alongside the grip, leaving the approach zone click-through.
 private final class Grip: NSView {
     weak var divider: Divider?
     var vertical = true { didSet { if vertical != oldValue { needsDisplay = true } } }
     private let hitArea = CALayer()
-    var ink: CGRect? { didSet { if ink != oldValue { needsDisplay = true } } }
+    var hitFrame: CGRect? { didSet { if hitFrame != oldValue { needsDisplay = true } } }
+    func clip(to split: VisibleSplit) {
+        layer?.mask = split.staggeredMask.map { path in
+            let mask = CAShapeLayer()
+            mask.frame = bounds
+            mask.path = path
+            return mask
+        }
+    }
     override var wantsUpdateLayer: Bool { true }
 
     override init(frame frameRect: NSRect) {
@@ -16,7 +23,6 @@ private final class Grip: NSView {
         layerContentsRedrawPolicy = .onSetNeedsDisplay
         // Fully transparent pixels in a borderless panel let clicks through.
         hitArea.backgroundColor = NSColor.black.withAlphaComponent(1.0 / 255).cgColor
-        hitArea.cornerRadius = PonMotion.gripWidth / 2
         layer?.addSublayer(hitArea)
     }
 
@@ -50,7 +56,7 @@ private final class Grip: NSView {
         return vertical ? .resizeLeftRight : .resizeUpDown
     }
     override func resetCursorRects() {
-        // During hover cursorUpdate checks the actual rounded shape.
+        // During hover cursorUpdate checks the active gap.
         if pressed { addCursorRect(bounds, cursor: resizeCursor) }
     }
     override func cursorUpdate(with event: NSEvent) {
@@ -72,8 +78,8 @@ private final class Grip: NSView {
         // Leave a barely nontransparent tracking surface during the drag so
         // the app underneath won't reset the cursor. Only the small bar moves.
         layer?.backgroundColor = pressed ? NSColor.black.withAlphaComponent(1.0 / 255).cgColor : nil
-        hitArea.isHidden = pressed || ink == nil
-        if let ink { hitArea.frame = ink }
+        hitArea.isHidden = pressed || hitFrame == nil
+        if let hitFrame { hitArea.frame = hitFrame }
     }
 
     // Use the event's original screen coordinates. NSEvent.mouseLocation may
@@ -132,9 +138,9 @@ final class Divider {
         grip.divider = self
         panel.ignoresMouseEvents = true
         interactive.hoverInkChanged = { [weak self] ink in
-            guard let self, self.visible != nil, self.drag == nil else { return }
-            self.footprint = ink
-            self.grip.ink = ink?.local(to: flip(self.panel.frame))
+            guard let self, let split = self.visible, self.drag == nil else { return }
+            self.footprint = ink?.spanning(split.region.union(split.widerRegion), vertical: split.seam.vertical)
+            self.grip.hitFrame = self.footprint?.local(to: flip(self.panel.frame))
             self.syncGrip(at: MainLoop.pointer)
         }
         panel.contentView = grip
@@ -272,6 +278,7 @@ final class Divider {
             hoverHandle = nil
             grip.vertical = split.seam.vertical
             panel.setFrame(flip(split.hoverFrame), display: false)
+            grip.clip(to: split)
             grip.pressed = false
             panel.invalidateCursorRects(for: grip)
         }
@@ -284,7 +291,7 @@ final class Divider {
         }
     }
 
-    // Arm on actual ink entry, which may be much later than orderFront
+    // Arm on entry into the active gap, which may be much later than orderFront
     // (fade-in or crossing transparent space). Never rearm on every move.
     private func verifyEntry(_ split: VisibleSplit) {
         let until = CACurrentMediaTime() + 0.14
@@ -334,7 +341,7 @@ final class Divider {
         grip.pressed = false
         panel.ignoresMouseEvents = true
         footprint = nil
-        grip.ink = nil
+        grip.hitFrame = nil
         hoverHandle = nil
         visible = nil
         drag = nil
@@ -343,13 +350,15 @@ final class Divider {
     fileprivate func begin(at p: CGPoint) {
         // A fade tick can see the button down before AppKit delivers
         // mouseDown. Click-through governs future hits, not this delivered
-        // press. Still require the event to land on the rounded white ink.
-        guard drag == nil, footprint?.contains(p) == true, let handle = hoverHandle else { return }
+        // press. Recheck the exposed opening at the delivered event location.
+        guard drag == nil, let v = visible, footprint?.contains(p) == true,
+            v.hoverFrame.contains(p), v.contains(probe(p)), let handle = hoverHandle
+        else { return }
         cursorSession = nil
         stopRetiring()
-        // AppKit delivered the press on the drawn grip. A change elsewhere
+        // AppKit delivered the press in the grip band. A change elsewhere
         // along the seam must not invalidate these same windows.
-        guard let v = visible, options.divider, !v.targets.contains(where: { options.excludes($0) }),
+        guard options.divider, !v.targets.contains(where: { options.excludes($0) }),
             !options.matchesDrag(CGEventFlags(rawValue: UInt64(NSEvent.modifierFlags.rawValue))),
             AXIsProcessTrusted()
         else { return hide() }
@@ -412,6 +421,7 @@ final class Divider {
         let first = guide == nil
         if first {
             guard let handle = hoverHandle else { return }
+            grip.layer?.mask = nil
             grip.pressed = true
             panel.setFrame(flip(visible.seam.dragTrack(for: handle)), display: false)
             guide = SeamGuide(split: visible, animated: options.motion)

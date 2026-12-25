@@ -187,9 +187,11 @@ struct StudioScene {
     }
 
     func handlePosition(at point: CGPoint) -> CGPoint? {
-        guard let handle, abs(point.x - handle.x) <= 14, windows.count == 2 else { return nil }
+        guard let handle, windows.count == 2 else { return nil }
         let a = windows[0].frame
         let b = windows[1].frame
+        let gap = max(a.minX, b.minX) - min(a.maxX, b.maxX)
+        guard abs(point.x - handle.x) <= max(14, gap / 2) else { return nil }
         let top = max(a.minY, b.minY, Self.screen.minY)
         let bottom = min(a.maxY, b.maxY, Self.screen.maxY)
         let span = GripSpan(lower: top, length: bottom - top)
@@ -229,9 +231,15 @@ extension StudioScene {
             down = point
             if options.divider, !modified, pane != .motion || scene.hit(point) == nil,
                 let grip = scene.handle, scene.handlePosition(at: point) != nil,
-                GripFootprint(frame: CGRect(x: grip.x - 2.5, y: grip.y * heightScale - 25, width: 5, height: 50))
-                    .contains(CGPoint(x: point.x, y: point.y * heightScale)),
-                let left = scene.windows.first
+                let left = scene.windows.first, let right = scene.windows.last,
+                let opening = SplitSeam(left.frame, right.frame, spacing: options.spacing), opening.vertical,
+                GripFootprint(
+                    frame: CGRect(
+                        x: grip.x - PonMotion.gripWidth / 2, y: grip.y * heightScale - 25,
+                        width: PonMotion.gripWidth, height: 50)
+                )
+                .spanning(opening.strip, vertical: true)
+                .contains(CGPoint(x: point.x, y: point.y * heightScale))
             {
                 seam = scene.floatingSeam(gap: options.spacing)
                 divider = grip

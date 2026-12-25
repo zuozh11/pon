@@ -164,16 +164,32 @@
             second.apply(right)
             a.focus()
             _ = await within { a.currentFrame == left && b.currentFrame == right }
-            CGWarpMouseCursorPosition(CGPoint(x: right.minX + 14, y: right.midY))
+            CGWarpMouseCursorPosition(CGPoint(x: right.minX + 18, y: right.midY))
             hub.tiling.divider.moved()
             await pause(235)
             let grip = hub.tiling.divider.gripPanel
             check(grip.isVisible && grip.ignoresMouseEvents, "approach shows grip without taking clicks")
-            CGWarpMouseCursorPosition(CGPoint(x: (left.maxX + right.minX) / 2, y: left.midY))
+            let inside = CGPoint(x: right.minX - 1, y: right.midY)
+            CGWarpMouseCursorPosition(inside)
             hub.tiling.divider.moved()
             await pause(235)
             try await save("grip") {
                 $0 === self.hub.tiling.divider.gripPanel && !$0.ignoresMouseEvents
+            }
+            // Both sides are outside the painted 7 pt bar. Verify WindowServer
+            // routing before delivering a local press to the fixture panel only.
+            for x in [left.maxX + 1, inside.x] {
+                let point = NSPoint(x: x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - inside.y)
+                check(
+                    NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == grip.windowNumber,
+                    "gap edge belongs to linked grip")
+            }
+            if let down = CGEvent(
+                mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: inside, mouseButton: .left),
+                let event = NSEvent(cgEvent: down)
+            {
+                grip.contentView?.mouseDown(with: event)
+                check(hub.tiling.divider.cancelHandleDrag(), "gap press starts linked resize")
             }
             hub.tiling.divider.hide()
             CGWarpMouseCursorPosition(left.center)
