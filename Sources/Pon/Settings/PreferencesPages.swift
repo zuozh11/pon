@@ -51,9 +51,7 @@ struct GeneralPage: View {
             }
             GroupLabel(L10n.text("settings.general.appearance")) {
                 LineItem(L10n.text("settings.general.theme"), L10n.text("settings.general.theme.detail")) {
-                    Picker(L10n.text("settings.general.appearance"), selection: $settings.options.appearance) {
-                        ForEach(Appearance.allCases, id: \.self) { item in Text(item.title).tag(item) }
-                    }.labelsHidden().pickerStyle(.segmented).frame(width: 226)
+                    AppearancePicker(selection: $settings.options.appearance, motion: settings.options.motion)
                 }
                 Rule()
                 OptionRow(
@@ -66,7 +64,7 @@ struct GeneralPage: View {
             GroupLabel(L10n.text("settings.permissions.title")) {
                 LineItem(
                     L10n.text("settings.setup.title"), SetupIdentity.explanation,
-                    symbol: "sparkles.rectangle.stack"
+                    symbol: "macwindow.badge.plus"
                 ) {
                     Button(L10n.text("settings.setup.open")) { settings.beginSetup?(nil) }
                 }
@@ -134,6 +132,58 @@ struct GeneralPage: View {
             Label(L10n.text("settings.permissions.granted"), systemImage: "checkmark.circle.fill")
                 .foregroundStyle(Color.green).font(.system(size: 12.5, weight: .medium))
         }.buttonStyle(.plain).help(L10n.text("settings.setup.open"))
+    }
+}
+
+private struct AppearancePicker: View {
+    @Binding var selection: Appearance
+    let motion: Bool
+    @Namespace private var focus
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ForEach(Appearance.allCases, id: \.self) { mode in
+                let selected = selection == mode
+                Button {
+                    selection = mode
+                } label: {
+                    VStack(spacing: 6) {
+                        PonLandscape(night: mode == .dark)
+                            .overlay {
+                                if mode == .system {
+                                    PonLandscape(night: true)
+                                        .mask(
+                                            HStack(spacing: 0) {
+                                                Color.clear
+                                                Color.black
+                                            })
+                                }
+                            }
+                            .frame(width: 80, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay {
+                                if selected {
+                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                        .strokeBorder(UI.gold, lineWidth: 2.5)
+                                        .padding(-4)
+                                        .matchedGeometryEffect(id: "mode", in: focus)
+                                }
+                            }
+                        Text(mode.title).font(.callout).lineLimit(1)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 4)
+        .animation(motion ? .spring(response: 0.28, dampingFraction: 0.9) : nil, value: selection)
+        .accessibilityRepresentation {
+            Picker(L10n.text("settings.general.appearance"), selection: $selection) {
+                ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+        }
     }
 }
 
@@ -282,9 +332,7 @@ struct ShortcutsPage: View {
                                     ? UI.onGold
                                     : (saved == nil ? Color.secondary : Color.primary)
                             )
-                            .background(
-                                active ? UI.gold : Color.primary.opacity(0.055),
-                                in: RoundedRectangle(cornerRadius: 6))
+                            .background(active ? UI.gold : Color.primary.opacity(0.065), in: Capsule())
                     }.buttonStyle(.plain).fixedSize()
                         .accessibilityLabel(L10n.text("settings.shortcuts.record.label", action.title))
                         .accessibilityValue(active ? L10n.text("settings.shortcuts.recording") : saved?.title ?? "")

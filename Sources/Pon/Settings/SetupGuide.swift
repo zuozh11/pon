@@ -141,7 +141,7 @@ struct SetupGuide: View {
         .frame(width: Self.size.width, height: Self.size.height)
         .background(Color(white: scheme == .dark ? 0.138 : 0.985))
         .ignoresSafeArea()
-        .animation(motion ? .easeOut(duration: 0.21) : nil, value: step)
+        .animation(motion ? .spring(response: 0.32, dampingFraction: 0.94) : nil, value: step)
         .tint(UI.control(scheme))
     }
 
@@ -375,10 +375,7 @@ struct SetupButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 13.5, weight: primary ? .semibold : .medium))
             .foregroundStyle(primary ? UI.graphite : Color.primary)
-            .background(
-                primary ? UI.gold : Color.primary.opacity(0.065), in: RoundedRectangle(cornerRadius: 12)
-            )
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(primary ? 0.06 : 0.04)))
+            .ponGlass(in: Capsule(), gold: primary, interactive: true)
             .brightness(configuration.isPressed ? -0.07 : 0)
     }
 }
@@ -438,8 +435,8 @@ struct SetupIllustration: View {
                     .help(L10n.text("settings.setup.replay"))
                 }
             }
-            .foregroundStyle(.white).padding(.horizontal, 8).frame(height: 24)
-            .background(.black.opacity(0.62), in: Capsule()).padding(9)
+            .foregroundStyle(.primary).padding(.horizontal, 10).frame(height: 28)
+            .ponGlass(in: Capsule()).padding(9)
         }
         .id(step)
         .task(id: "\(step.rawValue)-\(play)-\(replay)") {

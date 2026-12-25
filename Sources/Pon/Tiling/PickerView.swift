@@ -233,7 +233,7 @@ final class PickerView: NSView {
         let left: CGFloat = expanded ? 16 : 6
         let right = plateSize.width - left
         let bottom = max(1, plateSize.height - (expanded ? 14 : 2))
-        let radius: CGFloat = expanded ? 18 : min(9, bottom / 2)
+        let radius: CGFloat = expanded ? 24 : min(9, bottom / 2)
         let path = CGMutablePath()
         let lip = min(bottom / 2, 14)
         path.move(to: .init(x: left - lip, y: 0))
@@ -254,7 +254,11 @@ final class PickerView: NSView {
         path.closeSubpath()
         backdrop.frame = stage.bounds
         backdrop.path = path
-        backdrop.fillColor = NSColor.black.cgColor
+        // Keep the notch path and compositor-only resize during the drag.
+        let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        backdrop.fillColor = NSColor(white: expanded ? 0.055 : 0, alpha: solid || !expanded ? 1 : 0.88).cgColor
+        backdrop.strokeColor = NSColor.white.withAlphaComponent(expanded ? 0.24 : 0).cgColor
+        backdrop.lineWidth = 0.8
         backdrop.shadowPath = path
         backdrop.shadowOpacity = sampleMode ? 0 : 0.32
     }
@@ -275,7 +279,7 @@ final class PickerView: NSView {
             group.opacity = Float(1 - pow(1 - t, 3))
             let lit = selection.map { range.contains($0) } ?? false
             if relight {
-                group.backgroundColor = NSColor(white: lit ? 0.19 : 0.105, alpha: 1).cgColor
+                group.backgroundColor = NSColor(white: lit ? 0.22 : 0.13, alpha: 0.85).cgColor
                 group.borderColor = NSColor.white.withAlphaComponent(lit ? 0.38 : 0.26).cgColor
             }
             for i in range {

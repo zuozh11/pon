@@ -44,7 +44,7 @@ private final class Card: NSButton {
         let focusRing = isEnabled && focused
         let hover = isEnabled && hovered
         let inset: CGFloat = focusRing ? 1.5 : 1
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: 15, yRadius: 15)
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: 16, yRadius: 16)
         if focusRing {
             NSColor.ponYellow.withAlphaComponent(0.19).setFill()
         } else {
@@ -411,14 +411,9 @@ final class Companion {
             p.level = .floating
             p.hidesOnDeactivate = false
             p.animationBehavior = .none
-            let bg = NSVisualEffectView(frame: CGRect(origin: .zero, size: rect.size))
+            let bg = NSView(frame: CGRect(origin: .zero, size: rect.size))
             let dark = p.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            bg.material = dark ? .hudWindow : .popover
-            bg.state = .active
-            bg.blendingMode = .behindWindow
-            bg.wantsLayer = true
-            bg.layer?.cornerRadius = 18
-            bg.layer?.masksToBounds = true
+            PanelMaterial.install(in: bg, radius: 24, legacy: dark ? .hudWindow : .popover)
             p.contentView = bg
             if #available(macOS 14, *), options.thumbnails, !authorized, rect.width > 252, rect.height > 197 {
                 let button = NSButton(

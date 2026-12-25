@@ -61,25 +61,39 @@ struct SettingsView: View {
     @ObservedObject var navigation: SettingsNavigation
     @Environment(\.colorScheme) private var scheme
 
+    @Namespace private var selection
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
     var body: some View {
         let tint = UI.control(scheme)
         return HStack(alignment: .top, spacing: 0) {
-            sidebar.frame(width: 207)
-            Rectangle().fill(Color.primary.opacity(0.1)).frame(width: 0.65)
+            sidebar
+                .frame(width: 200)
+                .ponGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(alignment: .bottom) {
+                    PonLandscape(night: scheme == .dark)
+                        .frame(height: 148)
+                        .mask(
+                            LinearGradient(
+                                colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .allowsHitTesting(false)
+                }
+                .padding(8)
             VStack(spacing: 0) {
                 Text(navigation.pane.title)
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
                     .accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 32).padding(.top, 30).padding(.bottom, 19)
+                    .padding(.horizontal, 32).padding(.top, 24).padding(.bottom, 16)
                     .frame(maxWidth: 830)
                 content.id(navigation.pane)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(scheme == .dark ? Color(white: 0.112) : Color(red: 0.972, green: 0.972, blue: 0.968))
         }
         .frame(minWidth: SettingsAccess.minimum.width, minHeight: SettingsAccess.minimum.height)
-        .background(SidebarMaterial())
+        .background(scheme == .dark ? Color(white: 0.125) : Color(white: 0.958))
         .tint(tint).accentColor(tint)
         .ignoresSafeArea()
         .environment(\.studioVisible, navigation.visible && settings.recording == nil)
@@ -136,7 +150,7 @@ struct SettingsView: View {
                     Text(L10n.text("settings.sidebar.subtitle")).font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
-            }.padding(.leading, 4).padding(.bottom, 21)
+            }.padding(.leading, 4).padding(.bottom, 20)
             row(.general)
             row(.home)
             sidebarTitle(L10n.text("settings.sidebar.windows"))
@@ -144,12 +158,20 @@ struct SettingsView: View {
             sidebarTitle(L10n.text("settings.sidebar.preferences"))
             ForEach([Pane.shortcuts, .ignored, .about]) { row($0) }
             Spacer(minLength: 14)
-            DividerLine().padding(.horizontal, 5)
             SidebarButton(icon: "power", title: L10n.text("app.menu.quit", L10n.brand), action: confirmPonQuit)
                 .padding(.top, 9)
         }
-        .padding(.horizontal, 13)
-        .padding(.top, 48).padding(.bottom, 13)
+        .background {
+            Capsule().fill(UI.gold)
+                .matchedGeometryEffect(id: navigation.pane, in: selection, isSource: false)
+                .animation(
+                    reduced || !settings.options.animate ? nil : .spring(response: 0.3, dampingFraction: 0.86),
+                    value: navigation.pane
+                )
+                .allowsHitTesting(false)
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 40).padding(.bottom, 8)
         .frame(maxHeight: .infinity)
     }
 
@@ -164,6 +186,7 @@ struct SettingsView: View {
         ) {
             navigation.pane = pane
         }
+        .matchedGeometryEffect(id: pane, in: selection)
     }
 }
 
@@ -180,7 +203,7 @@ private struct SidebarButton: View {
                 Image(systemName: icon).font(.system(size: 15, weight: .medium))
                     .foregroundStyle(selected ? UI.onGold : Color.primary.opacity(0.72))
                     .frame(width: 20).padding(.trailing, 11)
-                Text(title).font(.system(size: 13.5, weight: selected ? .semibold : .regular))
+                Text(title).font(.system(size: 13.5, weight: .medium))
                     .lineLimit(1).minimumScaleFactor(0.9)
                 Spacer(minLength: 0)
                 if updates { UpdateBadge() }
@@ -188,8 +211,7 @@ private struct SidebarButton: View {
             .padding(.horizontal, 12).frame(height: 35)
             .foregroundStyle(selected ? UI.onGold : Color.primary)
             .background {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(selected ? UI.gold : Color.primary.opacity(hovering ? 0.065 : 0))
+                Capsule().fill(Color.primary.opacity(hovering && !selected ? 0.075 : 0))
             }
             .contentShape(Rectangle())
         }
@@ -272,12 +294,19 @@ private struct AboutPage: View {
                         L10n.text("settings.about.diagnostics"), L10n.text("settings.about.diagnostics.detail"),
                         symbol: "stethoscope"
                     ) {
-                        Button(
-                            copied
-                                ? L10n.text("settings.diagnostics.copied") : L10n.text("settings.diagnostics.copy")
-                        ) {
+                        Button {
                             request = .copy(changeCount: NSPasteboard.general.changeCount)
+                        } label: {
+                            ZStack {
+                                Text(L10n.text("settings.diagnostics.copy")).opacity(copied ? 0 : 1)
+                                Label(L10n.text("settings.diagnostics.copied"), systemImage: "checkmark")
+                                    .opacity(copied ? 1 : 0)
+                            }
+                            .animation(settings.options.motion ? .easeOut(duration: 0.15) : nil, value: copied)
                         }
+                        .accessibilityLabel(
+                            L10n.text(copied ? "settings.diagnostics.copied" : "settings.diagnostics.copy")
+                        )
                         .disabled(request != nil)
                         .task(id: copied) {
                             guard copied else { return }

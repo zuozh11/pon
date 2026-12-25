@@ -300,15 +300,15 @@ final class LandingSurface: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layerContentsRedrawPolicy = .duringViewResize
-        fill.cornerRadius = 19
+        fill.cornerRadius = 23
         fill.cornerCurve = .continuous
         fill.startPoint = .init(x: 0.15, y: 1)
         fill.endPoint = .init(x: 0.85, y: 0)
         fill.locations = [0, 0.55, 1]
-        rim.cornerRadius = 17
+        rim.cornerRadius = 21
         rim.cornerCurve = .continuous
         rim.borderWidth = 0.8
-        rim.borderColor = NSColor.white.withAlphaComponent(0.37).cgColor
+        rim.borderColor = NSColor.white.withAlphaComponent(0.48).cgColor
         layer?.addSublayer(fill)
         layer?.addSublayer(rim)
     }

@@ -54,7 +54,6 @@ struct SetupHint: View {
     @ObservedObject var model: SetupModel
     var dragging: (Bool) -> Void = { _ in }
     let send: (SetupAction) -> Void
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var hovered = false
     private var step: SetupStep { model.flow.step }
@@ -124,7 +123,7 @@ struct SetupHint: View {
         }
         .padding(.horizontal, 12)
         .frame(width: Self.size.width, height: Self.size.height)
-        .background(Color(white: scheme == .dark ? 0.155 : 0.988))
+        .background(UI.canvas)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.primary.opacity(0.13)))
     }

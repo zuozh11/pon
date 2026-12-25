@@ -15,6 +15,10 @@
 
 侧栏有八个入口，默认打开第一项「通用」。第二项「概览」展示自由拖放、智能平铺、调度中心 Plus，偏好设置包括快捷键、应用例外、关于 Pon!。整段演示播放完后开放交互，功能页可点播具体动作。默认值和依赖见[设置清单](SettingsInventory.md)。
 
+macOS 26 起，侧栏与演示控制条用 [Design.swift](../Sources/Pon/Settings/Design.swift) 的原生玻璃，选窗面板、快捷键提示与操作反馈用 [PanelMaterial.swift](../Sources/Pon/Shared/PanelMaterial.swift)。旧系统回退到系统材质。缩略图卡片保留在面板根视图下，方便按窗口编号更新。拖动时连续缩放的灵动岛和分屏落点沿用 Core Animation。
+
+复看玻璃时在桌面空闲后使用签名的 Debug 应用，传入 `--gallery <目录> --capture-own-windows --compact`。确认已有录屏权限，只检查自建窗口。离屏缓存无法完整呈现系统合成的玻璃。
+
 ## 从改动找到入口
 
 | 想改什么 | 先看哪里 | 需要保持的行为 |

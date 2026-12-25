@@ -18,17 +18,17 @@ final class ShortcutHint: NSView {
                 ("⇧ Tab", L10n.text("app.mission.previous")),
                 (confirm, L10n.text("app.mission.switch")),
                 ("esc", L10n.text("app.mission.cancel")),
-            ], dark: dark)
+            ], dark: dark, floating: true)
     }
 
-    private init(parts: [(String, String)], dark: Bool) {
+    private init(parts: [(String, String)], dark: Bool, floating: Bool = false) {
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.cornerRadius = 14
-        let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-        layer?.backgroundColor = NSColor(white: dark ? 0.08 : 0.98, alpha: solid ? 1 : 0.84).cgColor
-        layer?.borderColor = NSColor(white: dark ? 1 : 0, alpha: 0.1).cgColor
-        layer?.borderWidth = 0.5
+        // In the companion panel the parent already owns the glass.
+        if floating {
+            appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            PanelMaterial.install(in: self, radius: 14, legacy: dark ? .hudWindow : .popover)
+        }
         var x: CGFloat = 10
         let ink = NSColor(white: dark ? 0.96 : 0.12, alpha: 1)
         for (key, action) in parts {

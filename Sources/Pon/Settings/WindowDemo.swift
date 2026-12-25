@@ -88,14 +88,14 @@ private struct DemoPlayer: View {
                         )
                         .font(.system(size: 11, weight: .semibold))
                         .padding(.horizontal, 9).padding(.vertical, 4)
-                        .foregroundStyle(.white).background(.black.opacity(0.84), in: Capsule())
+                        .foregroundStyle(.primary).ponGlass(in: Capsule())
                         .padding(.top, 6)
                     }
                 }
                 .overlay(alignment: .bottom) {
                     StudioKeystrokes(keys: demo.keys(at: progress, scene: sample.scene))
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .accessibilityHidden(true)
             Text(demo.hint).font(.callout).foregroundStyle(.secondary)
                 .lineSpacing(2).fixedSize(horizontal: false, vertical: true)

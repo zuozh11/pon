@@ -47,31 +47,42 @@ extension UI {
     }
 }
 
-struct SidebarMaterial: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let v = NSVisualEffectView()
-        v.material = .sidebar
-        v.blendingMode = .behindWindow
-        v.state = .followsWindowActiveState
-        return v
+extension View {
+    @ViewBuilder func ponGlassGroup() -> some View {
+        if #available(macOS 26, *) {
+            GlassEffectContainer(spacing: 0) { self }
+        } else {
+            self
+        }
     }
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+
+    // Glass belongs to controls floating above content. Keep text groups on a quiet surface.
+    @ViewBuilder func ponGlass<S: Shape>(in shape: S, gold: Bool = false, interactive: Bool = false) -> some View {
+        if #available(macOS 26, *) {
+            glassEffect(.regular.tint(gold ? UI.gold : nil).interactive(interactive), in: shape)
+        } else if gold {
+            background(UI.gold, in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+                .overlay(shape.stroke(.primary.opacity(0.12), lineWidth: 0.5).allowsHitTesting(false))
+        }
+    }
 }
 
 struct Surface<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
-    var radius: CGFloat = 13
+    var radius: CGFloat = 18
     @ViewBuilder let content: Content
     var body: some View {
         content
             .background {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(Color.white.opacity(scheme == .dark ? 0.053 : 0.76))
+                    .fill(Color.white.opacity(scheme == .dark ? 0.065 : 0.88))
             }
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(contrast == .increased ? 0.35 : 0.095), lineWidth: 0.75)
+                    .strokeBorder(Color.primary.opacity(contrast == .increased ? 0.45 : 0.045), lineWidth: 0.5)
                     .allowsHitTesting(false)
             }
     }
@@ -87,7 +98,7 @@ struct GroupLabel<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(name).font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.primary).padding(.leading, 3)
+                .foregroundStyle(.primary).padding(.leading, 8)
             Surface { VStack(alignment: .leading, spacing: 0) { content } }
         }
     }
@@ -124,7 +135,7 @@ struct LineItem<Accessory: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 13) {
+        HStack(spacing: 12) {
             if let symbol {
                 Image(systemName: symbol).symbolRenderingMode(.hierarchical)
                     .font(.system(size: 17, weight: .medium))
@@ -156,7 +167,7 @@ struct LineItem<Accessory: View>: View {
         }
         .frame(minHeight: 24)
         .padding(.horizontal, 16)
-        .padding(.vertical, detail.isEmpty ? 9 : 12)
+        .padding(.vertical, detail.isEmpty ? 10 : 12)
     }
 }
 
@@ -305,7 +316,7 @@ struct PlainIcon: ButtonStyle {
         configuration.label.font(.system(size: 14, weight: .medium))
             .foregroundStyle(active ? UI.onGold : Color.secondary)
             .frame(width: 27, height: 27)
-            .background(active ? UI.gold : Color.primary.opacity(0.055), in: Circle())
+            .ponGlass(in: Circle(), gold: active, interactive: enabled)
             .opacity(configuration.isPressed ? 0.68 : 1)
             .opacity(enabled ? 1 : 0.4)
             .contentShape(Circle())

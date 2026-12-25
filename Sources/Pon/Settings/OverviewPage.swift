@@ -11,7 +11,7 @@ struct OverviewPage: View {
     private var still: Bool { reduced || !options.animate }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 23) {
+        VStack(alignment: .leading, spacing: 20) {
             TourPlayer(
                 lesson: $navigation.lesson, state: $state, options: options, still: still, filmWidth: filmWidth)
             HStack(alignment: .top, spacing: 12) {
@@ -102,14 +102,14 @@ private struct TourRow: View {
                     }
                 }.frame(width: 17)
                 Text(item.name)
-                    .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                    .font(.system(size: 13, weight: .medium))
                     .lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(selected ? UI.onGold : .primary.opacity(0.87))
             .padding(.horizontal, 10).frame(height: 34)
             .background {
-                RoundedRectangle(cornerRadius: 7)
+                Capsule()
                     .fill(selected ? UI.gold : Color.primary.opacity(hover ? 0.07 : 0))
             }
             .contentShape(Rectangle())

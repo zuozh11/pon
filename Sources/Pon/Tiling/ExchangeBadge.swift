@@ -29,7 +29,9 @@ final class ExchangeBadge: NSView {
             NSColor(white: 0.08, alpha: solid ? 1 : 0.87).cgColor,
         ]
         plate.shadowColor = NSColor.black.cgColor
-        plate.shadowOpacity = 0.25
+        plate.borderWidth = contrast ? 1.5 : 0.75
+        plate.borderColor = NSColor.white.withAlphaComponent(contrast ? 0.8 : 0.32).cgColor
+        plate.shadowOpacity = 0.18
         plate.shadowOffset = CGSize(width: 0, height: -2 * scale)
         plate.shadowRadius = 5 * scale
         plate.shadowPath = CGPath(

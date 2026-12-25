@@ -67,7 +67,7 @@ struct TourPlayer: View {
 
     var body: some View {
         let configuration = lesson.example(options)
-        Surface(radius: 15) {
+        Surface(radius: 20) {
             VStack(alignment: .leading, spacing: 0) {
                 Group {
                     if state.practicing {
@@ -87,7 +87,7 @@ struct TourPlayer: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 18).padding(.bottom, 18)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .task(id: running ? state.generation : nil) {
             guard running else { return }
@@ -150,7 +150,7 @@ struct TourPlayer: View {
                     Button {
                         show(item)
                     } label: {
-                        Capsule().fill(.primary.opacity(0.13))
+                        Capsule().fill(.primary.opacity(0.28))
                             .overlay(alignment: .leading) {
                                 GeometryReader { proxy in
                                     if item == lesson && !still {
@@ -181,7 +181,9 @@ struct TourPlayer: View {
                 }
             }
         }
-        .padding(.horizontal, 16).frame(height: 52)
+        .padding(.horizontal, 12).frame(height: 40)
+        .ponGlass(in: Capsule())
+        .padding(.horizontal, 12).padding(.top, -10).padding(.bottom, 12)
     }
 
     private func clock(at elapsed: TimeInterval) -> String {

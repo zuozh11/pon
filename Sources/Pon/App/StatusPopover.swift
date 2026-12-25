@@ -153,13 +153,8 @@ final class StatusController: NSObject, NSMenuDelegate {
 private final class Toast {
     private let label = NSTextField(labelWithString: "")
     private lazy var panel: Overlay = {
-        let view = NSVisualEffectView()
-        view.material = .hudWindow
-        view.state = .active
-        view.blendingMode = .behindWindow
-        view.wantsLayer = true
-        view.layer?.cornerRadius = 15
-        view.layer?.masksToBounds = true
+        let view = NSView()
+        PanelMaterial.install(in: view, radius: 20)
         label.font = .systemFont(ofSize: 13, weight: .medium)
         label.alignment = .center
         label.lineBreakMode = .byTruncatingTail

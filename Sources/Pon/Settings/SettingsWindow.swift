@@ -80,7 +80,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window.isRestorable = false
         window.isMovableByWindowBackground = true
         window.tabbingMode = .disallowed
+        // Let AppKit inset the window controls inside the floating sidebar.
+        window.toolbar = NSToolbar(identifier: "Pon.Settings")
         window.toolbarStyle = .unified
+        window.titlebarSeparatorStyle = .none
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenNone]
         window.backgroundColor = .clear
         window.isOpaque = false

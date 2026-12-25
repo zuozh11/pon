@@ -74,7 +74,7 @@ struct MiniDesktop: View {
             .background(PracticeArea().allowsHitTesting(false))
             .gesture(interaction(viewport: viewport))
         }
-        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(pane.title)
         .overlay(alignment: .topTrailing) { controls(frame) }
@@ -173,15 +173,15 @@ struct MiniDesktop: View {
         }
     }
 
-    private func controls(_ frame: StudioScene) -> some View {
-        HStack(spacing: 6) {
-            if interactive {
+    @ViewBuilder private func controls(_ frame: StudioScene) -> some View {
+        if interactive {
+            HStack(spacing: 6) {
                 if practice == .quick {
                     Button {
                         showOverview(false, select: frame.focused == .gallery ? .writing : .gallery)
                     } label: {
                         Text("⌘ Tab").font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12)
-                            .frame(height: 30).background(.black.opacity(0.78), in: Capsule())
+                            .frame(height: 30)
                     }.buttonStyle(.plain)
                 } else if pane == .mission {
                     let open = frame.overview > 0
@@ -210,9 +210,12 @@ struct MiniDesktop: View {
                     }
                 }
             }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .ponGlass(in: Capsule())
+            .padding(pane == .snap ? 35 : 10)
         }
-        .foregroundStyle(.white)
-        .padding(pane == .snap ? 35 : 10)
     }
 
     private func tool(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
@@ -220,7 +223,6 @@ struct MiniDesktop: View {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .semibold))
                 .frame(width: 28, height: 28)
-                .background(.black.opacity(0.72), in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain).help(label).accessibilityLabel(label)

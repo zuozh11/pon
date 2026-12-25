@@ -269,17 +269,14 @@ private struct ModifierButtons: View {
                     .foregroundStyle(selected ? UI.onGold : .primary)
                     .padding(.horizontal, 9)
                     .frame(minWidth: 42, minHeight: 29)
-                    .background(
-                        selected ? UI.gold : Color.primary.opacity(0.065),
-                        in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    )
+                    .ponGlass(in: Capsule(), gold: selected, interactive: true)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(name(key))
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
-        }.fixedSize()
+        }.fixedSize().ponGlassGroup()
     }
 }
 
@@ -308,7 +305,7 @@ private struct ChoiceCard: View {
     let select: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         Button(action: select) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {

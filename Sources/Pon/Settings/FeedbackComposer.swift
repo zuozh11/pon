@@ -192,23 +192,15 @@ struct FeedbackChoices: View {
 
 private struct FeedbackAction: ButtonStyle {
     var primary: Bool
-    @Environment(\.colorSchemeContrast) private var contrast
-    @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-        let state = configuration.isPressed ? 0.15 : hovering ? 0.08 : 0
         configuration.label
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(primary ? UI.onGold : .primary)
             .frame(maxWidth: .infinity, minHeight: 36)
-            .background(primary ? UI.gold : Color.primary.opacity(0.045), in: shape)
-            .overlay(shape.fill((primary ? UI.onGold : Color.primary).opacity(state)))
-            .overlay(
-                shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.55 : primary ? 0.08 : 0.22))
-            )
-            .contentShape(shape)
-            .onHover { hovering = $0 }
+            .ponGlass(in: Capsule(), gold: primary, interactive: true)
+            .brightness(configuration.isPressed ? -0.07 : 0)
+            .contentShape(Capsule())
     }
 }
 
