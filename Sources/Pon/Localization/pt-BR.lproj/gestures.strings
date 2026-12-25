@@ -69,7 +69,7 @@
 "gestures.demo.focus" = "Passar sobre Fotos parcialmente coberto não muda o foco. Calendário, totalmente visível, recebe o foco.";
 "gestures.demo.pair" = "Solte uma janela na metade esquerda ou direita de outra na mesma tela para colocá-las lado a lado. Passe o cursor para ver o par.";
 "gestures.demo.icons" = "O ícone abaixo de cada janela identifica o app.";
-"gestures.demo.highlight" = "Destaca em dourado a janela selecionada e mostra o nome do app abaixo.";
+"gestures.demo.highlight" = "Destaca em azul a janela selecionada e mostra o nome do app abaixo.";
 "gestures.demo.depth" = "A profundidade vai de zero ao máximo e volta ao valor atual de %@. Defina zero para desativar.";
 "gestures.demo.cross" = "Aponte para uma janela e clique no botão superior esquerdo para fechá-la.";
 "gestures.demo.close" = "Aponte para Fotos e pressione ⌘W para fechar a janela.";

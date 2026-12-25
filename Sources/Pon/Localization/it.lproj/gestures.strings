@@ -69,7 +69,7 @@
 "gestures.demo.focus" = "Il focus non cambia su Foto parzialmente coperta. Passando su Calendario del tutto visibile, si attiva.";
 "gestures.demo.pair" = "Rilascia una finestra sulla metà sinistra o destra di un’altra sullo stesso schermo per affiancarle. Passa il puntatore per vedere la finestra abbinata.";
 "gestures.demo.icons" = "L’icona sotto la finestra identifica l’app.";
-"gestures.demo.highlight" = "Evidenzia la finestra in giallo oro e mostra sotto il nome dell’app.";
+"gestures.demo.highlight" = "Evidenzia la finestra in blu e mostra sotto il nome dell’app.";
 "gestures.demo.depth" = "La profondità va da zero al massimo e torna al valore attuale di %@. Imposta zero per disattivarla.";
 "gestures.demo.cross" = "Punta una finestra e fai clic in alto a sinistra per chiuderla.";
 "gestures.demo.close" = "Punta Foto e premi ⌘W per chiudere la finestra.";

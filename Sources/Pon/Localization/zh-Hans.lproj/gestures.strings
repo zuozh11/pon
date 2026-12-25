@@ -69,7 +69,7 @@
 "gestures.demo.focus" = "移过被遮挡的相册时焦点不变。移入无遮挡的日历时，日历自动聚焦。";
 "gestures.demo.pair" = "把窗口拖到同屏另一扇窗的左半边或右半边，松手并排。悬停可查看搭档。";
 "gestures.demo.icons" = "窗口下方显示应用图标，方便辨认。";
-"gestures.demo.highlight" = "用金黄色高亮选中的窗口，并在下方显示应用名称。";
+"gestures.demo.highlight" = "用蓝色高亮选中的窗口，并在下方显示应用名称。";
 "gestures.demo.depth" = "演示从无景深到最强，再停在当前强度 %@。设为 0 可关闭。";
 "gestures.demo.cross" = "移动鼠标到窗口上，点左上角的按钮关闭它。";
 "gestures.demo.close" = "指向相册，按 ⌘W 关闭这扇窗口。";

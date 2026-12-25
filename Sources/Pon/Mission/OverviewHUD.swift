@@ -240,9 +240,7 @@ final class OverviewHUD {
 }
 
 enum MissionMarks {
-    static let selectionOpacity = 0.12
-    static let pairOpacity = 0.22
-    static let selectionColor = NSColor.ponYellow.withAlphaComponent(selectionOpacity)
+    static let selectionColor = NSColor(srgbRed: 0.10, green: 0.48, blue: 0.96, alpha: 0.20)
 
     static func hint(size: CGSize, in screen: CGRect, avoiding covers: [CGRect]) -> CGRect? {
         let frame = CGRect(
@@ -467,13 +465,13 @@ private final class MarkView: NSView {
         let cuts: [CGRect]
         switch mark?.art {
         case .pair(let weak):
-            layer.backgroundColor = NSColor.ponYellow.withAlphaComponent(weak ? 0.06 : MissionMarks.pairOpacity).cgColor
-            layer.borderColor = NSColor.ponYellow.withAlphaComponent(weak ? 0.55 : 1).cgColor
+            layer.backgroundColor = NSColor.systemBlue.withAlphaComponent(weak ? 0.10 : 0.34).cgColor
+            layer.borderColor = NSColor.systemBlue.withAlphaComponent(weak ? 0.55 : 0.95).cgColor
             layer.borderWidth = weak ? 1.5 : 3
             cuts = []
         case .selection(let covers):
             layer.backgroundColor = MissionMarks.selectionColor.cgColor
-            layer.borderColor = NSColor.ponYellow.cgColor
+            layer.borderColor = NSColor.systemBlue.withAlphaComponent(0.9).cgColor
             layer.borderWidth = 2.5
             cuts = covers
         case .wallpaper(let image, let crop, _, let covers):

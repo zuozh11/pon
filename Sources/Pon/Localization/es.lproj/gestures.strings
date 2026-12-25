@@ -69,7 +69,7 @@
 "gestures.demo.focus" = "Pasar sobre Fotos, parcialmente tapada, no cambia el enfoque. Calendario, totalmente visible, sí lo recibe.";
 "gestures.demo.pair" = "Suelta una ventana en la mitad izquierda o derecha de otra en la misma pantalla para colocarlas en paralelo. Pasa el puntero para ver su pareja.";
 "gestures.demo.icons" = "El icono bajo cada ventana identifica la app.";
-"gestures.demo.highlight" = "Resalta en dorado la ventana seleccionada y muestra debajo el nombre de la app.";
+"gestures.demo.highlight" = "Resalta en azul la ventana seleccionada y muestra debajo el nombre de la app.";
 "gestures.demo.depth" = "La profundidad pasa de cero al máximo y vuelve al valor actual de %@. Ponla a cero para desactivarla.";
 "gestures.demo.cross" = "Apunta a una ventana y haz clic en el botón superior izquierdo para cerrarla.";
 "gestures.demo.close" = "Apunta a Fotos y pulsa ⌘W para cerrar esta ventana.";
