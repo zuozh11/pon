@@ -48,9 +48,17 @@ struct GripFootprint: Equatable {
 
     func contains(_ p: CGPoint) -> Bool { frame.contains(p) }
 
+    // Reach one point into each native resize edge without extending along the seam.
+    static let edgeOverlap: CGFloat = 1
+
+    static func padded(_ opening: CGRect, vertical: Bool) -> CGRect {
+        opening.insetBy(dx: vertical ? -edgeOverlap : 0, dy: vertical ? 0 : -edgeOverlap)
+    }
+
     // Follow the current animated length. Across the seam take the entire
     // gap, retaining the visible grip as a minimum on narrow or flush edges.
-    func spanning(_ opening: CGRect, vertical: Bool) -> Self {
+    func spanning(_ gap: CGRect, vertical: Bool) -> Self {
+        let opening = Self.padded(gap, vertical: vertical)
         var hit = frame
         if vertical {
             hit.origin.x = min(frame.minX, opening.minX)

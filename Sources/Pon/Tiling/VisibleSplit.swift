@@ -64,6 +64,10 @@ struct VisibleSplit: Equatable {
             && seam.frames.contains { $0.contains(point) }
     }
 
+    func paddedOpening(_ rect: CGRect) -> CGRect {
+        GripFootprint.padded(rect, vertical: seam.vertical)
+    }
+
     // Use the two real openings instead of a rectangular hit area over
     // the shorter gap's window. Convert to the unflipped panel coordinates.
     var staggeredMask: CGPath? {
@@ -76,8 +80,8 @@ struct VisibleSplit: Equatable {
                 x: clipped.minX - frame.minX, y: frame.maxY - clipped.maxY,
                 width: clipped.width, height: clipped.height)
         }
-        let wider = local(widerRegion)
-        var path = CGPath(rect: local(region), transform: nil)
+        let wider = local(paddedOpening(widerRegion))
+        var path = CGPath(rect: local(paddedOpening(region)), transform: nil)
         if wider.isEmpty { return path }
         path = path.union(CGPath(rect: wider, transform: nil))
         for cover in widerCovers {
@@ -89,7 +93,9 @@ struct VisibleSplit: Equatable {
 
     var panelFrame: CGRect {
         // When there is no empty gap, only the visible bar should catch clicks.
-        let extra = min(hitPadding, seam.gap == 0 ? (PonMotion.gripWidth - 1) / 2 : max(0, (28 - seam.gap) / 2))
+        let extra = min(
+            hitPadding,
+            seam.gap == 0 ? (PonMotion.gripWidth - 1) / 2 : max(GripFootprint.edgeOverlap, (28 - seam.gap) / 2))
         return region.insetBy(dx: seam.vertical ? -extra : 0, dy: seam.vertical ? 0 : -extra)
     }
 
@@ -100,7 +106,7 @@ struct VisibleSplit: Equatable {
     }
 
     var hoverFrame: CGRect {
-        let frame = targets.count == 3 ? region.union(widerRegion) : panelFrame
+        let frame = targets.count == 3 ? paddedOpening(region.union(widerRegion)) : panelFrame
         return seam.vertical
             ? frame.insetBy(dx: 0, dy: gripSpan.inset)
             : frame.insetBy(dx: gripSpan.inset, dy: 0)
@@ -237,7 +243,8 @@ struct VisibleSplit: Equatable {
             let opening = wider.intersection(span)
             if !opening.isEmpty {
                 result.widerRegion = opening
-                result.widerCovers = covers.filter { $0.intersects(opening) }
+                let padded = result.paddedOpening(opening)
+                result.widerCovers = covers.filter { $0.intersects(padded) }
             }
         }
         guard result.contains(point) else { return nil }

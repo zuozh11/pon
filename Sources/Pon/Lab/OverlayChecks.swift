@@ -169,7 +169,7 @@
             await pause(235)
             let grip = hub.tiling.divider.gripPanel
             check(grip.isVisible && grip.ignoresMouseEvents, "approach shows grip without taking clicks")
-            let inside = CGPoint(x: right.minX - 1, y: right.midY)
+            let inside = CGPoint(x: right.minX, y: right.midY)
             CGWarpMouseCursorPosition(inside)
             hub.tiling.divider.moved()
             await pause(235)
@@ -178,7 +178,7 @@
             }
             // Both sides are outside the painted 7 pt bar. Verify WindowServer
             // routing before delivering a local press to the fixture panel only.
-            for x in [left.maxX + 1, inside.x] {
+            for x in [left.maxX - 1, inside.x] {
                 let point = NSPoint(x: x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - inside.y)
                 check(
                     NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == grip.windowNumber,

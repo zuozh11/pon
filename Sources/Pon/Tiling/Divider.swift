@@ -179,11 +179,16 @@ final class Divider {
         }
     }
 
-    // A white bar can extend a few pixels beyond a flush seam.
+    // Resolve a press on the native edge against its adjacent opening, while
+    // keeping the actual mouse-down position for the drag delta.
     private func probe(_ point: CGPoint) -> CGPoint {
-        guard let split = visible, split.targets.count != 3, footprint?.contains(point) == true,
-            !split.region.contains(point)
-        else { return point }
+        guard let split = visible, footprint?.contains(point) == true, !split.contains(point) else { return point }
+        if split.targets.count == 3 {
+            guard !split.widerCovers.contains(where: { $0.contains(point) }),
+                split.paddedOpening(split.region).contains(point)
+                    || (!split.widerRegion.isNull && split.paddedOpening(split.widerRegion).contains(point))
+            else { return point }
+        }
         return split.seam.vertical
             ? CGPoint(x: split.region.midX, y: point.y)
             : CGPoint(x: point.x, y: split.region.midY)
