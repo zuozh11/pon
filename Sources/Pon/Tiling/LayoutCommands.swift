@@ -6,7 +6,26 @@ extension Placement {
         guard settings.running else { return notify(settings.status) }
         if let explicit, !explicit.canParticipate { return }
         if action == .undo { return undo() }
-        let direct = action.tile != nil || action == .solo || action == .restore || action == .nextDisplay
+        // Never pin a WindowServer tween as a command's undo position.
+        let delay = SystemWindow.presentationDelay
+        if delay > 0 {
+            guard let target = explicit ?? SettingsWindow.focusedTarget ?? SystemWindow.frontmost() else { return }
+            advance()
+            let ticket = token
+            pendingLookup = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled, let self, self.token == ticket else { return }
+                self.pendingLookup = nil
+                guard !self.settings.secure, NSEvent.pressedMouseButtons == 0,
+                    explicit != nil || (SettingsWindow.focusedTarget ?? SystemWindow.frontmost()) == target
+                else { return }
+                self.perform(action, on: target)
+            }
+            return
+        }
+        let direct =
+            action.tile != nil || action == .center || action == .solo || action == .restore
+            || action == .nextDisplay
         if direct, let pid = explicit?.pid ?? NSWorkspace.shared.frontmostApplication?.processIdentifier,
             pid != getpid(), !options.excludes(pid)
         {
@@ -40,7 +59,7 @@ extension Placement {
                     let screen = NSScreen.owning(lookup.frame)
                 else { return self.notify(L10n.text("app.tiling.select")) }
                 self.perform(
-                    action, target: target, window: lookup.window, old: lookup.frame, screen: screen, direct: true)
+                    action, target: target, window: lookup.window, old: lookup.frame, screen: screen)
             }
             return
         }
@@ -49,12 +68,12 @@ extension Placement {
             let old = target.currentFrame, let window = target.resolve(at: old), let screen = NSScreen.owning(old)
         else { return notify(L10n.text("app.tiling.select")) }
         advance()
-        perform(action, target: target, window: window, old: old, screen: screen, direct: direct)
+        perform(action, target: target, window: window, old: old, screen: screen)
     }
 
     private func perform(
         _ action: Action, target: WindowTarget, window w: Window, old: CGRect,
-        screen: NSScreen, direct: Bool
+        screen: NSScreen
     ) {
         let area = options.tilingArea(on: screen)
         let dest: CGRect
@@ -117,8 +136,7 @@ extension Placement {
         }
         let pair = action == .solo ? history.pairs.first { $0[target] != nil } : nil
         place(
-            w, at: dest, original: old, title: action.title, mark: action != .restore,
-            commandFrame: direct ? old : nil
+            w, at: dest, original: old, title: action.title, mark: action != .restore
         ) { [weak self] actual in
             guard let self, action == .solo, let actual else { return }
             self.updateSoloSlot(for: target, restored: restoringSolo, original: old, placed: actual, pair: pair)

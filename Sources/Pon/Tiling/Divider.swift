@@ -284,7 +284,7 @@ final class Divider {
         timer = nil
         guard drag == nil else { return }
         let point = MainLoop.pointer
-        guard options.divider, NSEvent.pressedMouseButtons == 0,
+        guard options.divider, SystemWindow.presentationDelay == 0, NSEvent.pressedMouseButtons == 0,
             !options.matchesDrag(CGEventFlags(rawValue: UInt64(NSEvent.modifierFlags.rawValue))),
             let split = VisibleSplit.at(probe(point), options: options),
             expected == nil || split == expected,
@@ -448,7 +448,7 @@ final class Divider {
         }
         guide?.show(seam)
         drawGrip(seam)
-        if first { guide?.prepareHandoff(grip: panel) }
+        if first && !options.motion { guide?.prepareHandoff(grip: panel) }
     }
     func cancelHandleDrag() -> Bool {
         guard handleDrag != nil else { return false }
@@ -482,12 +482,13 @@ final class Divider {
         guide = nil
         // Only the release reaches AX. Keep the original limit checks,
         // rollback and grouped undo for the actual accepted frames.
-        drag.commit(seam)
+        drag.commit(seam, motion: options.motion)
         hideInteractive()
         pendingHover = drag
         guide = held
         if held != nil {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak drag] in
+            let timeout = 0.5 + (options.motion ? SystemWindow.presentationDuration : 0)
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self, weak drag] in
                 guard let self, let drag, self.pendingHover === drag else { return }
                 drag.cancelPending()
                 self.resumeHover()
@@ -498,7 +499,12 @@ final class Divider {
             guard let guide = self.guide, let accepted else { return self.resumeHover() }
             // A new app minimum can only be learned during the real write.
             if accepted != seam { guide.show(accepted) }
-            self.waitForPresentation(drag, targets: targets, frames: accepted.frames)
+            let delay = SystemWindow.presentationDelay
+            if delay > 0 { guide.hide() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak drag] in
+                guard let drag else { return }
+                self?.waitForPresentation(drag, targets: targets, frames: accepted.frames)
+            }
         }
     }
 

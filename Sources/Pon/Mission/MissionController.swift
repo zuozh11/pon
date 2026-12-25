@@ -125,7 +125,9 @@ final class MissionController {
     }
 
     private func overviewAnnounced(_ signal: EntrySignal) {
-        guard settings.running, !switching, !showing, cleanup == nil else { return }
+        guard settings.running, !switching, !showing, cleanup == nil, SystemWindow.presentationDelay == 0 else {
+            return
+        }
         // A child count edge alone does not identify Mission Control.
         if signal == .childCount && entryRetry?.isValid == true { return health(announced: true) }
         entrySignal = signal
@@ -225,6 +227,7 @@ final class MissionController {
             return
         }
         if !switching && !showing {
+            guard SystemWindow.presentationDelay == 0 else { return }
             focus.health()
             guard options.hasOverview else { return }
             guard let snapshot = OverviewSnapshot.readNative() else {
@@ -790,10 +793,12 @@ final class MissionController {
             let live = WindowStack.visibleFrames([drop.other, drop.dragged], local: SettingsAccess.current)
             if let first = live[drop.other], let second = live[drop.dragged],
                 first.matchesPlacement(expected.0, tolerance: 2), second.matchesPlacement(expected.1, tolerance: 2),
-                NSScreen.owning(first)?.displayID == drop.display, NSScreen.owning(second)?.displayID == drop.display
+                NSScreen.owning(first)?.displayID == drop.display,
+                NSScreen.owning(second)?.displayID == drop.display
             {
                 placement.pair(
-                    source: drop.other, selected: drop.dragged, direction: drop.side, expected: (first, second))
+                    source: drop.other, selected: drop.dragged, direction: drop.side, expected: (first, second),
+                    exitingOverview: true)
             } else if now - (run.closing ?? now) < options.closeTimeout {
                 run.awaitingPairDesktop = true
                 return

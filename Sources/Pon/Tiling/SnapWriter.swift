@@ -48,7 +48,7 @@ final class SnapWriter: @unchecked Sendable {
     }
 
     func enqueue(
-        _ goal: WindowDestination,
+        _ goal: WindowDestination, motion: Bool = false,
         missAt point: CGPoint? = nil, finished: @escaping @MainActor @Sendable (CGRect?) -> Void
     ) {
         let rect = goal.rect
@@ -100,19 +100,13 @@ final class SnapWriter: @unchecked Sendable {
                     return
                 }
                 before = live
-                let resize = live.size != rect.size
-                let move = live.origin != rect.origin
-                // Move before expanding toward the top/left so the old origin
-                // cannot constrain the requested size. Shrink before moving out.
-                let moveFirst = rect.width >= live.width && rect.height >= live.height
-                if resize && !moveFirst { window.setSize(rect.size) }
-                if move && !cancelled { window.setPosition(rect.origin) }
-                // A mixed resize can be clipped by the old bottom/right
-                // edge. Finish the growing axis after moving into free space.
-                let clipped =
-                    (rect.height > live.height && live.minY + rect.height > goal.area.maxY)
-                    || (rect.width > live.width && live.minX + rect.width > goal.area.maxX)
-                if resize && (moveFirst || (move && clipped)) && !cancelled { window.setSize(rect.size) }
+                guard let write = SnapMotion.Write(window, from: live, to: rect, in: goal.area) else {
+                    return reject()
+                }
+                if motion {
+                    _ = SystemWindow.beginPlacement { !cancelled }
+                }
+                write.send { !cancelled }
                 submitted = !cancelled
             }
             guard let before else { return }

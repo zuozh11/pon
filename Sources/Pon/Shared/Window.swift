@@ -72,9 +72,6 @@ struct Window {
     func withImmediateFrameChanges(_ change: () -> Void) {
         if let element { element.withImmediateFrameChanges(change) } else { change() }
     }
-    func moveOrigin(to point: CGPoint) {
-        withImmediateFrameChanges { setPosition(point) }
-    }
 
     func apply(_ rect: CGRect) {
         guard rect.isUsable else { return }

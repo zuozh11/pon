@@ -548,6 +548,7 @@ extension DividerHints {
         landingCheck = Task { @MainActor [weak self] in
             // Pair and exchange report both windows synchronously. Share a
             // single snapshot, retrying once only if the compositor trails AX.
+            try? await Task.sleep(for: .seconds(SystemWindow.presentationDelay))
             for delay in [32, 55] {
                 try? await Task.sleep(for: .milliseconds(delay))
                 guard !Task.isCancelled, let self, self.placement.token == token,

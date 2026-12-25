@@ -2,7 +2,7 @@ import AppKit
 import PonLayout
 
 /// A gesture and its optional companion selections share a token. Every new
-/// press invalidates unfinished animation frames and late placement corrections.
+/// press invalidates queued writes and late placement corrections.
 @MainActor
 final class Placement {
     let settings: Settings
@@ -40,7 +40,7 @@ final class Placement {
     }
 
     func prunePairs(on desktop: [WindowStack.Surface]) {
-        guard flights.isEmpty, !correcting, !history.pairs.isEmpty else { return }
+        guard SystemWindow.presentationDelay == 0, !correcting, !history.pairs.isEmpty else { return }
         let frames = Dictionary(desktop.map { ($0.target, $0.frame) }, uniquingKeysWith: { a, _ in a })
         let solo = soloSlots
         history.prunePairs { pair in
@@ -62,16 +62,13 @@ final class Placement {
     init(_ settings: Settings) { self.settings = settings }
 
     private struct Flight {
-        let window: Window
         let before: CGRect
         let goal: WindowDestination
-        var dest: CGRect { goal.rect }
         let title: String
         let mark: Bool
         let tileDrag: Bool
         let ticket: Int
         var writer: SnapWriter?
-        var last: CGRect?
     }
     private var held: (target: WindowTarget, flight: Flight, other: Bool)?
     private var regrab: (target: WindowTarget, slot: LayoutHistory.Slot)?
@@ -80,7 +77,7 @@ final class Placement {
     var pendingLookup: Task<Void, Never>? {
         willSet { pendingLookup?.cancel() }
     }
-    var correcting: Bool { !corrections.isEmpty || pendingLookup != nil }
+    var correcting: Bool { !flights.isEmpty || !corrections.isEmpty || pendingLookup != nil }
 
     // The chord owns down before it knows if a drag will follow. Invalidate
     // outstanding selections without joining AX writes or settling a flight.
@@ -161,36 +158,8 @@ final class Placement {
         pendingLookup = nil
         regrab = nil
         if pressing { holdSnap() }
-        let previous = flights
+        for flight in flights.values { flight.writer?.stop() }
         flights.removeAll()
-        for flight in previous.values { flight.writer?.stop() }
-        if !previous.isEmpty && settings.running && AXIsProcessTrusted() {
-            for (target, flight) in previous {
-                guard let last = flight.last, flight.window.identity == target,
-                    flight.window.frame == last
-                else {
-                    continue
-                }
-                if settle && last != flight.dest {
-                    if last.size == flight.dest.size {
-                        flight.window.moveOrigin(to: flight.dest.origin)
-                    } else {
-                        flight.window.apply(flight.dest)
-                    }
-                    guard
-                        let final = flight.goal.align(
-                            flight.window, observed: flight.window.frame, from: last,
-                            active: { flight.window.identity == target }),
-                        flight.goal.accepts(final)
-                    else { continue }
-                }
-                if let current = flight.window.frame {
-                    record(
-                        flight.window, before: flight.before, after: current, title: flight.title,
-                        mark: flight.mark && settle)
-                }
-            }
-        }
         corrections.removeAll(keepingCapacity: true)
         token &+= 1
         if !pressing {
@@ -228,7 +197,9 @@ final class Placement {
             }
             if targets.count == 2, let step = self.history.last, step.token == ticket,
                 step.previousPairs.contains(where: { pair in
-                    targets.indices.allSatisfy { pair[targets[$0]]?.matchesPlacement(start[$0], tolerance: 2) == true }
+                    targets.indices.allSatisfy {
+                        pair[targets[$0]]?.matchesPlacement(start[$0], tolerance: 2) == true
+                    }
                 })
             {
                 self.connect(targets[0], end[0], targets[1], end[1])
@@ -252,45 +223,26 @@ final class Placement {
     func place(
         _ window: Window, at dest: CGRect, original: CGRect, title: String, mark: Bool = true,
         deferFailure: ((CGRect?) -> Void)? = nil, tileDrag: Bool = false,
-        commandFrame: CGRect? = nil, then done: @escaping (CGRect?) -> Void = { _ in }
+        then done: @escaping (CGRect?) -> Void = { _ in }
     ) -> Bool {
         guard dest.isUsable, window.allowed(by: options) else {
             done(nil)
             return false
         }
-        // A directly held AX window is sufficient for a single placement. If
-        // WindowServer identity is unavailable, skip history and interpolation.
         let target = window.target
         let ticket = token
         let goal = WindowDestination(dest, options: options)
-        // A remote resize can trigger a full browser relayout. Never queue
-        // interpolated sizes behind one another, even on a fast display.
-        let direct = tileDrag || commandFrame != nil || deferFailure != nil
-        let initial: CGRect?
-        if tileDrag {
-            initial = target?.presentedFrame ?? window.frame
-        } else if direct {
-            initial = commandFrame ?? original
-        } else {
-            initial = window.frame
-        }
-        let start = initial ?? original
-        // Center is the only interpolated external command. Do not resize it
-        // five times, or take back a window resized after command selection.
-        let moveOnly =
-            !direct && window.element != nil && target != nil && original.size == dest.size
-            && NSScreen.owning(original)?.displayID == NSScreen.owning(dest)?.displayID
-        if moveOnly && initial != original {
-            done(nil)
-            return false
-        }
+        let start = tileDrag ? target?.presentedFrame ?? window.frame ?? original : original
         let writer =
-            direct && initial != nil && target?.pid != getpid()
-            ? target.map { SnapWriter(window, target: $0, start: start, drop: tileDrag) } : nil
+            window.element == nil
+            ? nil
+            : target.map {
+                SnapWriter(window, target: $0, start: start, drop: tileDrag)
+            }
         if let target {
             flights[target]?.writer?.stop()
             flights[target] = Flight(
-                window: window, before: original, goal: goal, title: title, mark: mark,
+                before: original, goal: goal, title: title, mark: mark,
                 tileDrag: tileDrag, ticket: ticket, writer: writer)
         }
         let finish: @MainActor @Sendable (CGRect?) -> Void = { [weak self] applied in
@@ -333,51 +285,20 @@ final class Placement {
             done(actual)
         }
         if let writer {
-            writer.enqueue(goal, finished: finish)
+            writer.enqueue(goal, motion: options.motion, finished: finish)
             return true
         }
-        let begin = DispatchTime.now()
-        let frames: [Double] =
-            direct || window.element == nil || target == nil || start == dest || !options.motion
-            ? [1] : SnapMotion.steps
-        for (i, t) in frames.enumerated() {
-            let deadline = begin + Double(i) * SnapMotion.interval
-            DispatchQueue.main.asyncAfter(deadline: deadline) { [weak self] in
-                guard let self, self.token == ticket else { return }
-                if let target {
-                    guard let flight = self.flights[target], flight.writer === writer else { return }
-                }
-                if window.element == nil, window.identity == nil {
-                    if t == 1 { finish(nil) }
-                    return
-                }
-                if t < 1 && DispatchTime.now() >= deadline + SnapMotion.interval { return }
-                guard self.settings.running && AXIsProcessTrusted() else {
-                    if t == 1 { finish(nil) }
-                    return
-                }
-                func tween(_ a: CGFloat, _ b: CGFloat) -> CGFloat { (a + (b - a) * t).rounded() }
-                if start != dest {
-                    let rect = CGRect(
-                        x: tween(start.minX, dest.minX), y: tween(start.minY, dest.minY),
-                        width: tween(start.width, dest.width), height: tween(start.height, dest.height))
-                    if moveOnly { window.moveOrigin(to: rect.origin) } else { window.apply(rect) }
-                }
-                let actual = window.frame
-                if moveOnly, actual?.size != start.size {
-                    if let target { self.flights[target] = nil }
-                    done(nil)
-                    return
-                }
-                if t == 1 {
-                    finish(
-                        goal.align(window, observed: actual, from: start) {
-                            self.token == ticket && (target == nil || window.identity == target)
-                        })
-                } else if let target {
-                    self.flights[target]?.last = actual
-                }
-            }
+        // Local settings and unnumbered windows have no verified external AX target.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.token == ticket else { return }
+            guard self.settings.running, AXIsProcessTrusted(),
+                window.element != nil || window.identity != nil
+            else { return finish(nil) }
+            if start != dest { window.apply(dest) }
+            finish(
+                goal.align(window, observed: window.frame, from: start) {
+                    self.token == ticket && (target == nil || window.identity == target)
+                })
         }
         return true
     }
@@ -390,7 +311,8 @@ final class Placement {
     ) {
         let ticket = token
         corrections.insert(target)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3 * SnapMotion.interval) { [weak self] in
+        let delay = max(SystemWindow.presentationDelay, 3 * SnapMotion.interval)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.token == ticket, self.corrections.remove(target) != nil else { return }
             guard let frame = read(), goal.accepts(frame) else { return completion(nil) }
             completion(frame)
@@ -461,7 +383,7 @@ final class Placement {
         var partial = initial
         // Activation may restore the app's old frame. A new gesture supersedes
         // this transaction, including delayed corrections for a failed first try.
-        for delay in [0.23, 0.48] {
+        for delay in SystemWindow.presentationDelay > 0 ? [0.48] : [0.23, 0.48] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, self.token == ticket, self.corrections.contains(target) else { return }
                 if delay == 0.48 { self.corrections.remove(target) }

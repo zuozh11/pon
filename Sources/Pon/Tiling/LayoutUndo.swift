@@ -81,11 +81,14 @@ extension Placement {
     private func undo(_ step: LayoutHistory.Step, allowPresentationDelay: Bool) {
         guard history.last == step, settings.running, !settings.secure, AXIsProcessTrusted() else { return }
         var plan = UndoPlan(changes: step.changes.reversed().filter { !options.excludes($0.target) })
-        plan.resolve(in: plan.visibleFrames(), allowPresentationDelay: allowPresentationDelay)
-        guard plan.awaitingPresentation else { return restore(step, plan: plan) }
+        let delay = SystemWindow.presentationDelay
+        if delay == 0 {
+            plan.resolve(in: plan.visibleFrames(), allowPresentationDelay: allowPresentationDelay)
+            guard plan.awaitingPresentation else { return restore(step, plan: plan) }
+        }
         let ticket = token
         pendingLookup = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(SnapMotion.interval))
+            try? await Task.sleep(for: .seconds(max(delay, SnapMotion.interval)))
             guard let self, !Task.isCancelled, token == ticket else { return }
             pendingLookup = nil
             guard NSEvent.pressedMouseButtons == 0, !SystemWindow.secureInput else { return }
@@ -98,24 +101,28 @@ extension Placement {
         let live = plan.visibleFrames()
         var restored: [WindowTarget: CGRect] = [:]
         var retry = Set<WindowTarget>()
+        var changes: [Change] = []
         for item in plan.changes {
             let id = item.target
             guard let frame = live[id], !options.excludes(id), item.stillPlaced(at: frame) else { continue }
             guard let window = plan.window(for: id, at: frame, returning: returning),
-                let dest = item.destination(from: frame, options: options),
-                let actual = applyTogether([Change(window, id, before: frame, after: dest)])?.first
+                let dest = item.destination(from: frame, options: options)
             else {
                 retry.insert(id)
                 continue
             }
-            restored[id] = actual
+            changes.append(Change(window, id, before: frame, after: dest))
+        }
+        let results = animateGroup(changes) ?? changes.map { applyTogether([$0], motion: false)?.first }
+        for (change, result) in zip(changes, results) {
+            if let result { restored[change.target] = result } else { retry.insert(change.target) }
         }
         // Return an unrelated window used to reach the island only after
         // a member of the actual layout has been restored.
         if let returning, !restored.isEmpty, !plan.changes.contains(where: { $0.target == returning.target }),
             returning.target.currentFrame == returning.before
         {
-            _ = applyTogether([returning])
+            _ = applyTogether([returning], motion: false)
         }
         finishUndo(restored: restored, retry: retry)
         if restored.count == step.changes.count {

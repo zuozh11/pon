@@ -70,7 +70,7 @@ final class LinkedResize: @unchecked Sendable {
         start = seam
     }
 
-    func commit(_ next: SplitSeam) {
+    func commit(_ next: SplitSeam, motion: Bool) {
         let deadline = DispatchTime.now() + .milliseconds(360)
         AXFrameApplier.queue.async { [self] in
             guard next != start else { return }
@@ -113,7 +113,7 @@ final class LinkedResize: @unchecked Sendable {
             if let local { participants[local] = SettingsParticipant(measured.frames[local]) }
             let restore = Set(targets.map(\.pid)).compactMap(AXUIElement.suspendEnhancedUI)
             var stage = "Participant changed before resize"
-            let result = Self.applyResize(participants, from: measured) {
+            let result = Self.applyResize(participants, from: measured, motion: motion) {
                 let live = WindowTarget.visible(including: local.map { targets[$0] })
                 guard pressed.recheck(live, resolved: targets) else { return nil }
                 if let local, group.windows[local].frame != measured.frames[local] { return nil }
@@ -196,7 +196,7 @@ final class LinkedResize: @unchecked Sendable {
     }
 
     static func applyResize(
-        _ windows: [any LinkedWindow], from seam: SplitSeam, latest: () -> SplitSeam?
+        _ windows: [any LinkedWindow], from seam: SplitSeam, motion: Bool = false, latest: () -> SplitSeam?
     ) -> SplitSeam? {
         let peers = Participants(windows: windows)
         guard let next = latest() else { return nil }
@@ -283,10 +283,20 @@ final class LinkedResize: @unchecked Sendable {
         }
 
         // Probe the shrinking windows once per release, including reversals.
+        // Only the shrink probe is known before we learn the app minima.
+        // Subsequent corrections belong to this same release.
+        let probes =
+            motion
+            ? shrinking.compactMap { i -> SnapMotion.Write? in
+                guard let window = windows[i] as? Window else { return nil }
+                return SnapMotion.Write(window, from: seam.frames[i], to: sent[i], in: seam.frames[i])
+            } : []
+        let submitted = SnapMotion.submit(probes) { latest() == next }
+        if !submitted && !probes.isEmpty && latest() != next { return nil }
         var excess: CGFloat = 0
         let sizes = peers.read { i, window in
             guard shrinking.contains(i), next.frames[i].size != seam.frames[i].size else { return seam.frames[i] }
-            window.setSize(next.frames[i].size)
+            if !submitted || !(window is Window) { window.setSize(next.frames[i].size) }
             let read = window.frame
             guard read == seam.frames[i] || read == nil else { return read }
             let second = window.frame

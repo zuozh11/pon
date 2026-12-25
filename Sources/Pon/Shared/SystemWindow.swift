@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import os
 
 // Isolate the two optional, private symbols. Identity is never inferred from
 // an app name, a title or a near-by thumbnail for a focus / close request.
@@ -37,6 +38,31 @@ enum SystemWindow {
         var number: CGWindowID = 0
         guard readNumber?(window, &number) == 0, number > 0 else { return nil }
         return number
+    }
+
+    // WindowServer can present intermediate frames for ~400 ms after AX
+    // has accepted the destination. Share the interval across both AX lanes.
+    static let presentationDuration = 0.46
+    private static let presentingUntil = OSAllocatedUnfairLock(initialState: CFTimeInterval.zero)
+    static var presentationDelay: TimeInterval {
+        presentingUntil.withLock { max(0, $0 - CACurrentMediaTime()) }
+    }
+
+    // Undocumented, non-atomic App Exposé toggle. Never retry or synthesize
+    // Escape. The caller has already prepared every AX value for this layout.
+    static func beginPlacement(active: () -> Bool) -> Bool {
+        guard let notifyDock, presentationDelay == 0, !OverviewSnapshot.isPresent(),
+            active(), !secureInput, NSEvent.pressedMouseButtons == 0
+        else { return false }
+        return presentingUntil.withLock { until in
+            let now = CACurrentMediaTime()
+            guard now >= until else { return false }
+            let action = "com.apple.expose.front.awake" as CFString
+            until = now + presentationDuration
+            _ = notifyDock(action, 0)
+            _ = notifyDock(action, 0)
+            return true
+        }
     }
 
     @MainActor

@@ -19,9 +19,48 @@ extension Placement {
         }
     }
 
+    // A nil batch means no write was sent. After submission, read every
+    // member even on partial failure so rollback can account for both sides.
+    func animateGroup(_ changes: [Change]) -> [CGRect?]? {
+        guard options.motion, SystemWindow.presentationDelay == 0, settings.running,
+            !settings.secure, AXIsProcessTrusted(), !changes.isEmpty,
+            changes.allSatisfy({ $0.window.element != nil && !options.excludes($0.target) && $0.after.isUsable })
+        else { return nil }
+        let ticket = token
+        let goals = changes.map { WindowDestination($0.after, options: options) }
+        let writes = zip(changes, goals).compactMap { change, goal in
+            SnapMotion.Write(change.window, from: change.atWrite, to: change.after, in: goal.area)
+        }
+        let restore = Set(writes.map(\.pid)).compactMap(AXUIElement.suspendEnhancedUI)
+        defer { for resume in restore { resume() } }
+        guard
+            SnapMotion.submit(
+                writes,
+                active: {
+                    token == ticket
+                        && changes.allSatisfy {
+                            $0.window.identity == $0.target
+                                && $0.window.frame?.matchesPlacement($0.atWrite, tolerance: 2) == true
+                        }
+                })
+        else { return nil }
+        return zip(changes, goals).map { change, goal in
+            guard change.window.identity == change.target, let observed = change.window.frame else { return nil }
+            if observed.matchesPlacement(change.after) { return observed }
+            guard
+                let actual = goal.align(
+                    change.window, observed: observed, from: change.atWrite,
+                    active: {
+                        token == ticket && change.window.identity == change.target
+                    }), goal.accepts(actual)
+            else { return nil }
+            return actual
+        }
+    }
+
     /// Return the actual frames for history, feedback and undo. A size limit
     /// changes the layout. Only a lost or externally changed window aborts it.
-    func applyTogether(_ changes: [Change], pair: Bool = false) -> [CGRect]? {
+    func applyTogether(_ changes: [Change], pair: Bool = false, motion: Bool = true) -> [CGRect]? {
         let ticket = token
         let options = settings.options
         guard !changes.isEmpty, settings.running, !settings.secure, AXIsProcessTrusted(),
@@ -59,21 +98,30 @@ extension Placement {
             else { return nil }
             return frame
         }
-        for change in changes {
-            var rect = change.after
-            if pair, let first = accepted.first {
-                rect = rect.makingRoom(for: first, insteadOf: changes[0].after, gap: options.spacing)
+        if motion, let batch = animateGroup(changes) {
+            accepted = zip(changes, batch).map { $1 ?? $0.atWrite }
+            guard !batch.contains(nil) else { return interrupted() }
+        } else {
+            for change in changes {
+                guard let frame = place(change, from: change.atWrite, at: change.after) else {
+                    return interrupted()
+                }
+                accepted.append(frame)
             }
-            guard let frame = place(change, from: change.atWrite, at: rect) else { return interrupted() }
-            accepted.append(frame)
         }
-        // A minimum may only become known when placing the second window.
-        if pair, accepted.count == 2, accepted[0].size == changes[0].after.size {
-            let first = changes[0].after
-            let room = first.makingRoom(for: accepted[1], insteadOf: changes[1].after, gap: options.spacing)
-            if room != first {
-                guard let frame = place(changes[0], from: accepted[0], at: room) else { return interrupted() }
-                accepted[0] = frame
+        // Only the actual write reveals app minima. Keep the opposite edge
+        // pinned and give the constrained member room without another toggle.
+        if pair, accepted.count == 2 {
+            let constrained = accepted[0].size == changes[0].after.size ? 1 : 0
+            let other = 1 - constrained
+            let planned = changes[other].after
+            let room = planned.makingRoom(
+                for: accepted[constrained], insteadOf: changes[constrained].after, gap: options.spacing)
+            if room != planned {
+                guard let frame = place(changes[other], from: accepted[other], at: room) else {
+                    return interrupted()
+                }
+                accepted[other] = frame
             }
         }
         guard zip(changes, accepted).allSatisfy({ $0.window.frame?.matchesPlacement($1, tolerance: 2) == true })
@@ -135,7 +183,8 @@ extension Placement {
 
     @discardableResult
     func pair(
-        source: WindowTarget, selected: WindowTarget, direction: Direction, expected: (CGRect, CGRect)? = nil
+        source: WindowTarget, selected: WindowTarget, direction: Direction, expected: (CGRect, CGRect)? = nil,
+        exitingOverview: Bool = false
     ) -> Bool {
         guard source != selected, !options.excludes(source), !options.excludes(selected) else { return false }
         let frames = WindowStack.visibleFrames([source, selected], local: SettingsAccess.current)
@@ -156,7 +205,7 @@ extension Placement {
                 [
                     Change(a, source, before: f1, after: first),
                     Change(b, selected, before: f2, after: second),
-                ], pair: true)
+                ], pair: true, motion: !exitingOverview)
         else { return false }
         let landed = f1 != frames[0] || f2 != frames[1]
         if landed || !history.pairs.contains([source: f1, selected: f2]) {
