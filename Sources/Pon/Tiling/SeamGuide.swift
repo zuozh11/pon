@@ -82,7 +82,7 @@ final class SeamGuide {
     private let animated: Bool
     private var handoff: SeamHandoff?
 
-    init(split: VisibleSplit, tint: NSColor, animated: Bool) {
+    init(split: VisibleSplit, animated: Bool) {
         self.split = split
         self.animated = animated
         layout = SeamPreviewLayout(split.seam)
@@ -92,8 +92,7 @@ final class SeamGuide {
         panel.collectionBehavior = [.transient, .ignoresCycle, .stationary]
         panel.setFrame(flip(layout.canvas), display: false)
         destinations = split.seam.frames.map { _ in
-            let surface = LandingSurface(frame: .zero)
-            surface.tint = tint
+            let surface = LandingSurface()
             view.addSubview(surface)
             return surface
         }

@@ -65,7 +65,7 @@
 "gestures.demo.quick" = "Calendario fue la última app usada. Fotos está detrás de Notas. Compara qué ventana elige cada modo.";
 "gestures.demo.focus" = "Pasar sobre Fotos, parcialmente tapada, no cambia el enfoque. Calendario, totalmente visible, sí lo recibe.";
 "gestures.demo.icons" = "El icono bajo cada ventana identifica la app.";
-"gestures.demo.corners" = "Las esquinas en el color de acento indican qué ventana se seleccionará al pulsar Tab.";
+"gestures.demo.corners" = "Las esquinas amarillas indican qué ventana se seleccionará al pulsar Tab.";
 "gestures.demo.highlight" = "Resalta en azul la ventana seleccionada y muestra debajo el nombre de la app.";
 "gestures.demo.depth" = "La profundidad pasa de cero al máximo y vuelve al valor actual de %@. Ponla a cero para desactivarla.";
 "gestures.demo.cross" = "Apunta a una ventana y haz clic en el botón superior izquierdo para cerrarla.";

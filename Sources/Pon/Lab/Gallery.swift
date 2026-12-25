@@ -50,7 +50,6 @@
             let model = shelf.island
             let picker = PickerView()
             picker.shelf = shelf
-            picker.tint = settings.options.tint.color
             picker.model = model
             let panel = Overlay(picker, level: NSWindow.Level.floating.rawValue)
             panel.setFrame(flip(model.frame), display: true)

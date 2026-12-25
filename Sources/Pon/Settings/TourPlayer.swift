@@ -136,8 +136,8 @@ struct TourPlayer: View {
                     )
                     .font(.system(size: 12, weight: .bold))
                     .frame(width: 28, height: 28)
-                    .foregroundStyle(options.tint.onFill)
-                    .background(options.tint.fill, in: Circle())
+                    .foregroundStyle(UI.onGold)
+                    .background(UI.gold, in: Circle())
                     .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -155,13 +155,13 @@ struct TourPlayer: View {
                                 GeometryReader { proxy in
                                     if item == lesson && !still {
                                         TourTick(clock: ticker, state: state) { time in
-                                            Capsule().fill(options.tint.fill)
+                                            Capsule().fill(UI.gold)
                                                 .frame(
                                                     width: proxy.size.width * min(1, max(0.06, time / item.seconds))
                                                 )
                                         }
                                     } else if item.rawValue <= lesson.rawValue {
-                                        Capsule().fill(options.tint.fill)
+                                        Capsule().fill(UI.gold)
                                     }
                                 }
                             }

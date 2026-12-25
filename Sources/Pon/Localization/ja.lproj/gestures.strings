@@ -65,7 +65,7 @@
 "gestures.demo.quick" = "前回使ったのはカレンダーで、写真はメモの後ろにあります。選択の違いを確認できます。";
 "gestures.demo.focus" = "一部が隠れた写真では変わらず、全体が見えるカレンダーに移るとフォーカスします。";
 "gestures.demo.icons" = "ウインドウの下にアプリのアイコンを表示します。";
-"gestures.demo.corners" = "次にTabキーを押すと選択されるウインドウの四隅をアクセントカラーで示します。";
+"gestures.demo.corners" = "次にTabキーを押すと選択されるウインドウの四隅を黄色で示します。";
 "gestures.demo.highlight" = "選択中のウインドウを青く強調し、下にアプリ名を表示します。";
 "gestures.demo.depth" = "奥行きをゼロから最大にして現在の %@ に戻します。ゼロで無効になります。";
 "gestures.demo.cross" = "ウインドウにポインタを合わせ、左上のボタンで閉じます。";

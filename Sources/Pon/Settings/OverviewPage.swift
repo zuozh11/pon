@@ -86,7 +86,6 @@ private struct TourRow: View {
     let selected: Bool
     let playing: Bool
     let action: () -> Void
-    @Environment(\.windowTint) private var tint
     @State private var hover = false
 
     var body: some View {
@@ -107,11 +106,11 @@ private struct TourRow: View {
                     .lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(selected ? tint.onFill : .primary.opacity(0.87))
+            .foregroundStyle(selected ? UI.onGold : .primary.opacity(0.87))
             .padding(.horizontal, 10).frame(height: 34)
             .background {
                 RoundedRectangle(cornerRadius: 7)
-                    .fill(selected ? tint.fill : Color.primary.opacity(hover ? 0.07 : 0))
+                    .fill(selected ? UI.gold : Color.primary.opacity(hover ? 0.07 : 0))
             }
             .contentShape(Rectangle())
         }

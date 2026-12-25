@@ -32,35 +32,18 @@ enum UI {
     static let canvas = Color(nsColor: .windowBackgroundColor)
 }
 
-// The icon uses bright yellow as a surface, never as small type on white.
-extension Tint {
-    static let graphite = Color(red: 0.10, green: 0.105, blue: 0.13)
-    var fill: Color { Color(nsColor: color) }
-    var onFill: Color {
-        guard let rgb = color.usingColorSpace(.sRGB) else { return .primary }
-        func linear(_ value: CGFloat) -> CGFloat {
-            value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
-        }
-        let luminance =
-            0.2126 * linear(rgb.redComponent) + 0.7152 * linear(rgb.greenComponent)
-            + 0.0722 * linear(rgb.blueComponent)
-        return luminance > 0.19 ? Color(white: 0.06) : .white
-    }
+extension NSColor {
+    static let ponYellow = NSColor(srgbRed: 1, green: 0.82, blue: 0.17, alpha: 1)
+}
 
-    func control(_ appearance: ColorScheme) -> Color {
-        if self == .pon {
-            return appearance == .dark ? Color(white: 0.84) : Self.graphite
-        }
-        return fill
-    }
-}
-private struct WindowTintKey: EnvironmentKey {
-    static let defaultValue = Tint.pon
-}
-extension EnvironmentValues {
-    var windowTint: Tint {
-        get { self[WindowTintKey.self] }
-        set { self[WindowTintKey.self] = newValue }
+extension UI {
+    static let gold = Color(nsColor: .ponYellow)
+    static let onGold = Color(white: 0.06)
+    static let graphite = Color(red: 0.10, green: 0.105, blue: 0.13)
+
+    // Yellow works as a surface, but small controls need contrast on white.
+    static func control(_ appearance: ColorScheme) -> Color {
+        appearance == .dark ? Color(white: 0.84) : graphite
     }
 }
 
@@ -178,7 +161,6 @@ struct LineItem<Accessory: View>: View {
 }
 
 struct OptionRow: View {
-    @Environment(\.windowTint) private var tint
     var title: String
     var detail: String
     var symbol: String?
@@ -200,7 +182,7 @@ struct OptionRow: View {
     var body: some View {
         LineItem(title, detail, symbol: symbol, titleSymbol: titleSymbol, demo: demo) {
             Toggle(title, isOn: $isOn)
-                .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(tint.fill)
+                .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(UI.gold)
                 .accessibilityLabel(title).accessibilityHint(detail)
         }
     }
@@ -220,7 +202,6 @@ enum SliderUnit {
 }
 
 struct ValueSlider: View {
-    @Environment(\.windowTint) private var tint
     @Binding var amount: Double
     let range: ClosedRange<Double>
     let step: Double
@@ -251,7 +232,7 @@ struct ValueSlider: View {
                     draft = nil
                 }
             }
-            .tint(tint.fill)
+            .tint(UI.gold)
             .controlSize(.small).frame(width: 144)
             .accessibilityAdjustableAction { direction in
                 value.wrappedValue += direction == .increment ? step : -step
@@ -318,14 +299,13 @@ struct Footnote: View {
 }
 
 struct PlainIcon: ButtonStyle {
-    @Environment(\.windowTint) private var tint
     @Environment(\.isEnabled) private var enabled
     var active = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 14, weight: .medium))
-            .foregroundStyle(active ? tint.onFill : Color.secondary)
+            .foregroundStyle(active ? UI.onGold : Color.secondary)
             .frame(width: 27, height: 27)
-            .background(active ? tint.fill : Color.primary.opacity(0.055), in: Circle())
+            .background(active ? UI.gold : Color.primary.opacity(0.055), in: Circle())
             .opacity(configuration.isPressed ? 0.68 : 1)
             .opacity(enabled ? 1 : 0.4)
             .contentShape(Circle())

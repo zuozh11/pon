@@ -101,13 +101,13 @@ struct DragShelf: Equatable {
         layer.addSublayer(title)
     }
 
-    func update(_ shelf: DragShelf, tint: NSColor, scale: CGFloat) {
+    func update(_ shelf: DragShelf, scale: CGFloat) {
         let selected = shelf.undoSelected
         let foreground =
-            selected && tint == Tint.pon.color
+            selected
             ? NSColor(white: 0.08, alpha: 0.91) : NSColor.white.withAlphaComponent(shelf.canUndo ? 0.94 : 0.42)
         layer.frame = shelf.localUndo
-        layer.backgroundColor = (selected ? tint : NSColor.white.withAlphaComponent(0.045)).cgColor
+        layer.backgroundColor = (selected ? NSColor.ponYellow : NSColor.white.withAlphaComponent(0.045)).cgColor
         layer.borderColor = NSColor.white.withAlphaComponent(selected ? 0.58 : 0.07).cgColor
         icon.position = CGPoint(x: layer.bounds.midX, y: 29)
         title.position = CGPoint(x: layer.bounds.midX, y: 57)

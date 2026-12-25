@@ -151,8 +151,6 @@
 "settings.general.appearance" = "外觀";
 "settings.general.theme" = "顯示模式";
 "settings.general.theme.detail" = "為 Pon! 選擇淺色或深色外觀，也可以跟隨系統。";
-"settings.general.accent" = "強調色";
-"settings.general.accent.detail" = "用於動態島分割畫面、分割畫面預覽、九宮格和指揮中心標記。";
 "settings.general.animations" = "介面動畫";
 "settings.general.animations.reduced" = "macOS 已開啟「減少動態效果」，因此已停用動畫。";
 "settings.general.animations.detail" = "關閉後，分割畫面與反白直接顯示在目標位置。";

@@ -151,8 +151,6 @@
 "settings.general.appearance" = "外観";
 "settings.general.theme" = "モード";
 "settings.general.theme.detail" = "ライト、ダーク、またはシステムの外観を選びます。";
-"settings.general.accent" = "アクセントカラー";
-"settings.general.accent.detail" = "Dynamic Island 分割、配置プレビュー、グリッド、Mission Control の強調表示に使います。";
 "settings.general.animations" = "アニメーション";
 "settings.general.animations.reduced" = "macOS で「視差効果を減らす」が有効なため、アニメーションはオフです。";
 "settings.general.animations.detail" = "オフにすると配置や強調表示をすぐに反映します。";

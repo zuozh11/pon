@@ -22,8 +22,7 @@ enum Upgrade {
             // A transition build can share the previous domain. Prefer its newer choices.
             if let recent = previous[Settings.key] as? [String: Any] {
                 target.set(recent, forKey: Settings.key)
-            } else if var options = previous["WindowIsle.preferences.v1"] as? [String: Any] {
-                if options["tint"] as? String == Tint.sea.rawValue { options.removeValue(forKey: "tint") }
+            } else if let options = previous["WindowIsle.preferences.v1"] as? [String: Any] {
                 target.set(options, forKey: Settings.key)
             }
         }

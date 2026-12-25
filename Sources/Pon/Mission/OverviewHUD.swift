@@ -167,7 +167,7 @@ final class OverviewHUD {
                 let corners = MissionMarks.corners(
                     on: local(item), in: screenBounds, avoiding: obstacles(for: item.target, avoidClose: false))
                 for (corner, frame) in corners {
-                    marks[.corner(item.target, corner)] = Mark(frame: frame, art: .corner(corner, options.tint))
+                    marks[.corner(item.target, corner)] = Mark(frame: frame, art: .corner(corner))
                 }
             }
             if !wallpaperOnly, options.blueSelection, let selected {
@@ -226,6 +226,8 @@ final class OverviewHUD {
 }
 
 enum MissionMarks {
+    static let selectionColor = NSColor(srgbRed: 0.10, green: 0.48, blue: 0.96, alpha: 0.20)
+
     enum Corner: CaseIterable {
         case topLeft, topRight, bottomLeft, bottomRight
 
@@ -316,7 +318,7 @@ private struct Mark: Equatable {
     var progress: CGFloat = 1
 
     enum Art: Equatable {
-        case corner(MissionMarks.Corner, Tint)
+        case corner(MissionMarks.Corner)
         case selection([CGRect])
         case wallpaper(CGImage, CGRect, CGFloat, [CGRect])
         case caption(NSImage?, String)
@@ -490,7 +492,7 @@ private final class MarkView: NSView {
         let cuts: [CGRect]
         switch mark?.art {
         case .selection(let covers):
-            layer.backgroundColor = Tint.sea.color.withAlphaComponent(0.20).cgColor
+            layer.backgroundColor = MissionMarks.selectionColor.cgColor
             cuts = covers
         case .wallpaper(let image, let crop, _, let covers):
             if (layer.contents as AnyObject?) !== image { layer.contents = image }
@@ -553,13 +555,13 @@ private final class MarkView: NSView {
         switch mark.art {
         case .hint: break  // Shared keyboard guide, hosted as a subview.
         case .wallpaper: break  // Composited by updateLayer().
-        case .corner(let corner, let tint):
-            context.setStrokeColor(tint.color.cgColor)
+        case .corner(let corner):
+            context.setStrokeColor(NSColor.ponYellow.cgColor)
             context.setLineWidth(MissionMarks.Corner.stroke)
             context.addPath(corner.path(in: bounds))
             context.strokePath()
         case .selection(let cuts):
-            Tint.sea.color.withAlphaComponent(0.20).setFill()
+            MissionMarks.selectionColor.setFill()
             rounded(bounds, 8).fill()
             for cut in cuts { context.clear(cut) }
         case .caption(let icon, let text):

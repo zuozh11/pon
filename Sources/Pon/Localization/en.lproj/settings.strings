@@ -151,8 +151,6 @@
 "settings.general.appearance" = "Appearance";
 "settings.general.theme" = "Mode";
 "settings.general.theme.detail" = "Choose a light or dark appearance for Pon!, or match macOS.";
-"settings.general.accent" = "Accent color";
-"settings.general.accent.detail" = "Used for Dynamic Island Tiling, tiling previews, the grid and Mission Control highlights.";
 "settings.general.animations" = "Animations";
 "settings.general.animations.reduced" = "Reduce motion is on in macOS, so animations are disabled.";
 "settings.general.animations.detail" = "Turn off to show tiles and highlights in place without animation.";

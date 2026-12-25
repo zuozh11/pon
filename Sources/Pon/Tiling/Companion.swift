@@ -35,7 +35,6 @@ private final class Card: NSButton {
     private var hasPreview = false
     private var hovered = false
     var focused = false { didSet { if oldValue != focused { needsDisplay = true } } }
-    var accent = NSColor.controlAccentColor
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     // The label and preview are visual content. The entire tile is one button.
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -47,14 +46,14 @@ private final class Card: NSButton {
         let inset: CGFloat = focusRing ? 1.5 : 1
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: 15, yRadius: 15)
         if focusRing {
-            accent.withAlphaComponent(0.19).setFill()
+            NSColor.ponYellow.withAlphaComponent(0.19).setFill()
         } else {
             let opacity: CGFloat = isEnabled && isHighlighted ? 0.15 : (hover ? 0.10 : 0.045)
             NSColor.labelColor.withAlphaComponent(opacity).setFill()
         }
         path.fill()
         if focusRing {
-            accent.setStroke()
+            NSColor.ponYellow.setStroke()
             path.lineWidth = 3
         } else {
             (hover ? NSColor.tertiaryLabelColor : NSColor.separatorColor).setStroke()
@@ -444,7 +443,6 @@ final class Companion {
                 card.target = self
                 card.action = #selector(choose(_:))
                 card.tag = Int(c.target.number)
-                card.accent = options.tint.color
                 var label = c.owner.localizedName ?? L10n.text("app.window.fallback")
                 if (groups[c.target.pid]?.count ?? 0) > 1 {
                     counters[c.target.pid, default: 0] += 1

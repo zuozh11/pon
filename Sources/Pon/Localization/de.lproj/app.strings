@@ -2,12 +2,6 @@
 "app.appearance.light" = "Hell";
 "app.appearance.dark" = "Dunkel";
 
-"app.tint.pon" = "Pon!-Gelb";
-"app.tint.sea" = "Ozean";
-"app.tint.iris" = "Iris";
-"app.tint.lagoon" = "Lagune";
-"app.tint.dusk" = "Abendrot";
-"app.tint.system" = "System";
 
 
 "app.status.waiting" = "Übernahme ausstehend";

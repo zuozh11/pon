@@ -55,7 +55,7 @@ struct Render {
             HStack(spacing: 12) {
                 HStack(spacing: 4) {
                     ForEach(0..<3) { i in
-                        Capsule().fill(i == step ? Tint.pon.fill : .white.opacity(0.28))
+                        Capsule().fill(i == step ? UI.gold : .white.opacity(0.28))
                             .frame(width: 13, height: 4)
                     }
                 }

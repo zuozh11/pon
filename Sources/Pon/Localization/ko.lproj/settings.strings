@@ -151,8 +151,6 @@
 "settings.general.appearance" = "모양";
 "settings.general.theme" = "모드";
 "settings.general.theme.detail" = "Pon!의 라이트 모드, 다크 모드를 선택하거나 macOS 설정을 따릅니다.";
-"settings.general.accent" = "강조 색상";
-"settings.general.accent.detail" = "다이내믹 아일랜드 분할, 배치 미리보기, 격자 및 Mission Control 강조에 사용합니다.";
 "settings.general.animations" = "애니메이션";
 "settings.general.animations.reduced" = "macOS의 동작 줄이기가 켜져 있어 애니메이션이 꺼져 있습니다.";
 "settings.general.animations.detail" = "끄면 애니메이션 없이 배치와 강조를 바로 표시합니다.";

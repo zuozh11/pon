@@ -111,10 +111,9 @@ struct PonSmoke {
 
 struct PonDrawing {
     let c: CGContext
-    let tint: NSColor
 
-    static func draw(in context: CGContext, elapsed: TimeInterval, tint: NSColor, smokeOnly: Bool = false) {
-        let painter = Self(c: context, tint: tint.usingColorSpace(.sRGB) ?? tint)
+    static func draw(in context: CGContext, elapsed: TimeInterval, smokeOnly: Bool = false) {
+        let painter = Self(c: context)
         context.saveGState()
         defer { context.restoreGState() }
         context.setLineCap(.round)
@@ -130,7 +129,7 @@ struct PonDrawing {
 
     private func ink(_ weight: CGFloat, alpha: CGFloat = 1) {
         let white = NSColor(white: 241.0 / 255, alpha: 1)
-        let color = white.blended(withFraction: weight, of: tint)?.cgColor ?? tint.cgColor
+        let color = white.blended(withFraction: weight, of: NSColor.ponYellow)?.cgColor ?? NSColor.ponYellow.cgColor
         c.setFillColor(color)
         c.setStrokeColor(color)
         c.setAlpha(alpha)

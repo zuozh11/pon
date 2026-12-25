@@ -67,7 +67,7 @@ enum OverviewLesson: Int, CaseIterable {
         }
     }
 
-    /// All changes apply to the example only. The user's modifier, tint, split
+    /// All changes apply to the example only. The user's modifier, split
     /// gap and zone size still drive the film.
     func example(_ preferences: Preferences) -> Preferences {
         var options = preferences

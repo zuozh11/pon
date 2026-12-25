@@ -2,12 +2,6 @@
 "app.appearance.light" = "Светлое";
 "app.appearance.dark" = "Тёмное";
 
-"app.tint.pon" = "Жёлтый Pon!";
-"app.tint.sea" = "Океан";
-"app.tint.iris" = "Ирис";
-"app.tint.lagoon" = "Лагуна";
-"app.tint.dusk" = "Закат";
-"app.tint.system" = "Системный";
 
 
 "app.status.waiting" = "Ожидание активации";

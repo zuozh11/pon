@@ -151,8 +151,6 @@
 "settings.general.appearance" = "Aspetto";
 "settings.general.theme" = "Modalità";
 "settings.general.theme.detail" = "Scegli l’aspetto chiaro, scuro o quello di macOS.";
-"settings.general.accent" = "Colore di accento";
-"settings.general.accent.detail" = "Usato per Dynamic Island, anteprime, griglia e selezioni in Mission Control.";
 "settings.general.animations" = "Animazioni";
 "settings.general.animations.reduced" = "“Riduci movimento” è attivo in macOS. Le animazioni sono disattivate.";
 "settings.general.animations.detail" = "Disattiva per mostrare subito finestre ed evidenziazioni senza animazioni.";

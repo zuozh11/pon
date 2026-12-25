@@ -151,8 +151,6 @@
 "settings.general.appearance" = "Erscheinungsbild";
 "settings.general.theme" = "Modus";
 "settings.general.theme.detail" = "Wähle Hell, Dunkel oder das Erscheinungsbild von macOS.";
-"settings.general.accent" = "Akzentfarbe";
-"settings.general.accent.detail" = "Für Dynamic Island, Vorschauen, Raster und Hervorhebungen in Mission Control.";
 "settings.general.animations" = "Animationen";
 "settings.general.animations.reduced" = "„Bewegung reduzieren“ ist in macOS aktiv. Animationen sind deaktiviert.";
 "settings.general.animations.detail" = "Deaktiviere die Option, um Kacheln und Markierungen sofort anzuzeigen.";

@@ -238,7 +238,6 @@ struct WindowPage: View {
 }
 
 private struct ModifierButtons: View {
-    @Environment(\.windowTint) private var tint
     @Binding var selection: Set<DragModifier>
 
     private func name(_ key: DragModifier) -> String {
@@ -267,11 +266,11 @@ private struct ModifierButtons: View {
                         }
                         Text(verbatim: name(key)).font(.system(size: 12.5, weight: .medium))
                     }
-                    .foregroundStyle(selected ? tint.onFill : .primary)
+                    .foregroundStyle(selected ? UI.onGold : .primary)
                     .padding(.horizontal, 9)
                     .frame(minWidth: 42, minHeight: 29)
                     .background(
-                        selected ? tint.fill : Color.primary.opacity(0.065),
+                        selected ? UI.gold : Color.primary.opacity(0.065),
                         in: RoundedRectangle(cornerRadius: 7, style: .continuous)
                     )
                     .contentShape(Rectangle())
@@ -301,7 +300,6 @@ private struct ChoiceCards<Content: View>: View {
 }
 
 private struct ChoiceCard: View {
-    @Environment(\.windowTint) private var tint
     let title: String
     let detail: String
     let symbol: String
@@ -323,8 +321,8 @@ private struct ChoiceCard: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(11)
-            .background(selected ? tint.fill.opacity(0.12) : Color.primary.opacity(0.045), in: shape)
-            .overlay(shape.strokeBorder(selected ? tint.fill : Color.clear, lineWidth: 1.5))
+            .background(selected ? UI.gold.opacity(0.12) : Color.primary.opacity(0.045), in: shape)
+            .overlay(shape.strokeBorder(selected ? UI.gold : Color.clear, lineWidth: 1.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -62,7 +62,7 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let tint = settings.options.tint.control(scheme)
+        let tint = UI.control(scheme)
         return HStack(alignment: .top, spacing: 0) {
             sidebar.frame(width: 207)
             Rectangle().fill(Color.primary.opacity(0.1)).frame(width: 0.65)
@@ -80,7 +80,6 @@ struct SettingsView: View {
         }
         .frame(minWidth: SettingsAccess.minimum.width, minHeight: SettingsAccess.minimum.height)
         .background(SidebarMaterial())
-        .environment(\.windowTint, settings.options.tint)
         .tint(tint).accentColor(tint)
         .ignoresSafeArea()
         .environment(\.studioVisible, navigation.visible && settings.recording == nil)
@@ -169,7 +168,6 @@ struct SettingsView: View {
 }
 
 private struct SidebarButton: View {
-    @Environment(\.windowTint) private var tint
     let icon: String
     let title: String
     var selected = false
@@ -180,7 +178,7 @@ private struct SidebarButton: View {
         Button(action: action) {
             HStack(spacing: 0) {
                 Image(systemName: icon).font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(selected ? tint.onFill : Color.primary.opacity(0.72))
+                    .foregroundStyle(selected ? UI.onGold : Color.primary.opacity(0.72))
                     .frame(width: 20).padding(.trailing, 11)
                 Text(title).font(.system(size: 13.5, weight: selected ? .semibold : .regular))
                     .lineLimit(1).minimumScaleFactor(0.9)
@@ -188,10 +186,10 @@ private struct SidebarButton: View {
                 if updates { UpdateBadge() }
             }
             .padding(.horizontal, 12).frame(height: 35)
-            .foregroundStyle(selected ? tint.onFill : Color.primary)
+            .foregroundStyle(selected ? UI.onGold : Color.primary)
             .background {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(selected ? tint.fill : Color.primary.opacity(hovering ? 0.065 : 0))
+                    .fill(selected ? UI.gold : Color.primary.opacity(hovering ? 0.065 : 0))
             }
             .contentShape(Rectangle())
         }

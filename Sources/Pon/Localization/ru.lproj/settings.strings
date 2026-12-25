@@ -151,8 +151,6 @@
 "settings.general.appearance" = "Оформление";
 "settings.general.theme" = "Режим";
 "settings.general.theme.detail" = "Выберите светлое, тёмное или системное оформление.";
-"settings.general.accent" = "Акцентный цвет";
-"settings.general.accent.detail" = "Для Dynamic Island, предпросмотра, сетки и выделения в Mission Control.";
 "settings.general.animations" = "Анимация";
 "settings.general.animations.reduced" = "В macOS включено уменьшение движения, поэтому анимация отключена.";
 "settings.general.animations.detail" = "Отключите для мгновенного размещения и подсветки без анимации.";

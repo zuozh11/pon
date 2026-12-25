@@ -2,12 +2,6 @@
 "app.appearance.light" = "라이트 모드";
 "app.appearance.dark" = "다크 모드";
 
-"app.tint.pon" = "Pon! 옐로";
-"app.tint.sea" = "바다";
-"app.tint.iris" = "붓꽃";
-"app.tint.lagoon" = "청록";
-"app.tint.dusk" = "노을";
-"app.tint.system" = "시스템";
 
 
 "app.status.waiting" = "전환 대기 중";

@@ -151,8 +151,6 @@
 "settings.general.appearance" = "外观";
 "settings.general.theme" = "显示模式";
 "settings.general.theme.detail" = "为 Pon! 选择浅色或深色外观，也可以跟随系统。";
-"settings.general.accent" = "强调色";
-"settings.general.accent.detail" = "用于灵动岛分屏、分屏预览、九宫格和调度中心标记。";
 "settings.general.animations" = "界面动效";
 "settings.general.animations.reduced" = "系统已开启「减少动态效果」，当前只显示静态反馈。";
 "settings.general.animations.detail" = "关闭后，分屏与高亮直接显示在目标位置。";

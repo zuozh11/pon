@@ -56,42 +56,6 @@ struct GeneralPage: View {
                     }.labelsHidden().pickerStyle(.segmented).frame(width: 226)
                 }
                 Rule()
-                LineItem(L10n.text("settings.general.accent"), L10n.text("settings.general.accent.detail")) {
-                    HStack(spacing: 9) {
-                        ForEach(Tint.allCases, id: \.self) { tint in
-                            let picked = settings.options.tint == tint
-                            Button {
-                                settings.options.tint = tint
-                            } label: {
-                                Circle().fill(Color(nsColor: tint.color).gradient)
-                                    .overlay {
-                                        if tint == .system {
-                                            Circle().fill(
-                                                AngularGradient(
-                                                    colors: [
-                                                        .pink, .purple, .blue, .cyan, .green, .yellow, .orange,
-                                                        .pink,
-                                                    ],
-                                                    center: .center))
-                                        }
-                                    }
-                                    .overlay {
-                                        if picked {
-                                            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                                                .foregroundStyle(tint.onFill)
-                                        }
-                                    }.frame(width: 21, height: 21).padding(2.5)
-                                    .overlay {
-                                        Circle().strokeBorder(
-                                            picked ? Color(nsColor: tint.color) : Color.clear, lineWidth: 1.5)
-                                    }
-                            }
-                            .buttonStyle(.plain).help(tint.title).accessibilityLabel(tint.title)
-                            .accessibilityAddTraits(picked ? .isSelected : [])
-                        }
-                    }
-                }
-                Rule()
                 OptionRow(
                     L10n.text("settings.general.animations"),
                     NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -315,11 +279,11 @@ struct ShortcutsPage: View {
                             .padding(.horizontal, 9).frame(minWidth: 92, minHeight: 25)
                             .foregroundStyle(
                                 active
-                                    ? settings.options.tint.onFill
+                                    ? UI.onGold
                                     : (saved == nil ? Color.secondary : Color.primary)
                             )
                             .background(
-                                active ? settings.options.tint.fill : Color.primary.opacity(0.055),
+                                active ? UI.gold : Color.primary.opacity(0.055),
                                 in: RoundedRectangle(cornerRadius: 6))
                     }.buttonStyle(.plain).fixedSize()
                         .accessibilityLabel(L10n.text("settings.shortcuts.record.label", action.title))

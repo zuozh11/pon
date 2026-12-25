@@ -151,8 +151,6 @@
 "settings.general.appearance" = "Apparence";
 "settings.general.theme" = "Mode";
 "settings.general.theme.detail" = "Choisissez une apparence claire ou sombre ou celle de macOS.";
-"settings.general.accent" = "Couleur d’accentuation";
-"settings.general.accent.detail" = "Utilisée pour Dynamic Island, les aperçus, la grille et les repères de Mission Control.";
 "settings.general.animations" = "Animations";
 "settings.general.animations.reduced" = "L’option Réduire les animations de macOS est activée. Les animations sont désactivées.";
 "settings.general.animations.detail" = "Désactivez pour afficher directement la disposition et les surbrillances.";

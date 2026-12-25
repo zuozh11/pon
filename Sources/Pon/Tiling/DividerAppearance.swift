@@ -171,7 +171,7 @@ final class LiveGrip {
         draw()
     }
 
-    func celebrate(_ split: VisibleSplit, tint: NSColor, from local: VisibleSplit) {
+    func celebrate(_ split: VisibleSplit, from local: VisibleSplit) {
         hide(animated: false)
         display(local, animated: false)
         if local.targets != split.targets {
@@ -186,7 +186,7 @@ final class LiveGrip {
         parent.addSubview(canvas)
         burst = canvas
         canvas.smokeOnly = false
-        canvas.display(0, vertical: vertical, tint: tint)
+        canvas.display(0, vertical: vertical)
         canvas.displayIfNeeded()
         CATransaction.commit()
         let start = CACurrentMediaTime()
@@ -196,7 +196,7 @@ final class LiveGrip {
             if self.burst?.smokeOnly == true, elapsed >= PonMotion.smokeTailEnd {
                 self.hide(animated: false)
             } else if elapsed < PonMotion.duration {
-                self.burst?.display(elapsed, vertical: self.vertical, tint: tint)
+                self.burst?.display(elapsed, vertical: self.vertical)
             } else {
                 timer.invalidate()
                 self.transition = nil

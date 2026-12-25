@@ -151,8 +151,6 @@
 "settings.general.appearance" = "Aspecto";
 "settings.general.theme" = "Modo";
 "settings.general.theme.detail" = "Elige un aspecto claro u oscuro o sigue el de macOS.";
-"settings.general.accent" = "Color de contraste";
-"settings.general.accent.detail" = "Se usa en Dynamic Island, las vistas previas, la cuadrícula y Mission Control.";
 "settings.general.animations" = "Animaciones";
 "settings.general.animations.reduced" = "La opción Reducir movimiento de macOS desactiva las animaciones.";
 "settings.general.animations.detail" = "Desactívalas para mostrar la distribución y los resaltados al instante.";

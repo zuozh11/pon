@@ -35,11 +35,11 @@ private final class ContactHint {
         }
     }
 
-    func connect(_ split: VisibleSplit, tint: NSColor) {
+    func connect(_ split: VisibleSplit) {
         cancelWithdrawal()
         let local = source.map { split.approachPair(for: $0) } ?? split
         connected = local
-        hint.celebrate(split, tint: tint, from: local)
+        hint.celebrate(split, from: local)
     }
 }
 
@@ -428,7 +428,7 @@ final class DividerHints {
             case .celebrate:
                 if let split {
                     layout.remember(split, token: placement.token)
-                    channel.connect(split, tint: options.tint.color)
+                    channel.connect(split)
                 }
             }
         }
@@ -582,7 +582,7 @@ extension DividerHints {
         let key = SeamArrival.Pair(split)
         guard handleState().split.map(SeamArrival.Pair.init) != key else { return }
         let channel = spareHints.popLast() ?? ContactHint()
-        channel.hint.celebrate(split, tint: options.tint.color, from: split)
+        channel.hint.celebrate(split, from: split)
         // A channel can be reused for the same pair before its first expiry.
         let hold = PonMotion.duration + 0.06
         let expiry = MainLoop.timer(hold) { [weak self] timer in

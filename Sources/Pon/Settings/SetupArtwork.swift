@@ -10,7 +10,6 @@ struct SetupArtwork: View, Animatable {
     let keycaps: [String]
     @Environment(\.colorScheme) private var scheme
     private var night: Bool { scheme == .dark }
-    private var gold: Color { Tint.pon.fill }
 
     nonisolated var animatableData: Double {
         get { phase }
@@ -134,7 +133,8 @@ struct SetupArtwork: View, Animatable {
                 RoundedRectangle(cornerRadius: 10)
                     .fill(Color(white: night ? 0.265 : 1))
                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.1)))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(gold.opacity(highlight), lineWidth: 2))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10).strokeBorder(UI.gold.opacity(highlight), lineWidth: 2))
                 RoundedRectangle(cornerRadius: 7)
                     .stroke(.secondary.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                     .frame(width: 27, height: 27).opacity(1 - progress(0.37, 0.46))
@@ -161,17 +161,17 @@ struct SetupArtwork: View, Animatable {
         let ripple = progress(0.77, 0.99)
         return Capsule()
             .fill(.primary.opacity(0.22))
-            .overlay(Capsule().fill(gold.gradient).opacity(on))
+            .overlay(Capsule().fill(UI.gold.gradient).opacity(on))
             .frame(width: 36, height: 22)
             .overlay {
                 Circle().fill(.white)
-                    .overlay(Circle().fill(Tint.graphite).opacity(on))
+                    .overlay(Circle().fill(UI.graphite).opacity(on))
                     .frame(width: 18, height: 18)
                     .shadow(color: .black.opacity(0.23), radius: 1.5, y: 1)
                     .offset(x: -7 + 14 * on)
             }
             .overlay {
-                Capsule().stroke(gold.opacity(sin(.pi * ripple) * 0.8), lineWidth: 1.5)
+                Capsule().stroke(UI.gold.opacity(sin(.pi * ripple) * 0.8), lineWidth: 1.5)
                     .scaleEffect(1 + 0.65 * ripple)
             }
     }
@@ -198,9 +198,9 @@ struct SetupArtwork: View, Animatable {
             ZStack {
                 if kind == .writing {
                     VStack(spacing: 0) {
-                        Rectangle().fill(gold.gradient).frame(height: 15)
+                        Rectangle().fill(UI.gold.gradient).frame(height: 15)
                         ForEach(0..<3, id: \.self) { _ in
-                            Rectangle().fill(Tint.graphite.opacity(0.18)).frame(height: 1)
+                            Rectangle().fill(UI.graphite.opacity(0.18)).frame(height: 1)
                                 .padding(.horizontal, 7).padding(.top, 9)
                         }
                         Spacer(minLength: 0)
@@ -236,8 +236,8 @@ struct SetupArtwork: View, Animatable {
                 .frame(width: 200, height: 156)
                 .position(x: 333, y: 101)
             RoundedRectangle(cornerRadius: 11)
-                .fill(gold.opacity(0.23))
-                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(gold, lineWidth: 2))
+                .fill(UI.gold.opacity(0.23))
+                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(UI.gold, lineWidth: 2))
                 .frame(width: 200, height: 156).scaleEffect(0.9 + 0.1 * hint)
                 .opacity(hint).position(x: 123, y: 101)
             MiniWindow(kind: .writing, night: night)

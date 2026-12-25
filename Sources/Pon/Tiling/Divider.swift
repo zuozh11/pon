@@ -414,7 +414,7 @@ final class Divider {
             guard let handle = hoverHandle else { return }
             grip.pressed = true
             panel.setFrame(flip(visible.seam.dragTrack(for: handle)), display: false)
-            guide = SeamGuide(split: visible, tint: options.tint.color, animated: options.motion)
+            guide = SeamGuide(split: visible, animated: options.motion)
         }
         guide?.show(seam)
         drawGrip(seam)

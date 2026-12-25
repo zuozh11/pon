@@ -291,14 +291,13 @@ final class LandingSurface: NSView {
     private let fill = CAGradientLayer()
     private let rim = CALayer()
     private var landing: PreviewSpring?
-    var tint = NSColor.controlAccentColor {
-        didSet { if oldValue != tint { needsDisplay = true } }
-    }
+    private let origin: Bool
 
     override var wantsUpdateLayer: Bool { true }
 
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
+    init(origin: Bool = false) {
+        self.origin = origin
+        super.init(frame: .zero)
         wantsLayer = true
         layerContentsRedrawPolicy = .duringViewResize
         fill.cornerRadius = 19
@@ -410,12 +409,12 @@ final class LandingSurface: NSView {
         let contrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         place(landing?.to ?? bounds)
         fill.borderWidth = contrast ? 2.5 : 1.65
+        let tint = origin ? NSColor(srgbRed: 0.39, green: 0.55, blue: 0.70, alpha: 1) : .ponYellow
         fill.borderColor = tint.withAlphaComponent(contrast ? 1 : 0.82).cgColor
-        let yellow = tint == Tint.pon.color
-        let levels: [CGFloat] = yellow ? [0.16, 0.065, 0.14] : [0.24, 0.125, 0.205]
+        let levels: [CGFloat] = origin ? [0.24, 0.125, 0.205] : [0.16, 0.065, 0.14]
         fill.colors = levels.map { tint.withAlphaComponent($0).cgColor }
         rim.borderColor =
-            (yellow ? NSColor.black.withAlphaComponent(0.22) : NSColor.white.withAlphaComponent(0.37)).cgColor
+            (origin ? NSColor.white.withAlphaComponent(0.37) : NSColor.black.withAlphaComponent(0.22)).cgColor
     }
 }
 
@@ -426,19 +425,13 @@ final class HUD {
 
     var options = Preferences() {
         didSet {
-            picker.tint = options.tint.color
             picker.animated = options.animate
             preview.animateChanges = options.animate
             originPreview.animateChanges = options.animate
             island.animateChanges = options.animate
-            (preview.contentView as? LandingSurface)?.tint = options.tint.color
         }
     }
-    private let originPreview: Overlay = {
-        let view = LandingSurface(frame: .zero)
-        view.tint = NSColor(srgbRed: 0.39, green: 0.55, blue: 0.70, alpha: 1)
-        return Overlay(view, level: NSWindow.Level.floating.rawValue)
-    }()
+    private let originPreview = Overlay(LandingSurface(origin: true), level: NSWindow.Level.floating.rawValue)
     private var invitations: [WindowTarget: Overlay] = [:]
     private var icons: [pid_t: CGImage] = [:]
     private var highlighted: WindowTarget?
@@ -480,8 +473,7 @@ final class HUD {
                 panel = existing
             } else {
                 let badge = ExchangeBadge(
-                    size: box.zone.swapCanvas.size, source: icon(source), destination: icon(key),
-                    tint: options.tint.color)
+                    size: box.zone.swapCanvas.size, source: icon(source), destination: icon(key))
                 panel = Overlay(badge, level: NSWindow.Level.floating.rawValue + 1)
                 invitations[key] = panel
             }
@@ -522,11 +514,7 @@ final class HUD {
     }
 
     lazy var island = Overlay(picker, level: NSWindow.Level.statusBar.rawValue + 2)
-    lazy var preview: Overlay = {
-        let v = LandingSurface(frame: .zero)
-        v.tint = options.tint.color
-        return Overlay(v, level: NSWindow.Level.floating.rawValue)
-    }()
+    lazy var preview = Overlay(LandingSurface(), level: NSWindow.Level.floating.rawValue)
     func draw(
         _ h: Hover, area: CGRect, cursor: CGPoint, source: WindowSwap.Surface?, swap: WindowSwap.Surface?,
         shelf: DragShelf? = nil

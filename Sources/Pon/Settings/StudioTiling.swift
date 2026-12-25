@@ -71,14 +71,13 @@ extension StudioScene {
 
 struct StudioBurst: View {
     let elapsed: TimeInterval
-    let tint: NSColor
     var smokeOnly = false
 
     var body: some View {
         Canvas { context, size in
             context.withCGContext { cg in
                 cg.translateBy(x: size.width / 2, y: size.height / 2)
-                PonDrawing.draw(in: cg, elapsed: elapsed, tint: tint, smokeOnly: smokeOnly)
+                PonDrawing.draw(in: cg, elapsed: elapsed, smokeOnly: smokeOnly)
             }
         }
         .frame(width: 264, height: 264)

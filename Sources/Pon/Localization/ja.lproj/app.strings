@@ -2,12 +2,6 @@
 "app.appearance.light" = "ライト";
 "app.appearance.dark" = "ダーク";
 
-"app.tint.pon" = "Pon! イエロー";
-"app.tint.sea" = "オーシャン";
-"app.tint.iris" = "アイリス";
-"app.tint.lagoon" = "ラグーン";
-"app.tint.dusk" = "サンセット";
-"app.tint.system" = "システム";
 
 
 "app.status.waiting" = "引き継ぎ待ち";

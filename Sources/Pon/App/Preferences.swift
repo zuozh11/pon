@@ -23,38 +23,8 @@ enum Appearance: String, Codable, CaseIterable {
     }
 }
 
-enum Tint: String, Codable, CaseIterable {
-    case pon = "pull"  // Preserve the stored color choice.
-    case sea = "海蓝"
-    case iris = "鸢紫"
-    case lagoon = "湖绿"
-    case dusk = "落日"
-    case system = "系统"
-    var title: String {
-        switch self {
-        case .pon: L10n.text("app.tint.pon")
-        case .sea: L10n.text("app.tint.sea")
-        case .iris: L10n.text("app.tint.iris")
-        case .lagoon: L10n.text("app.tint.lagoon")
-        case .dusk: L10n.text("app.tint.dusk")
-        case .system: L10n.text("app.tint.system")
-        }
-    }
-    var color: NSColor {
-        switch self {
-        case .pon: return NSColor(srgbRed: 1, green: 0.82, blue: 0.17, alpha: 1)
-        case .sea: return NSColor(srgbRed: 0.10, green: 0.48, blue: 0.96, alpha: 1)
-        case .iris: return NSColor(srgbRed: 0.48, green: 0.36, blue: 0.94, alpha: 1)
-        case .lagoon: return NSColor(srgbRed: 0.02, green: 0.58, blue: 0.54, alpha: 1)
-        case .dusk: return NSColor(srgbRed: 0.91, green: 0.35, blue: 0.15, alpha: 1)
-        case .system: return .controlAccentColor
-        }
-    }
-}
-
 struct Preferences: Equatable, Codable {
     var appearance = Appearance.system
-    var tint = Tint.pon
     var animate = true
     var showMenuBarIcon = true
     var dragModifiers: Set<DragModifier> = [.control]
@@ -158,7 +128,9 @@ struct Preferences: Equatable, Codable {
             var result = try? JSONDecoder().decode(Preferences.self, from: merged)
         else { return base }
         // Before the slider, only navigation sessions ever created a backdrop.
-        if saved["depthStrength"] == nil && !result.hasOverview && saved["originGlow"] as? Bool != true && !result.blueSelection {
+        if saved["depthStrength"] == nil && !result.hasOverview && saved["originGlow"] as? Bool != true
+            && !result.blueSelection
+        {
             result.depthStrength = 0
         }
         result.normalize()

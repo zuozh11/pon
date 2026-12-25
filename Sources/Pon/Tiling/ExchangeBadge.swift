@@ -13,11 +13,9 @@ final class ExchangeBadge: NSView {
     private var active = false
     private var ready = false
     private let scale: CGFloat
-    private let tint: NSColor
     private let contrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
 
-    init(size: CGSize, source: CGImage?, destination: CGImage?, tint: NSColor) {
-        self.tint = tint
+    init(size: CGSize, source: CGImage?, destination: CGImage?) {
         scale = CGRect(origin: .zero, size: size).exchangeScale
         super.init(frame: CGRect(origin: .zero, size: size))
         wantsLayer = true
@@ -40,7 +38,7 @@ final class ExchangeBadge: NSView {
         layer?.addSublayer(plate)
         wash.frame = plate.bounds
         wash.cornerRadius = plate.cornerRadius
-        wash.backgroundColor = tint.cgColor
+        wash.backgroundColor = NSColor.ponYellow.cgColor
         plate.addSublayer(wash)
 
         let path = CGMutablePath()
@@ -101,11 +99,12 @@ final class ExchangeBadge: NSView {
         change(wash, "opacity", to: active ? 0.16 : 0.0)
         change(
             plate, "borderColor",
-            to: (active ? tint : NSColor.white.withAlphaComponent(contrast ? 0.64 : 0.28)).cgColor)
+            to: (active ? NSColor.ponYellow : NSColor.white.withAlphaComponent(contrast ? 0.64 : 0.28)).cgColor)
         change(plate, "borderWidth", to: max(0.75, (active ? 1.65 : 0.85) * scale))
         change(
             arrow, "strokeColor",
-            to: (active ? tint.blended(withFraction: 0.24, of: .white) ?? tint : .white).cgColor)
+            to: (active ? NSColor.ponYellow.blended(withFraction: 0.24, of: .white) ?? NSColor.ponYellow : .white)
+                .cgColor)
         let opacity = arrow.presentation()?.opacity ?? arrow.opacity
         arrow.removeAnimation(forKey: "passing")
         let radius = 43 * scale

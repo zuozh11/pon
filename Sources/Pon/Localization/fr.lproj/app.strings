@@ -2,12 +2,6 @@
 "app.appearance.light" = "Clair";
 "app.appearance.dark" = "Sombre";
 
-"app.tint.pon" = "Jaune Pon!";
-"app.tint.sea" = "Océan";
-"app.tint.iris" = "Iris";
-"app.tint.lagoon" = "Lagon";
-"app.tint.dusk" = "Crépuscule";
-"app.tint.system" = "Système";
 
 
 "app.status.waiting" = "En attente d’activation";

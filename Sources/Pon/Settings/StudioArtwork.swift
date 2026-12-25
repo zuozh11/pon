@@ -2,7 +2,6 @@ import SwiftUI
 
 private struct ShelfExample: NSViewRepresentable {
     let shelf: DragShelf
-    let tint: NSColor
     let animated: Bool
     let visualSize: CGSize?
     let selection: Int?
@@ -10,7 +9,6 @@ private struct ShelfExample: NSViewRepresentable {
     func updateNSView(_ view: PickerView, context: Context) {
         view.animated = animated
         view.visualSize = visualSize
-        view.tint = tint
         view.shelf = shelf
         view.model = shelf.visible ? shelf.island : nil
         view.selection = selection
@@ -41,7 +39,6 @@ struct StudioArtwork: View {
     var heightScale: CGFloat = 1
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
-    private var accent: Color { options.tint.fill }
     private var vertical: CGAffineTransform { .init(scaleX: 1, y: heightScale) }
     private var bounds: CGRect { StudioScene.screen.applying(vertical) }
 
@@ -63,14 +60,14 @@ struct StudioArtwork: View {
             }
             if let preview = scene.preview {
                 RoundedRectangle(cornerRadius: 10)
-                    .fill(accent.opacity(0.24))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(accent, lineWidth: 2))
+                    .fill(UI.gold.opacity(0.24))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(UI.gold, lineWidth: 2))
                     .box(preview.applying(vertical))
             }
             if let shelf = scene.shelf {
                 let size = shelf.visible ? shelf.frame.size : shelf.compact.size
                 ShelfExample(
-                    shelf: shelf, tint: options.tint.color, animated: options.animate && !reduced,
+                    shelf: shelf, animated: options.animate && !reduced,
                     visualSize: scene.shelfSize, selection: scene.slot
                 )
                 .frame(width: size.width, height: size.height)
@@ -80,7 +77,7 @@ struct StudioArtwork: View {
             }
             if options.divider, let handle = scene.handle {
                 if options.animate, !reduced, let elapsed = scene.ponElapsed {
-                    StudioBurst(elapsed: elapsed, tint: options.tint.color).position(handle.applying(vertical))
+                    StudioBurst(elapsed: elapsed).position(handle.applying(vertical))
                 } else {
                     let pressed = grabbing || (scene.pressed && (!scene.floatingPair || scene.pointer == handle))
                     Capsule().fill(Color(white: 241.0 / 255))
@@ -91,7 +88,7 @@ struct StudioArtwork: View {
             } else if options.divider, options.animate, !reduced, let center = scene.smokeCenter,
                 let elapsed = scene.ponElapsed
             {
-                StudioBurst(elapsed: elapsed, tint: options.tint.color, smokeOnly: true).position(
+                StudioBurst(elapsed: elapsed, smokeOnly: true).position(
                     center.applying(vertical))
             }
             if let point = scene.pointer { pointer(point.applying(vertical)) }
@@ -123,7 +120,7 @@ struct StudioArtwork: View {
                 }
             }
             .overlay {
-                if choice && hovered { shape.stroke(accent, lineWidth: 3) }
+                if choice && hovered { shape.stroke(UI.gold, lineWidth: 3) }
             }
             .box(item.frame)
             .overlay {
@@ -133,9 +130,9 @@ struct StudioArtwork: View {
                         Text(item.id.name).font(.system(size: 13, weight: .semibold))
                     }
                     .fixedSize()
-                    .foregroundStyle(hovered ? options.tint.onFill : Color.white)
+                    .foregroundStyle(hovered ? UI.onGold : Color.white)
                     .padding(.horizontal, 8).frame(height: 25)
-                    .background(hovered ? accent : Color.black.opacity(0.84), in: Capsule())
+                    .background(hovered ? UI.gold : Color.black.opacity(0.84), in: Capsule())
                     .position(x: item.frame.midX, y: item.frame.maxY)
                 }
                 if marks {
@@ -152,7 +149,7 @@ struct StudioArtwork: View {
             ForEach(MissionMarks.Corner.allCases, id: \.self) { corner in
                 if let frame = frames[corner] {
                     Path(corner.path(in: frame))
-                        .stroke(accent, lineWidth: MissionMarks.Corner.stroke)
+                        .stroke(UI.gold, lineWidth: MissionMarks.Corner.stroke)
                 }
             }
         }
@@ -189,10 +186,10 @@ struct StudioArtwork: View {
                 let frame = zone.region(in: rect, center: options.centerFraction)
                 if selected || options.grid {
                     Rectangle()
-                        .fill(selected ? accent.opacity(0.36) : .black.opacity(0.04))
+                        .fill(selected ? UI.gold.opacity(0.36) : .black.opacity(0.04))
                         .overlay(
                             Rectangle().strokeBorder(
-                                selected ? accent : .primary.opacity(0.18),
+                                selected ? UI.gold : .primary.opacity(0.18),
                                 lineWidth: selected ? 2 : 0.5)
                         )
                         .box(frame)
@@ -205,8 +202,8 @@ struct StudioArtwork: View {
                 let selected = zone.region(in: rect, center: options.centerFraction)
                 Image(systemName: zone.symbol)
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(options.tint.onFill)
-                    .padding(5).background(accent, in: Circle())
+                    .foregroundStyle(UI.onGold)
+                    .padding(5).background(UI.gold, in: Circle())
                     .position(x: selected.midX, y: selected.midY)
             }
         }
@@ -215,8 +212,8 @@ struct StudioArtwork: View {
     private func pointer(_ point: CGPoint) -> some View {
         ZStack {
             if scene.pressed {
-                Circle().fill(accent.opacity(0.45))
-                    .overlay(Circle().stroke(accent, lineWidth: 2)).frame(width: 25, height: 25)
+                Circle().fill(UI.gold.opacity(0.45))
+                    .overlay(Circle().stroke(UI.gold, lineWidth: 2)).frame(width: 25, height: 25)
             }
             Image(systemName: "cursorarrow")
                 .font(.system(size: 21, weight: .bold))

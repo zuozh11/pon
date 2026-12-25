@@ -71,7 +71,6 @@ final class EventHub {
         if isStarted, var previous = lastOptions {
             guard previous != options else { return }
             previous.appearance = options.appearance
-            previous.tint = options.tint
             previous.showMenuBarIcon = options.showMenuBarIcon
             if previous == options {
                 lastOptions = options

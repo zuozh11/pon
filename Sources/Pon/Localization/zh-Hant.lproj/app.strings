@@ -2,12 +2,6 @@
 "app.appearance.light" = "淺色";
 "app.appearance.dark" = "深色";
 
-"app.tint.pon" = "Pon! 黃";
-"app.tint.sea" = "海藍";
-"app.tint.iris" = "鳶紫";
-"app.tint.lagoon" = "湖綠";
-"app.tint.dusk" = "落日";
-"app.tint.system" = "系統";
 
 
 "app.status.waiting" = "等待接管";

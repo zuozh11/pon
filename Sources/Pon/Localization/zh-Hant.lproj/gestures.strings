@@ -65,7 +65,7 @@
 "gestures.demo.quick" = "上次用的是行事曆，照片被備忘錄擋住。兩種快切會分別選取行事曆和照片。";
 "gestures.demo.focus" = "移過被遮擋的照片時焦點不變。移入無遮擋的行事曆時，行事曆自動聚焦。";
 "gestures.demo.icons" = "視窗下方顯示 App 圖示，方便辨認。";
-"gestures.demo.corners" = "用強調色標示下次按 Tab 會選取的視窗四角。";
+"gestures.demo.corners" = "黃色四角標示下次按 Tab 會選取的視窗。";
 "gestures.demo.highlight" = "用藍色反白選取的視窗，並在下方顯示 App 名稱。";
 "gestures.demo.depth" = "示範從無景深到最強，再停在目前強度 %@。設為 0 可關閉。";
 "gestures.demo.cross" = "移動滑鼠到視窗上，點左上角的按鈕關閉它。";

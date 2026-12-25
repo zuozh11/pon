@@ -122,7 +122,6 @@ struct FeedbackChoices: View {
     @State private var includeEvents = false
     @State private var choseMail = false
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.windowTint) private var tint
 
     var body: some View {
         VStack(spacing: 14) {
@@ -149,7 +148,7 @@ struct FeedbackChoices: View {
                 }
                 Spacer(minLength: 0)
                 Toggle(L10n.text("settings.feedback.attach", language: language), isOn: $includeEvents)
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(tint.fill)
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(UI.gold)
                     .disabled(events.isEmpty)
             }
             .padding(.horizontal, 2)
@@ -193,7 +192,6 @@ struct FeedbackChoices: View {
 
 private struct FeedbackAction: ButtonStyle {
     var primary: Bool
-    @Environment(\.windowTint) private var tint
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var hovering = false
 
@@ -202,10 +200,10 @@ private struct FeedbackAction: ButtonStyle {
         let state = configuration.isPressed ? 0.15 : hovering ? 0.08 : 0
         configuration.label
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(primary ? tint.onFill : .primary)
+            .foregroundStyle(primary ? UI.onGold : .primary)
             .frame(maxWidth: .infinity, minHeight: 36)
-            .background(primary ? tint.fill : Color.primary.opacity(0.045), in: shape)
-            .overlay(shape.fill((primary ? tint.onFill : Color.primary).opacity(state)))
+            .background(primary ? UI.gold : Color.primary.opacity(0.045), in: shape)
+            .overlay(shape.fill((primary ? UI.onGold : Color.primary).opacity(state)))
             .overlay(
                 shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.55 : primary ? 0.08 : 0.22))
             )

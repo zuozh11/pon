@@ -2,10 +2,6 @@ import AppKit
 import PonLayout
 
 final class PickerView: NSView {
-    var tint: NSColor = .controlAccentColor {
-        didSet { if tint != oldValue { needsDisplay = true } }
-    }
-
     var shelf: DragShelf? {
         didSet {
             guard oldValue != shelf else { return }
@@ -140,7 +136,6 @@ final class PickerView: NSView {
     private let ripple = CALayer()
     private let dust = (0..<28).map { _ in CALayer() }
     private var plateSize = CGSize.zero
-    private var lastTint: NSColor?
     private var lastSelection: Int?
     private var lastDeparture: Int?
 
@@ -216,8 +211,8 @@ final class PickerView: NSView {
             x: sampleMode ? -33 * sx : (bounds.width - size.width) / 2,
             y: sampleMode ? -16 * sy : 0)
         stage.setAffineTransform(.init(scaleX: sx, y: sy))
-        let changed = lastTint != tint || nativeSize != plateSize
-        if nativeSize != plateSize {
+        let changed = nativeSize != plateSize
+        if changed {
             plateSize = nativeSize
             updatePlate(expanded: big)
         }
@@ -226,13 +221,12 @@ final class PickerView: NSView {
         guard big, let model else { return }
         layouts.frame = stage.bounds
         if let shelf, changed || actionsDirty {
-            actions.update(shelf, tint: tint, scale: window?.backingScaleFactor ?? 2)
+            actions.update(shelf, scale: window?.backingScaleFactor ?? 2)
             actionsDirty = false
         }
         actions.layer.opacity = began < 0 ? 1 : Float(min(1, max(0, (time - began - lead) / revealDuration)))
         updateGroups(model, time: time, force: changed)
         updateLight(model, time: time)
-        lastTint = tint
     }
 
     private func updatePlate(expanded: Bool) {
@@ -267,7 +261,7 @@ final class PickerView: NSView {
 
     private func updateGroups(_ model: Island, time: Double, force: Bool) {
         let cells = model.cells
-        let warm = tint.blended(withFraction: 0.30, of: .white) ?? tint
+        let warm = NSColor.ponYellow.blended(withFraction: 0.30, of: .white) ?? NSColor.ponYellow
         var index = 0
         let fading = previous.flatMap { time - departed < fadeDuration ? $0 : nil }
         let fade = max(0, 1 - (time - departed) / fadeDuration)
@@ -297,7 +291,9 @@ final class PickerView: NSView {
                 let base = NSColor(white: active ? 0.47 : (lit ? 0.34 : 0.27), alpha: 1)
                 let bottom = NSColor(white: active ? 0.29 : (lit ? 0.205 : 0.16), alpha: 1)
                 let start = intensity > 0 ? base.blended(withFraction: intensity, of: warm) ?? warm : base
-                let end = intensity > 0 ? bottom.blended(withFraction: intensity, of: tint) ?? tint : bottom
+                let end =
+                    intensity > 0
+                    ? bottom.blended(withFraction: intensity, of: NSColor.ponYellow) ?? NSColor.ponYellow : bottom
                 tile.colors = [start.cgColor, end.cgColor]
                 tile.borderWidth = active ? 1.65 : 0.9
                 tile.borderColor = NSColor.white.withAlphaComponent(active ? 0.78 : 0.08).cgColor
@@ -316,24 +312,24 @@ final class PickerView: NSView {
         if !flight.isHidden, let arc {
             let t = min(1, max(0, (time - arc.began) / arc.duration))
             let light = Float(min(1, min(t * 6, (1 - t) * 5 + 0.22)))
-            let color = tint.blended(withFraction: 0.43, of: .white) ?? tint
+            let color = NSColor.ponYellow.blended(withFraction: 0.43, of: .white) ?? NSColor.ponYellow
             let path = arc.ribbon(at: time)
             flight.frame = layouts.bounds
             flight.path = path
             flight.fillColor = color.cgColor
             flight.opacity = light * 0.86
             flight.shadowPath = path
-            flight.shadowColor = tint.cgColor
+            flight.shadowColor = NSColor.ponYellow.cgColor
             head.position = arc.sample(time).point
             head.backgroundColor = (color.blended(withFraction: 0.21, of: .white) ?? color).cgColor
-            head.shadowColor = tint.cgColor
+            head.shadowColor = NSColor.ponYellow.cgColor
             head.opacity = light
         }
         if !ripple.isHidden, let selection {
             let center = model.cells[selection].rect.center
             let t = max(0, elapsed / rippleDuration)
             let radius = 3 + 43 * (1 - pow(1 - t, 2))
-            let mist = tint.blended(withFraction: 0.74, of: .white) ?? .white
+            let mist = NSColor.ponYellow.blended(withFraction: 0.74, of: .white) ?? .white
             ripple.frame = layouts.bounds
             for (i, dot) in dust.enumerated() {
                 let phase = CGFloat((i * 11 + 3) % 29) / 29

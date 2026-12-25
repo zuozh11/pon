@@ -37,9 +37,8 @@ final class DragFeedbackOverlay {
     }
 
     func show(_ target: ResizeTarget, frame: CGRect, options: Preferences) {
-        if view.centerFraction != options.centerFraction || view.accent != options.tint.color {
+        if view.centerFraction != options.centerFraction {
             view.centerFraction = options.centerFraction
-            view.accent = options.tint.color
             view.needsDisplay = true
         }
         let next = target.feedbackCanvas(for: frame, keeping: canvas)
@@ -124,7 +123,6 @@ final class DragFeedbackOverlay {
 final class ResizeRegionPreviewView: NSView {
     var windowRegion: CGRect? { didSet { if windowRegion != oldValue { needsDisplay = true } } }
     var centerFraction: CGFloat = 0.25
-    var accent = NSColor.controlAccentColor
     var target: ResizeTarget = .move { didSet { needsDisplay = true } }
 
     // No screen-sized bitmap needs repainting during a resize. The fixed
@@ -170,12 +168,12 @@ final class ResizeRegionPreviewView: NSView {
         fill.frame = target.region(in: area, center: centerFraction)
         outline.frame = fill.frame.insetBy(dx: 0.5, dy: 0.5)
 
-        grid.borderColor = accent.withAlphaComponent(0.80).cgColor
-        let wash = accent.withAlphaComponent(0.052).cgColor
+        grid.borderColor = NSColor.ponYellow.withAlphaComponent(0.80).cgColor
+        let wash = NSColor.ponYellow.withAlphaComponent(0.052).cgColor
         row.backgroundColor = wash
         column.backgroundColor = wash
-        fill.backgroundColor = accent.withAlphaComponent(0.15).cgColor
-        outline.borderColor = accent.withAlphaComponent(0.85).cgColor
+        fill.backgroundColor = NSColor.ponYellow.withAlphaComponent(0.15).cgColor
+        outline.borderColor = NSColor.ponYellow.withAlphaComponent(0.85).cgColor
         for (lines, width) in [(dark, CGFloat(1.8)), (light, CGFloat(0.9))] {
             for i in 0...1 {
                 let x = (i == 0 ? center.minX : center.maxX) - width / 2

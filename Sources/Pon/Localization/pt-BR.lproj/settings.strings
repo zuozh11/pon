@@ -151,8 +151,6 @@
 "settings.general.appearance" = "Aparência";
 "settings.general.theme" = "Modo";
 "settings.general.theme.detail" = "Escolha o modo claro, escuro ou siga o macOS.";
-"settings.general.accent" = "Cor de destaque";
-"settings.general.accent.detail" = "Usada na Dynamic Island, nas prévias, na grade e nos destaques do Mission Control.";
 "settings.general.animations" = "Animações";
 "settings.general.animations.reduced" = "Reduzir Movimento está ativo no macOS, por isso as animações estão desativadas.";
 "settings.general.animations.detail" = "Desative para mostrar janelas e destaques diretamente, sem animação.";

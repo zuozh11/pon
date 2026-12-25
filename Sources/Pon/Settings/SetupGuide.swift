@@ -142,7 +142,7 @@ struct SetupGuide: View {
         .background(Color(white: scheme == .dark ? 0.138 : 0.985))
         .ignoresSafeArea()
         .animation(motion ? .easeOut(duration: 0.21) : nil, value: step)
-        .tint(Tint.pon.control(scheme))
+        .tint(UI.control(scheme))
     }
 
     @ViewBuilder private var guideContent: some View {
@@ -209,9 +209,9 @@ struct SetupGuide: View {
     }
 
     private func progressColor(_ page: SetupStep) -> Color {
-        if page == step { return scheme == .dark ? Tint.pon.fill : Tint.graphite }
+        if page == step { return scheme == .dark ? UI.gold : UI.graphite }
         let earlier = flow.steps.prefix { $0 != step }.contains(page)
-        return earlier && flow.granted(page) ? Tint.pon.fill : .secondary.opacity(0.25)
+        return earlier && flow.granted(page) ? UI.gold : .secondary.opacity(0.25)
     }
 
     private var permission: some View {
@@ -374,9 +374,9 @@ struct SetupButton: ButtonStyle {
     var primary: Bool
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 13.5, weight: primary ? .semibold : .medium))
-            .foregroundStyle(primary ? Tint.graphite : Color.primary)
+            .foregroundStyle(primary ? UI.graphite : Color.primary)
             .background(
-                primary ? Tint.pon.fill : Color.primary.opacity(0.065), in: RoundedRectangle(cornerRadius: 12)
+                primary ? UI.gold : Color.primary.opacity(0.065), in: RoundedRectangle(cornerRadius: 12)
             )
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(primary ? 0.06 : 0.04)))
             .brightness(configuration.isPressed ? -0.07 : 0)
