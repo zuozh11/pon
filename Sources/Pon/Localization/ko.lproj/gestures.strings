@@ -39,7 +39,7 @@
 "gestures.mission.recent" = "최근 윈도우 우선";
 "gestures.mission.covered" = "가려진 윈도우 우선";
 "gestures.mission.system.detail" = "⌘Tab으로 앱을 전환합니다. F3와 제스처로 기본 Mission Control을 엽니다.";
-"gestures.mission.glow" = "모서리 표시";
+"gestures.mission.tabTarget" = "Tab 이동 대상";
 "gestures.mission.highlight" = "강조 및 이름";
 "gestures.mission.icons" = "앱 아이콘";
 "gestures.mission.marks" = "윈도우 표시";
@@ -65,7 +65,7 @@
 "gestures.demo.quick" = "마지막으로 쓴 앱은 캘린더이고 사진은 메모 뒤에 있습니다. 모드별 전환 대상을 비교하세요.";
 "gestures.demo.focus" = "일부 가려진 사진 위에서는 초점이 그대로이고 전체가 보이는 캘린더 위에서는 초점이 이동합니다.";
 "gestures.demo.icons" = "윈도우 아래에 앱 아이콘을 표시합니다.";
-"gestures.demo.corners" = "다음에 Tab 키를 누르면 선택될 윈도우의 네 모서리를 노란색으로 표시합니다.";
+"gestures.demo.tabTarget" = "윈도우를 선택하면 다음에 Tab 키로 선택할 윈도우에 노란색 키 표시가 나타납니다.";
 "gestures.demo.highlight" = "선택한 윈도우를 파란색으로 강조하고 아래에 앱 이름을 표시합니다.";
 "gestures.demo.depth" = "깊이 효과가 0에서 최대로 증가한 후 현재 값 %@에 멈춥니다. 0으로 설정하면 꺼집니다.";
 "gestures.demo.cross" = "윈도우에 포인터를 올리고 왼쪽 상단의 버튼을 클릭해 닫습니다.";

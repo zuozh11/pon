@@ -39,7 +39,7 @@
 "gestures.mission.recent" = "最近窗口优先";
 "gestures.mission.covered" = "被挡窗口优先";
 "gestures.mission.system.detail" = "⌘Tab 按应用切换，F3 和手势使用系统调度中心。";
-"gestures.mission.glow" = "四角标记";
+"gestures.mission.tabTarget" = "Tab 目标提示";
 "gestures.mission.highlight" = "高亮与名称";
 "gestures.mission.icons" = "应用图标";
 "gestures.mission.marks" = "窗口标记";
@@ -65,7 +65,7 @@
 "gestures.demo.quick" = "上次用的是日历，相册被笔记挡住。两种快切会分别选中日历和相册。";
 "gestures.demo.focus" = "移过被遮挡的相册时焦点不变。移入无遮挡的日历时，日历自动聚焦。";
 "gestures.demo.icons" = "窗口下方显示应用图标，方便辨认。";
-"gestures.demo.corners" = "黄色四角标出下次按 Tab 会选中的窗口。";
+"gestures.demo.tabTarget" = "选中窗口后，黄色键帽标出下次按 Tab 会选中的窗口。";
 "gestures.demo.highlight" = "用蓝色高亮选中的窗口，并在下方显示应用名称。";
 "gestures.demo.depth" = "演示从无景深到最强，再停在当前强度 %@。设为 0 可关闭。";
 "gestures.demo.cross" = "移动鼠标到窗口上，点左上角的按钮关闭它。";

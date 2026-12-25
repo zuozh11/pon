@@ -39,7 +39,7 @@
 "gestures.mission.recent" = "Последнее окно";
 "gestures.mission.covered" = "Сначала скрытые";
 "gestures.mission.system.detail" = "⌘Tab меняет приложения. F3 и жесты открывают стандартный Mission Control.";
-"gestures.mission.glow" = "Угловые метки";
+"gestures.mission.tabTarget" = "Цель Tab";
 "gestures.mission.highlight" = "Подсветка и имя";
 "gestures.mission.icons" = "Значки приложений";
 "gestures.mission.marks" = "Метки окон";
@@ -65,7 +65,7 @@
 "gestures.demo.quick" = "Последним был «Календарь». «Фото» за «Заметками». Сравните выбор в двух режимах.";
 "gestures.demo.focus" = "Над частично скрытым окном «Фото» фокус не меняется. Полностью видимый «Календарь» получает фокус.";
 "gestures.demo.icons" = "Под каждым окном виден значок приложения.";
-"gestures.demo.corners" = "Жёлтые уголки показывают, какое окно будет выбрано при следующем нажатии Tab.";
+"gestures.demo.tabTarget" = "Когда окно выбрано, жёлтая клавиша отмечает следующее окно, которое выберет Tab.";
 "gestures.demo.highlight" = "Выделяет окно синим и показывает под ним название приложения.";
 "gestures.demo.depth" = "Глубина растёт от нуля до максимума и возвращается к значению %@. Ноль отключает эффект.";
 "gestures.demo.cross" = "Наведите указатель на окно и нажмите кнопку слева вверху, чтобы закрыть его.";

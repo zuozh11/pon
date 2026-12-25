@@ -39,7 +39,7 @@
 "gestures.mission.recent" = "Most recent";
 "gestures.mission.covered" = "Covered first";
 "gestures.mission.system.detail" = "⌘Tab switches apps. F3 and gestures use the standard Mission Control.";
-"gestures.mission.glow" = "Corner marks";
+"gestures.mission.tabTarget" = "Tab target";
 "gestures.mission.highlight" = "Highlight and name";
 "gestures.mission.icons" = "App icons";
 "gestures.mission.marks" = "Window markers";
@@ -65,7 +65,7 @@
 "gestures.demo.quick" = "Calendar was used last. Photos is behind Notes. Watch which window each mode selects.";
 "gestures.demo.focus" = "Moving over partially hidden Photos leaves focus alone. Moving over fully visible Calendar focuses it.";
 "gestures.demo.icons" = "An icon below each window identifies its app.";
-"gestures.demo.corners" = "Yellow corners show which window Tab will select next.";
+"gestures.demo.tabTarget" = "When a window is selected, a yellow keycap marks the next window Tab will select.";
 "gestures.demo.highlight" = "Highlight the selected window in blue and show its app name below.";
 "gestures.demo.depth" = "Watch depth go from zero to full, then settle at your current value of %@. Set it to zero to turn it off.";
 "gestures.demo.cross" = "Point at a window and click the button at its top left to close it.";

@@ -121,7 +121,7 @@ struct WindowDemo {
         case keys, grid, center
         case handle, gap, edges, island
         case fill(Preferences.IslandMode)
-        case commandTab, quick, focus, icons, corners, highlight, depth, cross, close, quit
+        case commandTab, quick, focus, icons, tabTarget, highlight, depth, cross, close, quit
 
         var seconds: TimeInterval {
             switch self {
@@ -158,7 +158,7 @@ struct WindowDemo {
         case .quick: L10n.text("gestures.demo.quick")
         case .focus: L10n.text("gestures.demo.focus")
         case .icons: L10n.text("gestures.demo.icons")
-        case .corners: L10n.text("gestures.demo.corners")
+        case .tabTarget: L10n.text("gestures.demo.tabTarget")
         case .highlight: L10n.text("gestures.demo.highlight")
         case .depth: L10n.text("gestures.demo.depth", SliderUnit.percent.label(options.depthStrength))
         case .cross: L10n.text("gestures.demo.cross")
@@ -178,7 +178,7 @@ struct WindowDemo {
         case .edges, .island: scene.keys
         case .keys, .grid, .center: t < 0.94 ? options.studioKeycaps : []
         case .quick: (0.08...0.21).contains(t) || (0.58...0.71).contains(t) ? ["⌘", "Tab"] : []
-        case .corners: t < 0.22 ? ["F3"] : (0.55...0.68).contains(t) ? ["Tab"] : []
+        case .tabTarget: t < 0.22 ? ["F3"] : (0.55...0.68).contains(t) ? ["Tab"] : []
         case .icons, .highlight, .depth: t < 0.22 ? ["F3"] : []
         case .commandTab: t < 0.18 ? ["⌘", "Tab"] : t < 0.85 ? ["⌘"] : []
         case .close, .quit: (0.49...0.68).contains(t) ? ["⌘", topic == .close ? "W" : "Q"] : []
@@ -252,16 +252,16 @@ struct WindowDemo {
                 if state.focused == .gallery { state.windows.swapAt(0, 2) }
             }
 
-        case .commandTab, .icons, .corners, .highlight, .depth:
+        case .commandTab, .icons, .tabTarget, .highlight, .depth:
             sample.commandTab = true
             if topic == .icons { sample.appIcons = true }
-            if topic == .corners { sample.tabCorners = true }
+            if topic == .tabTarget { sample.tabCorners = true }
             if topic == .highlight { sample.blueSelection = true }
             if topic == .depth {
                 sample.depthStrength = ease(0.2, 0.5) - (1 - options.depthStrength) * ease(0.66, 0.94)
             }
             state.presentOverview(ease(0, 0.42))
-            if topic == .corners && t >= 0.55 { state.cycleSelection(backward: false) }
+            if topic == .tabTarget && t >= 0.55 { state.cycleSelection(backward: false) }
             if topic == .highlight || topic == .commandTab {
                 let x = 110 + 418 * ease(0.38, 0.85)
                 state.pointer = CGPoint(x: x, y: 110)

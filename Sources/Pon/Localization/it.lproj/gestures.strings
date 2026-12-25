@@ -39,7 +39,7 @@
 "gestures.mission.recent" = "Più recente";
 "gestures.mission.covered" = "Prima le coperte";
 "gestures.mission.system.detail" = "⌘Tab cambia app. F3 e i gesti usano Mission Control standard.";
-"gestures.mission.glow" = "Segni agli angoli";
+"gestures.mission.tabTarget" = "Destinazione di Tab";
 "gestures.mission.highlight" = "Evidenziazione e nome";
 "gestures.mission.icons" = "Icone delle app";
 "gestures.mission.marks" = "Indicatori finestra";
@@ -65,7 +65,7 @@
 "gestures.demo.quick" = "Calendario è l’ultima app usata. Foto è dietro Note. Confronta la scelta delle due modalità.";
 "gestures.demo.focus" = "Il focus non cambia su Foto parzialmente coperta. Passando su Calendario del tutto visibile, si attiva.";
 "gestures.demo.icons" = "L’icona sotto la finestra identifica l’app.";
-"gestures.demo.corners" = "Gli angoli gialli indicano quale finestra verrà selezionata premendo Tab.";
+"gestures.demo.tabTarget" = "Quando selezioni una finestra, un tasto giallo indica quale verrà selezionata premendo Tab.";
 "gestures.demo.highlight" = "Evidenzia la finestra in blu e mostra sotto il nome dell’app.";
 "gestures.demo.depth" = "La profondità va da zero al massimo e torna al valore attuale di %@. Imposta zero per disattivarla.";
 "gestures.demo.cross" = "Punta una finestra e fai clic in alto a sinistra per chiuderla.";

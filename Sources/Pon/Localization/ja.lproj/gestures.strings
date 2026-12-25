@@ -39,7 +39,7 @@
 "gestures.mission.recent" = "最近使用した順";
 "gestures.mission.covered" = "隠れたものを優先";
 "gestures.mission.system.detail" = "⌘Tab でアプリを切り替え、F3 やジェスチャで標準の Mission Control を開きます。";
-"gestures.mission.glow" = "四隅のマーク";
+"gestures.mission.tabTarget" = "Tabの移動先";
 "gestures.mission.highlight" = "強調表示と名前";
 "gestures.mission.icons" = "アプリのアイコン";
 "gestures.mission.marks" = "ウインドウの目印";
@@ -65,7 +65,7 @@
 "gestures.demo.quick" = "前回使ったのはカレンダーで、写真はメモの後ろにあります。選択の違いを確認できます。";
 "gestures.demo.focus" = "一部が隠れた写真では変わらず、全体が見えるカレンダーに移るとフォーカスします。";
 "gestures.demo.icons" = "ウインドウの下にアプリのアイコンを表示します。";
-"gestures.demo.corners" = "次にTabキーを押すと選択されるウインドウの四隅を黄色で示します。";
+"gestures.demo.tabTarget" = "ウインドウを選択すると、次にTabキーで選択されるウインドウに黄色のキーマークが表示されます。";
 "gestures.demo.highlight" = "選択中のウインドウを青く強調し、下にアプリ名を表示します。";
 "gestures.demo.depth" = "奥行きをゼロから最大にして現在の %@ に戻します。ゼロで無効になります。";
 "gestures.demo.cross" = "ウインドウにポインタを合わせ、左上のボタンで閉じます。";
