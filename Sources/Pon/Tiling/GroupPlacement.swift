@@ -159,8 +159,12 @@ extension Placement {
                 ], pair: true)
         else { return false }
         let landed = f1 != frames[0] || f2 != frames[1]
-        record(a, before: f1, after: frames[0], title: L10n.text("app.history.pair"), landed: landed)
-        record(b, before: f2, after: frames[1], title: L10n.text("app.history.pair"), landed: landed)
+        if landed || !history.pairs.contains([source: f1, selected: f2]) {
+            let title = L10n.text("app.history.pair")
+            record(a, before: f1, after: frames[0], title: title, landed: landed, pairing: true)
+            record(b, before: f2, after: frames[1], title: title, landed: landed, pairing: true)
+            connect(source, frames[0], selected, frames[1])
+        }
         a.raise()
         selected.focus(b.element)
         return true

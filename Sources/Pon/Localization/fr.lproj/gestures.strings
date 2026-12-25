@@ -42,6 +42,7 @@
 "gestures.mission.covered" = "Masquées d’abord";
 "gestures.mission.system.detail" = "⌘Tab change d’app. F3 et les gestes ouvrent Mission Control standard.";
 "gestures.mission.highlight" = "Surbrillance et nom";
+"gestures.mission.pair" = "Jumeler les fenêtres";
 "gestures.mission.icons" = "Icônes des apps";
 "gestures.mission.marks" = "Repères de fenêtre";
 "gestures.mission.depth" = "Intensité de la profondeur";
@@ -66,6 +67,7 @@
 "gestures.demo.auto" = "Seule Photos reste disponible et remplit donc la dernière zone.";
 "gestures.demo.quick" = "Calendrier était la dernière app utilisée. Photos est derrière Notes. Comparez les deux modes.";
 "gestures.demo.focus" = "Survoler Photos, en partie masquée, ne change rien. Calendrier, entièrement visible, s’active au survol.";
+"gestures.demo.pair" = "Déposez une fenêtre sur la moitié gauche ou droite d’une autre sur le même écran pour les juxtaposer. Survolez une fenêtre pour voir sa partenaire.";
 "gestures.demo.icons" = "Une icône sous chaque fenêtre identifie son app.";
 "gestures.demo.highlight" = "La fenêtre sélectionnée est entourée de bleu et le nom de son app apparaît en dessous.";
 "gestures.demo.depth" = "La profondeur passe de zéro au maximum, puis revient à %@. Réglez-la sur zéro pour la désactiver.";

@@ -11,7 +11,19 @@ final class Placement {
 
     func soloSlot(for target: WindowTarget) -> LayoutHistory.Slot? { soloSlots[target] }
 
-    func updateSoloSlot(for target: WindowTarget, restored: Bool, original: CGRect, placed: CGRect) {
+    func updateSoloSlot(
+        for target: WindowTarget, restored: Bool, original: CGRect, placed: CGRect,
+        pair: LayoutHistory.Pair? = nil
+    ) {
+        // The pre-restore frame is the solo frame. Only resume the pair
+        // when the original two positions are still occupied.
+        if let pair, pair[target]?.matchesPlacement(restored ? placed : original, tolerance: 2) == true,
+            pair.allSatisfy({ id, frame in
+                id == target || id.currentFrame?.matchesPlacement(frame, tolerance: 2) == true
+            })
+        {
+            history.connect(pair)
+        }
         if restored {
             soloSlots[target] = nil
         } else {
@@ -21,6 +33,26 @@ final class Placement {
     }
 
     private(set) var history = LayoutHistory()
+
+    func connect(_ a: WindowTarget, _ first: CGRect, _ b: WindowTarget, _ second: CGRect) {
+        guard a != b else { return }
+        history.connect([a: first, b: second])
+    }
+
+    func prunePairs(on desktop: [WindowStack.Surface]) {
+        guard flights.isEmpty, !correcting, !history.pairs.isEmpty else { return }
+        let frames = Dictionary(desktop.map { ($0.target, $0.frame) }, uniquingKeysWith: { a, _ in a })
+        let solo = soloSlots
+        history.prunePairs { pair in
+            pair.allSatisfy { id, frame in
+                guard let current = frames[id] else { return id.presentedFrame != nil }
+                if frame.matchesPlacement(current, tolerance: 2) { return true }
+                guard let slot = solo[id] else { return false }
+                return slot.original.matchesPlacement(frame) && slot.placed.matchesPlacement(current)
+            }
+        }
+    }
+
     var notify: (String) -> Void = { _ in }
     var didExchange: ((CGPoint) -> Void)?
     var didLand: ((WindowTarget, CGRect, Int) -> Void)?
@@ -172,12 +204,12 @@ final class Placement {
 
     func record(
         _ window: Window, before: CGRect, after: CGRect, title: String, mark: Bool = true,
-        landed: Bool = false
+        landed: Bool = false, pairing: Bool = false
     ) {
         guard let target = window.target else { return }
         history.record(
             target, before: before, after: after, token: token, title: title, mark: mark,
-            display: display(of: before))
+            display: display(of: before), pairing: pairing)
         if settings.undoTitle != history.last?.title { settings.undoTitle = history.last?.title }
         if landed { didLand?(target, after, token) }
     }
@@ -193,6 +225,13 @@ final class Placement {
                 self.history.record(
                     target, before: start[i], after: end[i], token: ticket, title: title, mark: tiled,
                     display: self.display(of: start[i]))
+            }
+            if targets.count == 2, let step = self.history.last, step.token == ticket,
+                step.previousPairs.contains(where: { pair in
+                    targets.indices.allSatisfy { pair[targets[$0]]?.matchesPlacement(start[$0], tolerance: 2) == true }
+                })
+            {
+                self.connect(targets[0], end[0], targets[1], end[1])
             }
             if self.settings.undoTitle != self.history.last?.title {
                 self.settings.undoTitle = self.history.last?.title
@@ -392,6 +431,11 @@ final class Placement {
                             title: L10n.text("app.history.fill"), landed: true)
                     }
                 }
+            }
+            if success, let first, let id = first.window.target, let a = first.window.frame,
+                let b = window.frame, SplitSeam.probe(for: a, beside: b, spacing: options.spacing) != nil
+            {
+                connect(id, a, target, b)
             }
             completion(success)
         }

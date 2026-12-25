@@ -42,6 +42,7 @@
 "gestures.mission.covered" = "Tapadas primero";
 "gestures.mission.system.detail" = "⌘Tab cambia de app. F3 y los gestos usan Mission Control sin cambios.";
 "gestures.mission.highlight" = "Resaltado y nombre";
+"gestures.mission.pair" = "Emparejar ventanas";
 "gestures.mission.icons" = "Iconos de apps";
 "gestures.mission.marks" = "Indicadores de ventana";
 "gestures.mission.depth" = "Intensidad de profundidad";
@@ -66,6 +67,7 @@
 "gestures.demo.auto" = "Solo queda Fotos para el último hueco, así que se coloca automáticamente.";
 "gestures.demo.quick" = "Calendario fue la última app usada. Fotos está detrás de Notas. Compara qué ventana elige cada modo.";
 "gestures.demo.focus" = "Pasar sobre Fotos, parcialmente tapada, no cambia el enfoque. Calendario, totalmente visible, sí lo recibe.";
+"gestures.demo.pair" = "Suelta una ventana en la mitad izquierda o derecha de otra en la misma pantalla para colocarlas en paralelo. Pasa el puntero para ver su pareja.";
 "gestures.demo.icons" = "El icono bajo cada ventana identifica la app.";
 "gestures.demo.highlight" = "Resalta en azul la ventana seleccionada y muestra debajo el nombre de la app.";
 "gestures.demo.depth" = "La profundidad pasa de cero al máximo y vuelve al valor actual de %@. Ponla a cero para desactivarla.";

@@ -7,6 +7,7 @@ final class OverviewHUD {
     // Keep only the remaining visual inputs here, never a second AX tree.
     private struct Layout: Equatable {
         let entries: [CGDirectDisplayID: ScreenHistory.Entry]
+        let highlight: MissionPairing.Highlight?
         let selection, cross: WindowTarget?
         let display: CGDirectDisplayID?
         let external: Bool?
@@ -84,7 +85,8 @@ final class OverviewHUD {
     func render(
         _ snapshot: OverviewSnapshot, sameGeometry: Bool, entries: [CGDirectDisplayID: ScreenHistory.Entry],
         selection: WindowTarget?, navigation: (display: CGDirectDisplayID, external: Bool)?,
-        cross: WindowTarget?, options: Preferences, wallpaperOnly: Bool
+        cross: WindowTarget?, options: Preferences, wallpaperOnly: Bool,
+        highlight: MissionPairing.Highlight? = nil
     ) {
         let backdrop = options.depthStrength > 0 ? self.backdrop : nil
         if wallpaperOnly && backdrop == nil {
@@ -100,7 +102,7 @@ final class OverviewHUD {
         let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let pointer = backdrop.map { _ in MainLoop.pointer }
         let next = Layout(
-            entries: entries, selection: selection, cross: cross, display: navigation?.display,
+            entries: entries, highlight: highlight, selection: selection, cross: cross, display: navigation?.display,
             external: navigation?.external, options: options, motion: motion, dark: dark,
             wallpaperOnly: wallpaperOnly, backdropRevision: backdrop?.revision, pointer: pointer)
         if sameGeometry && next == layout { return }
@@ -162,6 +164,14 @@ final class OverviewHUD {
                             desktop.image, desktop.crop(rect), clear ? 0 : weight * options.depthStrength, cuts),
                         progress: progress)
                 }
+            }
+            if let highlight, let item = items.first(where: { $0.target == highlight.target }) {
+                var frame = local(item)
+                if let side = highlight.side {
+                    frame.size.width /= 2
+                    if side == .right { frame.origin.x += frame.width }
+                }
+                marks[.pair] = Mark(frame: frame, art: .pair(weak: highlight.side == nil))
             }
             if !wallpaperOnly, options.blueSelection, let selected {
                 let rect = local(selected)
@@ -244,13 +254,14 @@ enum MissionMarks {
 }
 
 private enum Slot: Hashable {
-    case selection
+    case selection, pair
     case wallpaper(WindowTarget)
     case badge(WindowTarget)
     case caption, cross, hint
 
     var depth: CGFloat {
         switch self {
+        case .pair: 1
         case .selection: 0.5
         case .wallpaper: 0
         case .badge: 2
@@ -268,6 +279,7 @@ private struct Mark: Equatable {
     var progress: CGFloat = 1
 
     enum Art: Equatable {
+        case pair(weak: Bool)
         case selection([CGRect])
         case wallpaper(CGImage, CGRect, CGFloat, [CGRect])
         case caption(NSImage?, String)
@@ -389,7 +401,7 @@ private final class OverviewPanel: NSPanel {
             contentView?.addSubview(view)
             views[slot] = view
             view.layer?.zPosition = slot.depth
-            if motion {
+            if motion && slot != .pair {
                 view.layer?.opacity = 0
                 appearing.append(view)
             } else if case .wallpaper(_, _, let weight, _) = mark.art {
@@ -432,7 +444,7 @@ private final class MarkView: NSView {
     // transaction for every display. Keep the fill on the compositor.
     override var wantsUpdateLayer: Bool {
         switch mark?.art {
-        case .selection, .wallpaper: true
+        case .selection, .wallpaper, .pair: true
         default: false
         }
     }
@@ -441,6 +453,11 @@ private final class MarkView: NSView {
         guard let layer else { return }
         let cuts: [CGRect]
         switch mark?.art {
+        case .pair(let weak):
+            layer.backgroundColor = NSColor.systemBlue.withAlphaComponent(weak ? 0.10 : 0.34).cgColor
+            layer.borderColor = NSColor.systemBlue.withAlphaComponent(weak ? 0.55 : 0.95).cgColor
+            layer.borderWidth = weak ? 1.5 : 3
+            cuts = []
         case .selection(let covers):
             layer.backgroundColor = MissionMarks.selectionColor.cgColor
             layer.borderColor = NSColor.systemBlue.withAlphaComponent(0.9).cgColor
@@ -533,7 +550,7 @@ private final class MarkView: NSView {
         context.clear(dirtyRect)
         switch mark.art {
         case .hint: break  // Shared keyboard guide, hosted as a subview.
-        case .wallpaper: break  // Composited by updateLayer().
+        case .pair, .wallpaper: break  // Composited by updateLayer().
         case .selection(let cuts):
             MissionMarks.selectionColor.setFill()
             rounded(bounds, 8).fill()

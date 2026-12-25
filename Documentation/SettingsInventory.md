@@ -12,7 +12,7 @@
 | 智能平铺 → 灵动岛分屏 | `quickIsland`、`companions` | 关闭灵动岛分屏（关、保留），只放当前窗口（开、关），**选窗补位（开、开，默认）** |
 | 智能平铺 → 平铺把手 | `divider` | 默认开。直接拖动白条调整两侧窗口。 |
 | 调度中心 Plus → 用 Pon! 接管 ⌘Tab → 快切方式 | `commandTab`、`smartQuickSwitch` | 关闭接管（关、保留），最近窗口优先（开、关），**被挡窗口优先（开、开，默认）** |
-| 调度中心 Plus → 窗口标记 | `appIcons`、`blueSelection` | 「应用图标」和「高亮与名称」分别保存，**默认均开启**。 |
+| 调度中心 Plus → 窗口标记 | `missionPairing`、`appIcons`、`blueSelection` | 「窗口拼接」、「应用图标」和「高亮与名称」分别保存，**默认均开启**。 |
 
 边缘预览按邻窗填空跟随 `edge`。松手后的候选窗只用于灵动岛分屏。
 
@@ -95,6 +95,7 @@
 | 反向选择键 | 按住 ⌘ 选窗时按反引号。 | 固定行为 | 调度中心 Plus | 反引号 | 保留 ⇧Tab。 |
 | 显示蓝色遮罩和应用名称 | 给选中窗覆蓝色，底部显示应用名。 | 独立开关 | 调度中心 Plus → 窗口标记 | 开 | 两项一起切换，系统绘制边框。 |
 | 窗口景深 | 进入调度中心前看得越全的窗口越淡，选中后恢复清晰。 | 可调设置 | 调度中心 Plus | 100%，0～100%，步长 5 个百分点 | 新键 `depthStrength` 存 0～1。设为 0 跳过壁纸合成，蓝色遮罩等标记仍独立生效。 |
+| 窗口拼接 | 拖到同屏窗口左半边或右半边并排，悬停显示搭档。 | 独立开关 | 调度中心 Plus → 窗口标记 | 开 | 从 F3 或手势进入系统调度中心。 |
 | 显示应用图标 | 在调度中心显示应用身份。 | 独立开关 | 调度中心 Plus → 窗口标记 | 开 | 系统已按应用分组时沿用系统图标，分组由 macOS 控制。 |
 | 显示关闭按钮、⌘W 关闭窗口 | 设置项使用系统圆圈叉号图标。点关闭按钮或按 ⌘W 请求关闭指向的窗口。 | 两个独立开关 | 调度中心 Plus → 指向窗口时 | 都开 | 需核实目标和指针位置。 |
 | 用 ⌘Q 退出指向的应用 | 悬停后按 ⌘Q 请求退出所属应用，影响其所有窗口。 | 独立开关 | 调度中心 Plus → 指向窗口时 | 开 | 可提示保存，身份不明或指向 Pon! 时不执行。 |
@@ -181,7 +182,7 @@
 | 外观与菜单栏 | appearance、animate、showMenuBarIcon |
 | 拖动 | dragModifiers、grid、centerFraction |
 | 平铺 | edge、gap、margin、quickIsland、divider、companions |
-| 调度中心 Plus | commandTab、smartFocus、smartQuickSwitch、appIcons、depthStrength、blueSelection、closeControls、closeShortcut、quitShortcut |
+| 调度中心 Plus | commandTab、smartFocus、smartQuickSwitch、missionPairing、appIcons、depthStrength、blueSelection、closeControls、closeShortcut、quitShortcut |
 | 例外与按键 | ignored、hotkeys |
 
 | 核对内容 | 文件 |

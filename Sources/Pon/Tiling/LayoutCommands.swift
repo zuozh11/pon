@@ -115,12 +115,13 @@ extension Placement {
             default: return
             }
         }
+        let pair = action == .solo ? history.pairs.first { $0[target] != nil } : nil
         place(
             w, at: dest, original: old, title: action.title, mark: action != .restore,
             commandFrame: direct ? old : nil
         ) { [weak self] actual in
             guard let self, action == .solo, let actual else { return }
-            self.updateSoloSlot(for: target, restored: restoringSolo, original: old, placed: actual)
+            self.updateSoloSlot(for: target, restored: restoringSolo, original: old, placed: actual, pair: pair)
         }
     }
 }

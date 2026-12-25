@@ -5,6 +5,22 @@ final class MissionController {
     static let marker: Int64 = 0x5749_534C
     private let settings: Settings
     private var options: Preferences { settings.options }
+    private let placement: Placement
+    private var pairing = MissionPairing()
+    var watchingPair: Bool {
+        options.missionPairing && active?.gesture.external == true && (showing || pairing.drop != nil)
+    }
+
+    func cancelPair() { pairing = MissionPairing() }
+
+    func pairMouse(_ type: CGEventType, event: CGEvent) {
+        guard active?.phase == .navigating, let snapshot = actions.recent,
+            event.flags.intersection([.maskControl, .maskCommand, .maskAlternate, .maskShift]).isEmpty
+        else { return cancelPair() }
+        pairing.mouse(type, at: event.location, snapshot: snapshot, placement: placement)
+        if pairing.drop != nil { wake() }
+    }
+
     let focus = FocusTracker()
     let actions: OverviewActions
     private let hud = OverviewHUD()
@@ -27,6 +43,7 @@ final class MissionController {
     ) {
         self.stageManagerEnabled = stageManagerEnabled
         self.settings = settings
+        self.placement = placement
         actions = OverviewActions(settings)
         placement.recents = { [weak self] in self?.focus.history ?? [] }
     }
@@ -52,7 +69,7 @@ final class MissionController {
         entryProbe = nil
         managerProbe = nil
         guard options.hasOverview else { return }
-        if options.appIcons,
+        if options.appIcons || options.missionPairing,
             let manager = NSRunningApplication.runningApplications(
                 withBundleIdentifier: "com.apple.WindowManager"
             ).first
@@ -140,6 +157,7 @@ final class MissionController {
     }
 
     func stop() {
+        cancelPair()
         desktopStack = []
         entryProbe?.invalidate()
         entryProbe = nil
@@ -214,6 +232,7 @@ final class MissionController {
                 // overwrite the desktop order with a transition frame on retry.
                 if sampleDesktop, !announced, entryRetry?.isValid != true {
                     let stack = WindowTarget.visible(including: SettingsWindow.visibleTarget)
+                    if CACurrentMediaTime() > returningUntil { placement.prunePairs(on: stack) }
                     if !stack.isEmpty {
                         let checked = FixedHelpers.inspect(stack)
                         focus.normalize(checked.aliases)
@@ -258,6 +277,7 @@ final class MissionController {
     }
 
     func cancelAll() {
+        cancelPair()
         entryRetry?.invalidate()
         entryRetry = nil
         guard let run = active else { return }
@@ -274,6 +294,7 @@ final class MissionController {
     }
 
     func key(_ code: UInt16, flags: CGEventFlags, repeated: Bool, now: CFTimeInterval) -> Bool {
+        cancelPair()
         guard options.hasOverview else { return false }
         // Give macOS the original key down, including reverse cycling. There is no
         // safe way to give back a short press after swallowing it to time a hold.
@@ -593,6 +614,20 @@ final class MissionController {
             return
         }
         run.engine = snapshot.process
+        if let drop = pairing.drop {
+            // The up event has now gone through to Mission Control. Its layout
+            // can spring back, so keep the release hit and recheck identities.
+            if valid(drop), snapshot.item(drop.dragged)?.display == drop.display,
+                snapshot.item(drop.other)?.display == drop.display,
+                let first = drop.desktopFrame(drop.other), let second = drop.desktopFrame(drop.dragged),
+                NSScreen.owning(first)?.displayID == drop.display,
+                NSScreen.owning(second)?.displayID == drop.display
+            {
+                run.pairFrames = (first, second)
+                return close(run, at: now, cancel: false)
+            }
+            cancelPair()
+        }
         let local = SettingsWindow.visibleTarget
         let candidates = snapshot.items.filter {
             $0.display == run.display && $0.target.allowsOverview(options, settings: local)
@@ -697,10 +732,13 @@ final class MissionController {
             selection = target?.target
             if !waiting { navigation = (run.display, run.gesture.external) }
         }
+        let highlight = watchingPair ? pairing.highlight(in: snapshot, placement: placement) : nil
+        if pairing.dragging { selection = nil }
         hud.render(
             snapshot, sameGeometry: stable, entries: entries, selection: selection,
             navigation: navigation,
-            cross: actions.cross?.target, options: options, wallpaperOnly: waiting)
+            cross: pairing.dragging ? nil : actions.cross?.target, options: options, wallpaperOnly: waiting,
+            highlight: highlight)
     }
 
     private func clearVisuals(fadeWallpaper: Bool = false) {
@@ -724,8 +762,17 @@ final class MissionController {
         SystemWindow.toggleOverview()
     }
 
+    private func valid(_ drop: MissionPairing.Drop) -> Bool {
+        watchingPair && runs.count == 1 && placement.token == drop.ticket && !settings.secure
+            && !SystemWindow.secureInput && NSEvent.pressedMouseButtons == 0
+    }
+
     private func waitForExit(_ run: MissionSession, now: CFTimeInterval) {
         guard !OverviewSnapshot.isPresent() else {
+            if run.awaitingPairDesktop {
+                finish(L10n.text("app.mission.canceled"), dropQueue: true)
+                return retryNativeEntry()
+            }
             if now - (run.closing ?? now) > options.closeTimeout {
                 settings.supportEvents.record(.overviewCloseTimeout)
                 finish(L10n.text("app.mission.closeTimeout"), dropQueue: true)
@@ -736,6 +783,21 @@ final class MissionController {
             restorePointer(run)
             if let source = run.restore, FocusTracker.frontmost() != source { source.focusFromOverview() }
             return finish(run.endMessage ?? L10n.text("app.mission.canceled"))
+        }
+        if let drop = pairing.drop, let expected = run.pairFrames, valid(drop) {
+            // mc.display can vanish before WindowServer finishes restoring
+            // both surfaces. Never treat an animation frame as an undo position.
+            let live = WindowStack.visibleFrames([drop.other, drop.dragged], local: SettingsAccess.current)
+            if let first = live[drop.other], let second = live[drop.dragged],
+                first.matchesPlacement(expected.0, tolerance: 2), second.matchesPlacement(expected.1, tolerance: 2),
+                NSScreen.owning(first)?.displayID == drop.display, NSScreen.owning(second)?.displayID == drop.display
+            {
+                placement.pair(
+                    source: drop.other, selected: drop.dragged, direction: drop.side, expected: (first, second))
+            } else if now - (run.closing ?? now) < options.closeTimeout {
+                run.awaitingPairDesktop = true
+                return
+            }
         }
         guard run.focusAfterExit, let target = run.target else { return finish(L10n.text("app.mission.exited")) }
         guard let frame = target.switchFrame, NSScreen.owning(frame)?.displayID == run.display else {
@@ -776,6 +838,7 @@ final class MissionController {
     }
 
     private func finish(_ message: String, dropQueue: Bool = false, fadeWallpaper: Bool = false) {
+        cancelPair()
         // Bridge the 300 ms native retry period and the next 500 ms desktop sample.
         // A fresh desktop sample always replaces this snapshot, including changed z-order.
         if active?.opened != nil {

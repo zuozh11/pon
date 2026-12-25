@@ -121,7 +121,7 @@ struct WindowDemo {
         case keys, grid, center
         case handle, gap, margin, edges, island
         case fill(Preferences.IslandMode)
-        case commandTab, quick, focus, icons, highlight, depth, cross, close, quit
+        case commandTab, quick, focus, pair, icons, highlight, depth, cross, close, quit
 
         var seconds: TimeInterval {
             switch self {
@@ -158,6 +158,7 @@ struct WindowDemo {
         case .commandTab: L10n.text("gestures.mission.commandTab.detail")
         case .quick: L10n.text("gestures.demo.quick")
         case .focus: L10n.text("gestures.demo.focus")
+        case .pair: L10n.text("gestures.demo.pair")
         case .icons: L10n.text("gestures.demo.icons")
         case .highlight: L10n.text("gestures.demo.highlight")
         case .depth: L10n.text("gestures.demo.depth", SliderUnit.percent.label(options.depthStrength))
@@ -255,6 +256,27 @@ struct WindowDemo {
                 if state.focused == .gallery { state.windows.swapAt(0, 2) }
             }
 
+        case .pair:
+            let area = StudioScene.screen
+            let left = Tile.left.frame(area, gap: sample.spacing, margin: sample.margin)
+            let right = Tile.right.frame(area, gap: sample.spacing, margin: sample.margin)
+            let target = StudioScene.spread[0].frame
+            let drag = ease(0.12, 0.50)
+            let land = ease(0.68, 0.90)
+            let pointer = CGPoint(x: 325 - 166 * drag, y: 115)
+            let source = StudioScene.spread[2].frame.offsetBy(dx: -166 * drag, dy: 0)
+            state.overview = 1 - land
+            state.selected = .calendar
+            state.windows = [
+                .init(.gallery, target.blend(to: left, at: land)),
+                .init(.writing, source.blend(to: right, at: land)),
+            ]
+            state.pointer = pointer
+            state.pressed = (0.12..<0.68).contains(t)
+            if state.pressed && target.contains(pointer) {
+                state.pairHighlight = target.divided(atDistance: target.width / 2, from: .maxXEdge).slice
+            }
+            if land == 1 { state.handle = CGPoint(x: area.midX, y: area.midY) }
         case .commandTab, .icons, .highlight, .depth:
             sample.commandTab = true
             if topic == .icons { sample.appIcons = true }

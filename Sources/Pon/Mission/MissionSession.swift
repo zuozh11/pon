@@ -23,6 +23,8 @@ final class MissionSession {
     var presented = false
     private var settleDeadline: CFTimeInterval?
     var closing: CFTimeInterval?
+    var pairFrames: (CGRect, CGRect)?
+    var awaitingPairDesktop = false
     var engine: pid_t?
     var retried = false
     var originalPoint = CGPoint.zero

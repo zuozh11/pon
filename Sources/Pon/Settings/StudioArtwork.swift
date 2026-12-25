@@ -98,6 +98,11 @@ struct StudioArtwork: View {
             {
                 grid(item.frame.applying(vertical))
             }
+            if let highlight = scene.pairHighlight {
+                RoundedRectangle(cornerRadius: 8).fill(Color.blue.opacity(0.34))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.blue, lineWidth: 3))
+                    .box(highlight.applying(vertical))
+            }
             if let preview = scene.preview {
                 StudioLanding(target: preview, area: StudioScene.screen)
                     .box(preview.applying(vertical))

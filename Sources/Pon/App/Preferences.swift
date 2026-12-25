@@ -49,6 +49,7 @@ struct Preferences: Equatable, Codable {
     var openTimeout: TimeInterval { 1.5 }
     var closeTimeout: TimeInterval { 1.5 }
     var reverseKeyCode: UInt16 { 50 }
+    var missionPairing = true
     var appIcons = true
     var depthStrength = 1.0
     var blueSelection = true
@@ -62,7 +63,7 @@ struct Preferences: Equatable, Codable {
         hotkeys.filter { key, _ in Action(rawValue: key).map(Action.tools.contains) == true }
     }
     var hasOverview: Bool { commandTab }
-    var requiresMouse: Bool { controlDrag || (hasOverview && closeControls) }
+    var requiresMouse: Bool { controlDrag || (hasOverview && (closeControls || missionPairing)) }
     var requiresKeyboard: Bool {
         controlDrag || tileDrag || divider || smartFocus || hasOverview || !activeHotkeys.isEmpty
     }

@@ -187,6 +187,10 @@ struct WindowPage: View {
         if settings.options.commandTab {
             GroupLabel(L10n.text("gestures.mission.marks")) {
                 OptionRow(
+                    L10n.text("gestures.mission.pair"), L10n.text("gestures.demo.pair"),
+                    demo: demo(.pair), $settings.options.missionPairing)
+                Rule()
+                OptionRow(
                     L10n.text("gestures.mission.icons"), L10n.text("gestures.demo.icons"),
                     demo: demo(.icons), $settings.options.appIcons)
                 Rule()

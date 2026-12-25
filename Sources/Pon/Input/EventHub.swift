@@ -93,6 +93,7 @@ final class EventHub {
             }
             if lastOptions?.divider != options.divider { tiling.divider.hide() }
             if lastOptions?.hasOverview != options.hasOverview
+                || lastOptions?.missionPairing != options.missionPairing
                 || lastOptions?.ignored != options.ignored
             {
                 mission.stop()
@@ -244,7 +245,7 @@ final class EventHub {
         guard let mouse else { return }
         let filter =
             isStarted && settings.running && !settings.secure
-            && (drag.active || mission.actions.needsMouseTap
+            && (drag.active || mission.actions.needsMouseTap || mission.watchingPair
                 || (dragChordDown && settings.options.controlDrag && !mission.showing && !mission.switching))
         if CGEvent.tapIsEnabled(tap: mouse) != filter { CGEvent.tapEnable(tap: mouse, enable: filter) }
     }
@@ -333,6 +334,7 @@ final class EventHub {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if type == .tapDisabledByTimeout { settings.supportEvents.record(.listenerTimeout) }
             drag.end()
+            mission.cancelPair()
             mission.actions.stop()
             refreshMouse()
             return true
@@ -344,6 +346,7 @@ final class EventHub {
         // when both events arrive within one display frame. Only
         // consumed chords stop here. Other keys continue to the keyboard tap.
         if type == .keyDown || type == .keyUp {
+            if type == .keyDown { mission.cancelPair() }
             guard drag.active else { return true }
             switch event.getIntegerValueField(.keyboardEventKeycode) {
             case 53: return routeKey(type, event: event)
@@ -359,7 +362,11 @@ final class EventHub {
             }
         #endif
         if type == .leftMouseDown && !drag.active { dragChordDown = settings.options.matchesDrag(event.flags) }
-        if mission.actions.mouse(type, at: event.location) { return false }
+        if mission.actions.mouse(type, at: event.location) {
+            mission.cancelPair()
+            return false
+        }
+        if mission.watchingPair { mission.pairMouse(type, event: event) }
         guard !mission.showing && !mission.switching else { return true }
         return Self.routeDrag(type, event: event, focus: smartFocus) {
             drag.handle(type, event, post: post)
@@ -396,6 +403,7 @@ final class EventHub {
         }
         guard isStarted && settings.running else { return true }
         if type == .flagsChanged {
+            if mission.watchingPair { mission.cancelPair() }
             dragChordDown = settings.options.matchesDrag(flags)
             if dragChordDown || !flags.intersection([.maskCommand, .maskControl]).isEmpty {
                 smartFocus.input.cancel(at: event.location)

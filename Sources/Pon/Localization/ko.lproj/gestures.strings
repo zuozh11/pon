@@ -42,6 +42,7 @@
 "gestures.mission.covered" = "가려진 윈도우 우선";
 "gestures.mission.system.detail" = "⌘Tab으로 앱을 전환합니다. F3와 제스처로 기본 Mission Control을 엽니다.";
 "gestures.mission.highlight" = "강조 및 이름";
+"gestures.mission.pair" = "윈도우 페어링";
 "gestures.mission.icons" = "앱 아이콘";
 "gestures.mission.marks" = "윈도우 표시";
 "gestures.mission.depth" = "깊이 효과 강도";
@@ -66,6 +67,7 @@
 "gestures.demo.auto" = "마지막 칸에 사진만 남아 자동 배치됩니다.";
 "gestures.demo.quick" = "마지막으로 쓴 앱은 캘린더이고 사진은 메모 뒤에 있습니다. 모드별 전환 대상을 비교하세요.";
 "gestures.demo.focus" = "일부 가려진 사진 위에서는 초점이 그대로이고 전체가 보이는 캘린더 위에서는 초점이 이동합니다.";
+"gestures.demo.pair" = "같은 화면의 다른 윈도우 왼쪽 또는 오른쪽 절반으로 드래그한 뒤 놓으면 나란히 배치됩니다. 포인터를 올리면 짝이 표시됩니다.";
 "gestures.demo.icons" = "윈도우 아래에 앱 아이콘을 표시합니다.";
 "gestures.demo.highlight" = "선택한 윈도우를 파란색으로 강조하고 아래에 앱 이름을 표시합니다.";
 "gestures.demo.depth" = "깊이 효과가 0에서 최대로 증가한 후 현재 값 %@에 멈춥니다. 0으로 설정하면 꺼집니다.";

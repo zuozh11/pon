@@ -42,6 +42,7 @@
 "gestures.mission.covered" = "Prima le coperte";
 "gestures.mission.system.detail" = "⌘Tab cambia app. F3 e i gesti usano Mission Control standard.";
 "gestures.mission.highlight" = "Evidenziazione e nome";
+"gestures.mission.pair" = "Abbina finestre";
 "gestures.mission.icons" = "Icone delle app";
 "gestures.mission.marks" = "Indicatori finestra";
 "gestures.mission.depth" = "Intensità della profondità";
@@ -66,6 +67,7 @@
 "gestures.demo.auto" = "Rimane solo Foto per l’ultimo spazio, che viene riempito automaticamente.";
 "gestures.demo.quick" = "Calendario è l’ultima app usata. Foto è dietro Note. Confronta la scelta delle due modalità.";
 "gestures.demo.focus" = "Il focus non cambia su Foto parzialmente coperta. Passando su Calendario del tutto visibile, si attiva.";
+"gestures.demo.pair" = "Rilascia una finestra sulla metà sinistra o destra di un’altra sullo stesso schermo per affiancarle. Passa il puntatore per vedere la finestra abbinata.";
 "gestures.demo.icons" = "L’icona sotto la finestra identifica l’app.";
 "gestures.demo.highlight" = "Evidenzia la finestra in blu e mostra sotto il nome dell’app.";
 "gestures.demo.depth" = "La profondità va da zero al massimo e torna al valore attuale di %@. Imposta zero per disattivarla.";

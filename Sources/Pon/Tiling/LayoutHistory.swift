@@ -24,10 +24,26 @@ struct LayoutHistory {
             frame.matchesPlacement(after, tolerance: 2)
         }
     }
+    // Only explicit two-window layouts have a unique partner. Physical seam
+    // detection stays independent, including manually aligned and T layouts.
+    typealias Pair = [WindowTarget: CGRect]
+    private(set) var pairs: [Pair] = []
+
+    mutating func connect(_ pair: Pair) {
+        guard pair.count == 2 else { return }
+        pairs.removeAll { old in old.keys.contains { pair[$0] != nil } }
+        pairs.append(pair)
+    }
+
+    mutating func prunePairs(_ valid: (Pair) -> Bool) {
+        pairs.removeAll { !valid($0) }
+    }
+
     struct Step: Equatable {
         let token: Int
         let title: String
         var changes: [Change]
+        var previousPairs: [Pair] = []
 
         // Match the dragged member at press time. By release it has already
         // left its recorded slot. Other members must still occupy theirs.
@@ -65,15 +81,23 @@ struct LayoutHistory {
 
     mutating func record(
         _ target: WindowTarget, before: CGRect, after: CGRect, token: Int, title: String,
-        mark: Bool = true, original: CGRect? = nil, display: Display? = nil
+        mark: Bool = true, original: CGRect? = nil, display: Display? = nil, pairing: Bool = false
     ) {
-        guard before != after else { return }
+        guard before != after || pairing else { return }
         let previous = saved(for: target, at: before)
         if steps.last?.token != token {
             if steps.count == 20 { steps.removeFirst() }
             steps.append(Step(token: token, title: title, changes: []))
         }
         let last = steps.count - 1
+        if let pair = pairs.first(where: { $0[target] != nil }) {
+            if pair[target]?.matchesPlacement(before, tolerance: 2) == true,
+                !steps[last].previousPairs.contains(pair)
+            {
+                steps[last].previousPairs.append(pair)
+            }
+            pairs.removeAll { $0 == pair }
+        }
         if let index = steps[last].changes.firstIndex(where: { $0.target == target }) {
             steps[last].changes[index].after = after
         } else {
@@ -112,6 +136,14 @@ struct LayoutHistory {
             } else {
                 slots[change.target] = nil
             }
+        }
+        pairs.removeAll { pair in pair.keys.contains { restored[$0] != nil } }
+        for pair in step.previousPairs where pair.keys.contains(where: { restored[$0] != nil }) {
+            guard pair.allSatisfy({ id, frame in
+                (restored[id] ?? id.currentFrame)?.matchesPlacement(frame, tolerance: 2) == true
+            }), !pairs.contains(where: { other in other.keys.contains { pair[$0] != nil } })
+            else { continue }
+            connect(pair)
         }
         step.changes.removeAll { !retry.contains($0.target) }
         if !step.changes.isEmpty { steps.append(step) }

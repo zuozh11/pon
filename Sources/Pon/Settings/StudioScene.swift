@@ -23,6 +23,7 @@ struct StudioScene {
     var pressed = false
     var zone: ResizeTarget?
     var preview: CGRect?
+    var pairHighlight: CGRect?
     var pending: Tile?
     var hoveredCandidate: MiniWindow.Kind?
     var island: Island?
