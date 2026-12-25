@@ -126,7 +126,7 @@
 "settings.diagnostics.single" = "Einzelfenster";
 "settings.diagnostics.edges" = "Am Rand anordnen";
 "settings.diagnostics.handle" = "Trenngriff";
-"settings.diagnostics.tile" = "Kacheln  Abstand %ld pt";
+"settings.diagnostics.tile" = "Kacheln  Abstand %ld pt  Bildschirmrand %ld pt";
 "settings.diagnostics.covered" = "Verdeckte zuerst";
 "settings.diagnostics.recent" = "Zuletzt verwendet";
 "settings.diagnostics.overview" = "Wechsel  ⌘Tab %@ · Tiefe %ld%%";

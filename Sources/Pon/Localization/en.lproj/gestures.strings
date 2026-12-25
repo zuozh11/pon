@@ -18,8 +18,10 @@
 "gestures.tile.stage.detail" = "Keep tiles clear of recent apps in Stage Manager unless they hide automatically.";
 "gestures.tile.edges" = "Edge Tiling";
 "gestures.tile.edges.detail" = "Pause at a side for half, a corner for a quarter, or the bottom for thirds. Use the top edge away from the center to fill.";
-"gestures.tile.gap" = "Tile spacing";
-"gestures.tile.gap.detail" = "Set the gaps between windows and around the screen.";
+"gestures.tile.gap" = "Window spacing";
+"gestures.tile.gap.detail" = "Space between tiled windows.";
+"gestures.tile.margin" = "Screen margin";
+"gestures.tile.margin.detail" = "Space between windows and the edges of the usable desktop.";
 "gestures.tile.divider" = "Tiling Handle";
 "gestures.tile.divider.detail" = "Bring two windows together and drag the white handle between them to resize both.";
 "gestures.tile.island" = "Dynamic Island Tiling";
@@ -59,7 +61,8 @@
 "gestures.demo.keys" = "Hold %@ and drag from the center without reaching for the title bar.";
 "gestures.demo.grid" = "Start in the center to move, or near an edge or corner to resize.";
 "gestures.demo.center" = "The move area spans %@ of the window’s width and height. A larger area makes moving easier.";
-"gestures.demo.gap" = "The outer margins and the gap between the windows both end up at %@.";
+"gestures.demo.gap" = "Window spacing  %@";
+"gestures.demo.margin" = "Screen margin  %@";
 "gestures.demo.single" = "Notes fills the left tile. Photos stays where it was.";
 "gestures.demo.auto" = "Only Photos is available for the last tile, so it fills the space automatically.";
 "gestures.demo.quick" = "Calendar was used last. Photos is behind Notes. Watch which window each mode selects.";

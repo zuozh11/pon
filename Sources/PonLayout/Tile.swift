@@ -8,7 +8,8 @@ package enum Tile: CaseIterable, Sendable {
     package static let wideLeft: [Tile] = [.leading, .last]
     package static let quarters: [Tile] = [.tl, .bl, .tr, .br]
 
-    package func frame(_ area: CGRect, preview: Bool = false, gap: CGFloat = 10) -> CGRect {
+    package func frame(_ area: CGRect, preview: Bool = false, gap: CGFloat = 10, margin: CGFloat? = nil) -> CGRect {
+        let outer = margin ?? gap
         let w = area.width
         let h = area.height
         let a = floor(w / 3)
@@ -35,10 +36,10 @@ package enum Tile: CaseIterable, Sendable {
         default: break
         }
         let inner: CGFloat = preview ? gap : gap / 2
-        l += l == 0 ? gap : (preview && self == .right ? 0 : inner)
-        r -= r == w ? gap : inner
-        t += t == 0 ? gap : (preview && self == .bottom ? 0 : inner)
-        d -= d == h ? gap : (preview && self == .top ? 0 : inner)
+        l += l == 0 ? outer : (preview && self == .right ? 0 : inner)
+        r -= r == w ? outer : inner
+        t += t == 0 ? outer : (preview && self == .bottom ? 0 : inner)
+        d -= d == h ? outer : (preview && self == .top ? 0 : inner)
         return CGRect(x: area.minX + l, y: area.minY + t, width: r - l, height: d - t)
     }
 }

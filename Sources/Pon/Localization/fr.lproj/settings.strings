@@ -126,7 +126,7 @@
 "settings.diagnostics.single" = "Fenêtre seule";
 "settings.diagnostics.edges" = "Mosaïque par les bords";
 "settings.diagnostics.handle" = "Poignée partagée";
-"settings.diagnostics.tile" = "Mosaïque  écart %ld pt";
+"settings.diagnostics.tile" = "Mosaïque  écart %ld pt  Marge de l’écran %ld pt";
 "settings.diagnostics.covered" = "Masquées d’abord";
 "settings.diagnostics.recent" = "La plus récente";
 "settings.diagnostics.overview" = "Basculement  ⌘Tab %@ · profondeur %ld%%";

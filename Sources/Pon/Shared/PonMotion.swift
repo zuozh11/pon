@@ -14,7 +14,8 @@ struct PonMotion {
     static let gripWidth: CGFloat = 7
     static let duration: TimeInterval = 0.60
     static let smokeTailEnd: TimeInterval = 0.1
-    let opacity: CGFloat
+    let shadowOpacity: CGFloat
+    let coreOpacity: CGFloat
     let accent: CGFloat
     let bar: CGRect
     let dot: CGRect
@@ -31,13 +32,14 @@ struct PonMotion {
         let spring = 1 - exp(-t / 55) * cos(t / 46)
         let recoil = sin(t / 38) * exp(-t / 115)
         let rise = smooth(t / 38)
-        opacity = 1
+        shadowOpacity = 0.32 * smooth(elapsed / 0.18)
+        coreOpacity = smooth((elapsed - 0.42) / 0.16)
         accent = b * rise
         // Blend into the resting grip over the last third.
         let width = 6 * (1 + 0.52 * b * a - 0.25 * recoil)
         let height = 52 * spring * (1 - 0.28 * b) + 11 * recoil
         let y = -8 * a * b - 3 * recoil - 11 * exp(-t / 29)
-        let settle = rise * (1 - smooth((t - 360) / 210))
+        let settle = rise * (1 - smooth((t - 336) / 180))
         let w = Self.gripWidth + (width - Self.gripWidth) * settle
         let h = 50 + (height - 50) * settle
         bar = CGRect(x: -w / 2, y: y * settle - h / 2, width: w, height: h)
@@ -113,7 +115,7 @@ struct PonSmoke {
 struct PonDrawing {
     let c: CGContext
 
-    static func draw(in context: CGContext, elapsed: TimeInterval, smokeOnly: Bool = false) {
+    static func draw(in context: CGContext, sample: PonMotion, elapsed: TimeInterval, smokeOnly: Bool = false) {
         let painter = Self(c: context)
         context.saveGState()
         defer { context.restoreGState() }
@@ -122,9 +124,11 @@ struct PonDrawing {
         context.setShadow(offset: .zero, blur: 2.7, color: CGColor(gray: 0, alpha: 0.26))
         if smokeOnly {
             let fade = 1 - smooth((elapsed / PonMotion.smokeTailEnd - 0.5) * 2)
-            if fade > 0 { painter.clouds(PonMotion(elapsed: elapsed).smoke, remaining: fade) }
+            if fade > 0 { painter.clouds(sample.smoke, remaining: fade) }
         } else {
-            painter.burst(elapsed)
+            painter.clouds(sample.smoke)
+            painter.ink(sample.accent, alpha: sample.dotOpacity)
+            painter.capsule(sample.dot)
         }
     }
 
@@ -141,18 +145,6 @@ struct PonDrawing {
         let r = min(rect.width, rect.height) / 2
         c.addPath(CGPath(roundedRect: rect, cornerWidth: r, cornerHeight: r, transform: nil))
         c.fillPath()
-    }
-
-    private func burst(_ time: TimeInterval) {
-        let sample = PonMotion(elapsed: time)
-        if !sample.smoke.isEmpty { clouds(sample.smoke) }
-        ink(sample.accent, alpha: sample.opacity)
-        capsule(sample.bar)
-        c.setAlpha(sample.dotOpacity)
-        capsule(sample.dot)
-        c.setFillColor(CGColor(gray: 0, alpha: 0.42))
-        c.setAlpha(smooth((time - 0.42) / 0.16))
-        capsule(CGRect(x: -0.75, y: sample.bar.midY - 8, width: 1.5, height: 16))
     }
 
     // Composite the two immutable paths once at 2× like the source SVG.

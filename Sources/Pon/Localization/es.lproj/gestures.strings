@@ -18,8 +18,10 @@
 "gestures.tile.stage.detail" = "Deja sitio para las apps recientes, salvo si se ocultan automáticamente.";
 "gestures.tile.edges" = "Mosaico en bordes";
 "gestures.tile.edges.detail" = "Pausa a los lados para mitades, en esquinas para cuartos o abajo para tercios. Arriba, fuera del centro, se rellena la pantalla.";
-"gestures.tile.gap" = "Separación";
-"gestures.tile.gap.detail" = "Ajusta el espacio entre ventanas y en los bordes de la pantalla.";
+"gestures.tile.gap" = "Separación entre ventanas";
+"gestures.tile.gap.detail" = "Distancia entre ventanas en mosaico.";
+"gestures.tile.margin" = "Margen de pantalla";
+"gestures.tile.margin.detail" = "Distancia a los bordes del área de trabajo disponible.";
 "gestures.tile.divider" = "Tirador de mosaico";
 "gestures.tile.divider.detail" = "Junta dos ventanas y arrastra el tirador blanco para ajustar ambas.";
 "gestures.tile.island" = "Mosaico en Dynamic Island";
@@ -59,7 +61,8 @@
 "gestures.demo.keys" = "Mantén %@ y arrastra desde el centro sin buscar la barra de título.";
 "gestures.demo.grid" = "Arrastra desde el centro para mover o desde un borde o esquina para ajustar el tamaño.";
 "gestures.demo.center" = "La zona de movimiento ocupa el %@ del ancho y alto. Amplíala para mover más fácilmente.";
-"gestures.demo.gap" = "Los márgenes y la separación entre ventanas quedan en %@.";
+"gestures.demo.gap" = "Separación entre ventanas  %@";
+"gestures.demo.margin" = "Margen de pantalla  %@";
 "gestures.demo.single" = "Notas ocupa la izquierda. Fotos no se mueve.";
 "gestures.demo.auto" = "Solo queda Fotos para el último hueco, así que se coloca automáticamente.";
 "gestures.demo.quick" = "Calendario fue la última app usada. Fotos está detrás de Notas. Compara qué ventana elige cada modo.";

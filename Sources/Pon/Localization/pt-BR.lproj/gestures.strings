@@ -18,8 +18,10 @@
 "gestures.tile.stage.detail" = "Libera espaço para os apps recentes, exceto quando são ocultados automaticamente.";
 "gestures.tile.edges" = "Mosaico nas bordas";
 "gestures.tile.edges.detail" = "Pare nas laterais para metades, nos cantos para quartos ou embaixo para terços. No topo, fora do centro, a janela preenche a tela.";
-"gestures.tile.gap" = "Espaçamento";
-"gestures.tile.gap.detail" = "Ajuste os espaços entre as janelas e nas bordas da tela.";
+"gestures.tile.gap" = "Espaço entre janelas";
+"gestures.tile.gap.detail" = "Distância entre as janelas em mosaico.";
+"gestures.tile.margin" = "Margem da tela";
+"gestures.tile.margin.detail" = "Distância até as bordas da área de trabalho disponível.";
 "gestures.tile.divider" = "Alça de ajuste";
 "gestures.tile.divider.detail" = "Aproxime duas janelas e arraste a alça branca entre elas para redimensionar ambas.";
 "gestures.tile.island" = "Mosaico na Dynamic Island";
@@ -59,7 +61,8 @@
 "gestures.demo.keys" = "Segure %@ e arraste do centro sem procurar a barra de título.";
 "gestures.demo.grid" = "Arraste do centro para mover ou das bordas e cantos para redimensionar.";
 "gestures.demo.center" = "A área ocupa %@ da largura e da altura. Aumente-a para facilitar o movimento.";
-"gestures.demo.gap" = "As margens e o espaço entre as janelas ficam em %@.";
+"gestures.demo.gap" = "Espaço entre janelas  %@";
+"gestures.demo.margin" = "Margem da tela  %@";
 "gestures.demo.single" = "Notas ocupa a esquerda. Fotos permanece no lugar.";
 "gestures.demo.auto" = "Só resta Fotos para o último espaço, então ele é preenchido automaticamente.";
 "gestures.demo.quick" = "Calendário foi o último app usado. Fotos está atrás de Notas. Compare as escolhas de cada modo.";

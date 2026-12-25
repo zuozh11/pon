@@ -128,7 +128,8 @@ final class WindowDrag {
                 neighbors = Self.exposedNeighbors(
                     in: snapshot(), source: source, helper: verifiedHelper, options: options)
             }
-            preview.hover.fitted = tile.smartFill(in: tilingArea, gap: options.spacing, neighbors: neighbors ?? [])
+            preview.hover.fitted = tile.smartFill(
+                in: tilingArea, gap: options.spacing, margin: options.margin, neighbors: neighbors ?? [])
         }
         return true
     }
@@ -137,8 +138,10 @@ final class WindowDrag {
         guard confirmed, !bypass, let screen else { return nil }
         if shelf?.undoSelected == true { return undoStep.map(WindowDrop.undo) }
         if let tile = hover.tile {
-            let frame = hover.fitted ?? tile.frame(tilingArea, gap: options.spacing)
-            let slots = options.companions ? hover.remaining.map { $0.frame(tilingArea, gap: options.spacing) } : []
+            let frame = hover.fitted ?? tile.frame(tilingArea, gap: options.spacing, margin: options.margin)
+            let slots =
+                options.companions
+                ? hover.remaining.map { $0.frame(tilingArea, gap: options.spacing, margin: options.margin) } : []
             return .tile(frame: frame, slots: slots, screen: flip(screen.frame))
         }
         guard preview.landing.armed, let swap = offers.swap, let hit = exchange else { return nil }

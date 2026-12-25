@@ -628,7 +628,7 @@ final class HUD {
             return
         }
         originPreview.hide()
-        if let rect = h.fitted ?? h.tile?.frame(area, gap: options.spacing) {
+        if let rect = h.fitted ?? h.tile?.frame(area, gap: options.spacing, margin: options.margin) {
             preview.showLanding(
                 rect, in: shelf?.island.screen ?? area, from: cursor,
                 shelf: shelf?.visible == true ? shelf?.frame : nil)

@@ -126,7 +126,7 @@
 "settings.diagnostics.single" = "Ventana única";
 "settings.diagnostics.edges" = "Mosaico en bordes";
 "settings.diagnostics.handle" = "Tirador de mosaico";
-"settings.diagnostics.tile" = "Mosaico  separación %ld pt";
+"settings.diagnostics.tile" = "Mosaico  separación %ld pt  Margen de pantalla %ld pt";
 "settings.diagnostics.covered" = "Tapadas primero";
 "settings.diagnostics.recent" = "Más reciente";
 "settings.diagnostics.overview" = "Cambio  ⌘Tab %@ · profundidad %ld%%";

@@ -126,7 +126,7 @@
 "settings.diagnostics.single" = "Одно окно";
 "settings.diagnostics.edges" = "Размещение у краёв";
 "settings.diagnostics.handle" = "Разделитель";
-"settings.diagnostics.tile" = "Раскладка  отступ %ld пт";
+"settings.diagnostics.tile" = "Раскладка  отступ %ld пт  Отступ от краёв экрана %ld пт";
 "settings.diagnostics.covered" = "Сначала скрытые";
 "settings.diagnostics.recent" = "Последнее окно";
 "settings.diagnostics.overview" = "Смена  ⌘Tab %@ · глубина %ld%%";

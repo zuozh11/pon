@@ -40,7 +40,7 @@ extension LayoutHistory.Change {
         guard let screen = NSScreen.owning(frame) ?? NSScreen.main else { return nil }
         let area = options.tilingArea(on: screen)
         guard let display else { return before.centered(in: area) }
-        return before.transferred(from: display.area, to: area, gap: options.spacing)
+        return before.transferred(from: display.area, to: area, gap: options.spacing, margin: options.margin)
     }
 }
 

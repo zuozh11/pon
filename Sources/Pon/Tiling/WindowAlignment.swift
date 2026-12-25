@@ -4,7 +4,7 @@ import PonLayout
 extension WindowDestination {
     @MainActor init(_ rect: CGRect, options: Preferences) {
         let area = NSScreen.owning(rect).map { options.tilingArea(on: $0) } ?? rect
-        self.init(rect, area: area, gap: options.spacing)
+        self.init(rect, area: area, gap: options.margin)
     }
 
     // Only correct a position we just requested, or a size-only write at the

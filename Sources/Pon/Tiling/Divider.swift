@@ -186,7 +186,7 @@ final class Divider {
     fileprivate func leaveHover() {
         guard drag == nil, let split = visible else { return }
         let point = MainLoop.pointer
-        guard split.hoverFrame.contains(point) else { return hideInteractive() }
+        guard split.revealsGrip(at: point), split.hoverHandle(at: point) != nil else { return hideInteractive() }
         syncGrip(at: point)
     }
 
@@ -220,7 +220,7 @@ final class Divider {
         return true
     }
 
-    // Queued tracking events can straddle both edges of a 5 pt bar.
+    // Queued tracking events can straddle both edges of the bar.
     // Only clicks and drags need historical event coordinates.
     fileprivate func followPointer(entering: Bool = false) {
         follow(MainLoop.pointer, entering: entering)
@@ -228,7 +228,7 @@ final class Divider {
 
     private func follow(_ point: CGPoint, entering: Bool = false) {
         guard drag == nil, let split = visible else { return }
-        guard NSEvent.pressedMouseButtons == 0, split.contains(probe(point)),
+        guard NSEvent.pressedMouseButtons == 0, split.revealsGrip(at: point),
             let handle = split.hoverHandle(at: point)
         else {
             return hideInteractive()

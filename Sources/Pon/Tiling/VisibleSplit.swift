@@ -54,6 +54,17 @@ struct VisibleSplit: Equatable {
         region.contains(point) || (widerRegion.contains(point) && !widerCovers.contains { $0.contains(point) })
     }
 
+    // Only the visual hint may extend into a window. Keep contains(_:)
+    // and the click panel tied to the real opening and the drawn capsule.
+    private static let approach: CGFloat = 12
+
+    func revealsGrip(at point: CGPoint) -> Bool {
+        if contains(point) { return true }
+        let pad = Self.approach
+        return region.insetBy(dx: seam.vertical ? -pad : 0, dy: seam.vertical ? 0 : -pad).contains(point)
+            && seam.frames.contains { $0.contains(point) }
+    }
+
     // Use the two real openings instead of a rectangular hit area over
     // the shorter gap's window. Convert to the unflipped panel coordinates.
     var staggeredAreas: (CGRect, CGRect, CGPath?)? {
@@ -80,8 +91,8 @@ struct VisibleSplit: Equatable {
     }
 
     var panelFrame: CGRect {
-        // When there is no empty gap, only the visible five-point bar should catch clicks.
-        let extra = min(hitPadding, seam.gap == 0 ? 2 : max(0, (28 - seam.gap) / 2))
+        // When there is no empty gap, only the visible bar should catch clicks.
+        let extra = min(hitPadding, seam.gap == 0 ? (PonMotion.gripWidth - 1) / 2 : max(0, (28 - seam.gap) / 2))
         return region.insetBy(dx: seam.vertical ? -extra : 0, dy: seam.vertical ? 0 : -extra)
     }
 
@@ -99,7 +110,7 @@ struct VisibleSplit: Equatable {
     }
 
     func hoverHandle(at point: CGPoint) -> CGRect? {
-        guard targets.count != 3 || contains(point) else { return nil }
+        guard targets.count != 3 || revealsGrip(at: point) else { return nil }
         let position = seam.vertical ? point.y : point.x
         guard let center = gripSpan.center(at: position, fixed: targets.count == 3) else { return nil }
         let anchor = seam.vertical ? CGPoint(x: point.x, y: center) : CGPoint(x: center, y: point.y)
@@ -110,10 +121,45 @@ struct VisibleSplit: Equatable {
         let screens = NSScreen.screens
         guard let screen = screens.first(where: { flip($0.frame).contains(point) }) else { return nil }
         let windows = snapshot ?? WindowTarget.visible(including: SettingsWindow.visibleTarget)
-        return at(
-            point, windows: windows, screen: flip(screen.frame), options: options,
-            workArea: options.tilingArea(on: screen),
-            otherScreens: screens.filter { $0 != screen }.map { flip($0.frame) })
+        let area = flip(screen.frame)
+        let work = options.tilingArea(on: screen)
+        let others = screens.filter { $0 != screen }.map { flip($0.frame) }
+        return approaching(
+            point, windows: windows, screen: area, options: options, workArea: work, otherScreens: others)
+    }
+
+    static func approaching(
+        _ point: CGPoint, windows: [WindowSwap.Surface], screen: CGRect,
+        options: Preferences, workArea: CGRect, otherScreens: [CGRect]
+    ) -> VisibleSplit? {
+        func locate(_ probe: CGPoint) -> VisibleSplit? {
+            at(
+                probe, windows: windows, screen: screen, options: options, workArea: workArea,
+                otherScreens: otherScreens)
+        }
+        if let exact = locate(point) { return exact }
+        // Probe just across the nearest edge of the frontmost window. Never
+        // reveal a seam through an unrelated window covering the pointer.
+        guard let front = windows.first(where: { $0.frame.contains(point) }) else { return nil }
+        let frame = front.frame
+        let dx = point.x < frame.midX ? frame.minX - point.x : frame.maxX - point.x
+        let dy = point.y < frame.midY ? frame.minY - point.y : frame.maxY - point.y
+        for vertical in [abs(dx) <= abs(dy), abs(dx) > abs(dy)] {
+            let offset = vertical ? dx : dy
+            guard abs(offset) <= approach else { continue }
+            var probe = point
+            if vertical {
+                probe.x = point.x < frame.midX ? frame.minX - 0.25 : frame.maxX + 0.25
+            } else {
+                probe.y = point.y < frame.midY ? frame.minY - 0.25 : frame.maxY + 0.25
+            }
+            if let split = locate(probe), split.seam.vertical == vertical, split.targets.contains(front.target),
+                split.revealsGrip(at: point), split.hoverHandle(at: point) != nil
+            {
+                return split
+            }
+        }
+        return nil
     }
 
     // Preserve stack indices for clipping, but never let Settings become a
@@ -153,7 +199,7 @@ struct VisibleSplit: Equatable {
         func match(horizontalOnly: Bool) -> VisibleSplit? {
             guard
                 let split = SplitSeam.locate(
-                    at: point, in: frames, on: screen, spacing: options.spacing,
+                    at: point, in: frames, on: screen, spacing: options.spacing, margin: options.margin,
                     workArea: workArea, otherScreens: otherScreens, previewLimit: previewLimit,
                     horizontalOnly: horizontalOnly),
                 !split.indices.contains(where: { options.excludes(windows[$0].target) })

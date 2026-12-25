@@ -126,7 +126,7 @@
 "settings.diagnostics.single" = "단일 윈도우";
 "settings.diagnostics.edges" = "가장자리 분할";
 "settings.diagnostics.handle" = "분할 핸들";
-"settings.diagnostics.tile" = "분할  간격 %ld pt";
+"settings.diagnostics.tile" = "분할  간격 %ld pt  화면 여백 %ld pt";
 "settings.diagnostics.covered" = "가려진 윈도우 우선";
 "settings.diagnostics.recent" = "최근 윈도우 우선";
 "settings.diagnostics.overview" = "전환  ⌘Tab %@ · 깊이 %ld%%";

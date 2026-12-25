@@ -102,9 +102,9 @@ extension CGRect {
             width: width, height: height)
     }
 
-    package func transferred(from area: CGRect, to other: CGRect, gap: CGFloat) -> CGRect {
-        for tile in Tile.allCases where matchesPlacement(tile.frame(area, gap: gap)) {
-            return tile.frame(other, gap: gap)
+    package func transferred(from area: CGRect, to other: CGRect, gap: CGFloat, margin: CGFloat? = nil) -> CGRect {
+        for tile in Tile.allCases where matchesPlacement(tile.frame(area, gap: gap, margin: margin)) {
+            return tile.frame(other, gap: gap, margin: margin)
         }
         let size = CGSize(width: min(width, other.width), height: min(height, other.height))
         func offset(_ position: CGFloat, _ from: CGFloat, _ to: CGFloat) -> CGFloat {

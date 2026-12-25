@@ -126,7 +126,7 @@
 "settings.diagnostics.single" = "Uma janela";
 "settings.diagnostics.edges" = "Mosaico nas bordas";
 "settings.diagnostics.handle" = "Alça de ajuste";
-"settings.diagnostics.tile" = "Mosaico  intervalo %ld pt";
+"settings.diagnostics.tile" = "Mosaico  intervalo %ld pt  Margem da tela %ld pt";
 "settings.diagnostics.covered" = "Cobertas primeiro";
 "settings.diagnostics.recent" = "Mais recente";
 "settings.diagnostics.overview" = "Troca  ⌘Tab %@ · profundidade %ld%%";

@@ -64,6 +64,7 @@ package struct SplitSeam: Equatable, Sendable {
     // pointer, so both a manually arranged desktop and an island layout work.
     package static func locate(
         at point: CGPoint, in frames: [CGRect], on screen: CGRect, spacing expected: CGFloat = 10,
+        margin: CGFloat? = nil,
         workArea: CGRect? = nil, otherScreens: [CGRect] = [], previewLimit: CGFloat? = nil,
         horizontalOnly: Bool = false
     ) -> (seam: SplitSeam, indices: [Int])? {
@@ -181,7 +182,7 @@ package struct SplitSeam: Equatable, Sendable {
                 seam.split = left.count
                 // Use the same outer margins as snapping, without changing the
                 // actual gap, a wider margin, or an edge visible on another display.
-                let bounds = Tile.full.frame(workArea ?? screen, gap: expected)
+                let bounds = Tile.full.frame(workArea ?? screen, gap: margin ?? expected)
                 for (i, index) in indices.enumerated() {
                     let frame = frames[index]
                     if visible[index] != frame { seam.screen = screen }

@@ -126,7 +126,7 @@
 "settings.diagnostics.single" = "Finestra singola";
 "settings.diagnostics.edges" = "Affianca ai bordi";
 "settings.diagnostics.handle" = "Maniglia divisoria";
-"settings.diagnostics.tile" = "Affiancamento  spazio %ld pt";
+"settings.diagnostics.tile" = "Affiancamento  spazio %ld pt  Margine dello schermo %ld pt";
 "settings.diagnostics.covered" = "Prima le coperte";
 "settings.diagnostics.recent" = "Più recente";
 "settings.diagnostics.overview" = "Cambio  ⌘Tab %@ · profondità %ld%%";

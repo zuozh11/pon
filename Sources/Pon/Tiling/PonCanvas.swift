@@ -6,9 +6,11 @@ final class PonCanvas: NSView {
     var smokeOnly = false
     private(set) var elapsed: TimeInterval = 0
     private var vertical = true
+    private(set) var sample = PonMotion(elapsed: 0)
 
     func display(_ elapsed: TimeInterval, vertical: Bool) {
         self.elapsed = elapsed
+        sample = PonMotion(elapsed: elapsed)
         self.vertical = vertical
         needsDisplay = true
     }
@@ -20,7 +22,7 @@ final class PonCanvas: NSView {
         context.translateBy(x: bounds.midX, y: bounds.midY)
         if !vertical { context.rotate(by: -.pi / 2) }
         context.scaleBy(x: 1, y: -1)
-        PonDrawing.draw(in: context, elapsed: elapsed, smokeOnly: smokeOnly)
+        PonDrawing.draw(in: context, sample: sample, elapsed: elapsed, smokeOnly: smokeOnly)
         context.restoreGState()
     }
 }

@@ -115,11 +115,12 @@ struct MiniDesktop: View {
                 }
             }
         }
-        .onChange(of: options.gap) { _ in
+        .onChange(of: [options.gap, options.margin]) { _ in
             guard pane == .snap, interactive, manual != nil else { return }
             var result = scene
             if let handle = result.handle {
-                result.pair(at: handle.x, gap: options.spacing, leading: result.windows[0].id)
+                result.pair(
+                    at: handle.x, gap: options.spacing, margin: options.margin, leading: result.windows[0].id)
             } else {
                 result.showFillMode(options)
             }
@@ -134,7 +135,8 @@ struct MiniDesktop: View {
         .onChange(of: options.edge) { enabled in
             guard pane == .snap, interactive, drag == nil else { return }
             var result = scene
-            result.preview = enabled ? Tile.left.frame(StudioScene.screen, gap: options.spacing) : nil
+            result.preview =
+                enabled ? Tile.left.frame(StudioScene.screen, gap: options.spacing, margin: options.margin) : nil
             edgeHint = enabled
             withAnimation(animation) { takeOver(result) }
         }
@@ -316,7 +318,7 @@ struct MiniDesktop: View {
                     }
                 } else if scene.pending != nil, drag == nil {
                     var result = scene
-                    result.acceptCandidate(at: point, gap: options.spacing)
+                    result.acceptCandidate(at: point, gap: options.spacing, margin: options.margin)
                     withAnimation(animation) { takeOver(result) }
                 } else if let active = drag {
                     var result = scene

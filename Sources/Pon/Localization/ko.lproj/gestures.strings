@@ -19,7 +19,9 @@
 "gestures.tile.edges" = "가장자리 분할";
 "gestures.tile.edges.detail" = "양옆은 절반, 모서리는 4등분, 하단은 3등분합니다. 상단 중앙을 피하면 화면을 채웁니다.";
 "gestures.tile.gap" = "윈도우 간격";
-"gestures.tile.gap.detail" = "윈도우 사이와 화면 가장자리의 간격을 설정합니다.";
+"gestures.tile.gap.detail" = "나란히 배치된 윈도우 사이의 간격입니다.";
+"gestures.tile.margin" = "화면 여백";
+"gestures.tile.margin.detail" = "데스크탑 작업 영역 가장자리와 윈도우 사이의 간격입니다.";
 "gestures.tile.divider" = "분할 핸들";
 "gestures.tile.divider.detail" = "두 윈도우를 붙이고 사이의 흰색 핸들을 드래그해 크기를 함께 조절합니다.";
 "gestures.tile.island" = "다이내믹 아일랜드 분할";
@@ -59,7 +61,8 @@
 "gestures.demo.keys" = "%@ 키를 누르고 가운데에서 드래그하면 제목 막대 없이 이동할 수 있습니다.";
 "gestures.demo.grid" = "가운데에서는 이동하고 가장자리나 모서리에서는 크기를 조절합니다.";
 "gestures.demo.center" = "이동 영역은 너비와 높이의 %@입니다. 넓을수록 이동하기 쉽습니다.";
-"gestures.demo.gap" = "윈도우 사이와 화면 가장자리 간격은 모두 %@입니다.";
+"gestures.demo.gap" = "윈도우 간격  %@";
+"gestures.demo.margin" = "화면 여백  %@";
 "gestures.demo.single" = "메모는 왼쪽을 채우고 사진은 그대로 있습니다.";
 "gestures.demo.auto" = "마지막 칸에 사진만 남아 자동 배치됩니다.";
 "gestures.demo.quick" = "마지막으로 쓴 앱은 캘린더이고 사진은 메모 뒤에 있습니다. 모드별 전환 대상을 비교하세요.";

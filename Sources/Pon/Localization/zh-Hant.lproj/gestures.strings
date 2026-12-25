@@ -18,8 +18,10 @@
 "gestures.tile.stage.detail" = "平鋪時為幕前調度的縮圖留出空間。縮圖自動隱藏時不留空。";
 "gestures.tile.edges" = "邊緣分割畫面";
 "gestures.tile.edges.detail" = "在兩側停留可佔一半，四角佔四分之一，底部可分三欄。拖到頂端並避開中央即可填滿。";
-"gestures.tile.gap" = "平鋪間距";
-"gestures.tile.gap.detail" = "同時調整視窗之間和螢幕四周的留白。";
+"gestures.tile.gap" = "視窗間距";
+"gestures.tile.gap.detail" = "相鄰並排視窗之間的距離。";
+"gestures.tile.margin" = "螢幕邊距";
+"gestures.tile.margin.detail" = "視窗與螢幕可用區域邊緣的距離。";
 "gestures.tile.divider" = "平鋪把手";
 "gestures.tile.divider.detail" = "把兩個窗靠在一起，拖移中間的白色把手調整比例。";
 "gestures.tile.island" = "動態島分割畫面";
@@ -59,7 +61,8 @@
 "gestures.demo.keys" = "按住 %@ 拖移視窗中央，免去尋找標題列的麻煩。";
 "gestures.demo.grid" = "從中央移動，從四邊或四角縮放。起拖位置決定動作。";
 "gestures.demo.center" = "移動區佔視窗寬、高各 %@。越大越容易移動視窗。";
-"gestures.demo.gap" = "視窗之間和螢幕四周同步留出 %@ 的間距。";
+"gestures.demo.gap" = "視窗間距  %@";
+"gestures.demo.margin" = "螢幕邊距  %@";
 "gestures.demo.single" = "把備忘錄放在左邊，照片保持原來的位置和大小。";
 "gestures.demo.auto" = "放好備忘錄後，右邊只剩照片可選，它會自動填入。";
 "gestures.demo.quick" = "上次用的是行事曆，照片被備忘錄擋住。兩種快切會分別選取行事曆和照片。";

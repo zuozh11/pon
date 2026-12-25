@@ -29,7 +29,7 @@ struct Preferences: Equatable, Codable {
     var showMenuBarIcon = true
     var dragModifiers: Set<DragModifier> = [.control]
     var controlDrag = true
-    var grid = false
+    var grid = true
     var centerFraction = 0.25
     var quickIsland = true
     var edge = true
@@ -38,10 +38,11 @@ struct Preferences: Equatable, Codable {
     var swap = true
     var restoreOnDrag = true
     var gap = 10.0
+    var margin = 10.0
     var companions = true
     var thumbnails = true
     var commandTab = true
-    var smartFocus = true
+    var smartFocus = false
     var smartQuickSwitch = true
     var holdDelay: TimeInterval { 0.18 }
     var hoverDelay: TimeInterval { 0.25 }
@@ -91,6 +92,7 @@ struct Preferences: Equatable, Codable {
     mutating func normalize() {
         depthStrength = min(1, max(0, depthStrength))
         gap = min(24, max(4, (gap / 2).rounded() * 2))
+        margin = min(24, max(4, (margin / 2).rounded() * 2))
         centerFraction = min(0.50, max(0.15, centerFraction))
         if dragModifiers.isEmpty { dragModifiers = [.control] }
         hotkeys = hotkeys.filter { Action(rawValue: $0.key) != nil && $0.value.isAllowed }
@@ -116,6 +118,8 @@ struct Preferences: Equatable, Codable {
         // Disabled or superseded controls must not leave invisible custom behavior behind.
         let fixed: Set<String> = ["controlDrag", "swap", "restoreOnDrag", "thumbnails"]
         for (key, value) in saved where fields[key] != nil && !fixed.contains(key) { fields[key] = value }
+        // Earlier versions used the same spacing along seams and screen edges.
+        if saved["margin"] == nil { fields["margin"] = fields["gap"] }
         if saved["closeShortcut"] == nil { fields["closeShortcut"] = fields["closeControls"] }
         if let keys = saved["dragModifiers"] as? [String] {
             fields["dragModifiers"] = keys.filter { DragModifier(rawValue: $0) != nil }

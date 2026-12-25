@@ -6,6 +6,7 @@ struct WindowPage: View {
     @ObservedObject var settings: Settings
     let pane: Pane
     @State private var draft: Double?
+    @State private var marginDraft: Double?
     @State private var demoPresented = false
     @Environment(\.studioVisible) private var visible
 
@@ -23,6 +24,7 @@ struct WindowPage: View {
             default: break
             }
         }
+        if let marginDraft { options.margin = marginDraft }
         return options
     }
 
@@ -103,6 +105,15 @@ struct WindowPage: View {
                         amount: $settings.options.gap, range: 4...24, step: 2,
                         label: L10n.text("gestures.tile.gap"), unit: .points,
                         initial: Preferences().gap, draft: $draft)
+                }
+                Rule()
+                LineItem(
+                    L10n.text("gestures.tile.margin"), L10n.text("gestures.tile.margin.detail"), demo: demo(.margin)
+                ) {
+                    ValueSlider(
+                        amount: $settings.options.margin, range: 4...24, step: 2,
+                        label: L10n.text("gestures.tile.margin"), unit: .points,
+                        initial: Preferences().margin, draft: $marginDraft)
                 }
                 Rule()
                 OptionRow(

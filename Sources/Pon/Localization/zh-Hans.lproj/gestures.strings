@@ -18,8 +18,10 @@
 "gestures.tile.stage.detail" = "平铺时为台前调度的缩略图留出空间。缩略图自动隐藏时不留空。";
 "gestures.tile.edges" = "边缘分屏";
 "gestures.tile.edges.detail" = "两侧半屏，四角四分之一，底部三等分。拖到顶边可铺满，避开顶部中央。";
-"gestures.tile.gap" = "平铺间距";
-"gestures.tile.gap.detail" = "同时调整窗口之间和屏幕四周的留白。";
+"gestures.tile.gap" = "窗口间距";
+"gestures.tile.gap.detail" = "相邻平铺窗口之间的距离。";
+"gestures.tile.margin" = "屏幕边距";
+"gestures.tile.margin.detail" = "平铺窗口与屏幕可用区域边缘的距离。";
 "gestures.tile.divider" = "平铺把手";
 "gestures.tile.divider.detail" = "把两扇窗靠在一起，拖动中间的白色把手调整比例。";
 "gestures.tile.island" = "灵动岛分屏";
@@ -59,7 +61,8 @@
 "gestures.demo.keys" = "按住 %@ 拖动窗口中央，免去寻找标题栏的麻烦。";
 "gestures.demo.grid" = "从中央移动，从四边或四角缩放。起拖位置决定动作。";
 "gestures.demo.center" = "移动区占窗口宽、高各 %@。越大越容易移动窗口。";
-"gestures.demo.gap" = "窗口之间和屏幕四周同步留出 %@ 的间距。";
+"gestures.demo.gap" = "窗口间距  %@";
+"gestures.demo.margin" = "屏幕边距  %@";
 "gestures.demo.single" = "把笔记放在左边，相册保持原来的位置和大小。";
 "gestures.demo.auto" = "放好笔记后，右边只剩相册可选，它会自动填入。";
 "gestures.demo.quick" = "上次用的是日历，相册被笔记挡住。两种快切会分别选中日历和相册。";

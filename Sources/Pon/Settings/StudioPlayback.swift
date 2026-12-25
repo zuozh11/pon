@@ -41,8 +41,8 @@ extension StudioScene {
     static func edgePair(at fraction: Double, options: Preferences) -> Self {
         let time = fraction * WindowDemo.Topic.edges.seconds
         let gap = options.spacing
-        let left = Tile.left.frame(screen, gap: gap)
-        let right = Tile.right.frame(screen, gap: gap)
+        let left = Tile.left.frame(screen, gap: gap, margin: options.margin)
+        let right = Tile.right.frame(screen, gap: gap, margin: options.margin)
         func ease(_ start: Double, _ end: Double) -> CGFloat {
             let p = max(0, min(1, (time - start) / (end - start)))
             return p * p * (3 - 2 * p)
@@ -103,11 +103,11 @@ extension StudioScene {
             let gap = options.spacing
             guard options.quickIsland, var shelf = DragShelf(in: virtualScreen, canUndo: false) else {
                 if options.edge { return edgePair(at: t, options: options) }
-                scene.pair(at: screen.midX, gap: gap)
+                scene.pair(at: screen.midX, gap: gap, margin: options.margin)
                 return scene
             }
-            let left = Tile.left.frame(screen, gap: gap)
-            let right = Tile.right.frame(screen, gap: gap)
+            let left = Tile.left.frame(screen, gap: gap, margin: options.margin)
+            let right = Tile.right.frame(screen, gap: gap, margin: options.margin)
             let gallery = CGRect(x: 371, y: 42, width: 229, height: 161)
             let land = 0.53
             let approach = ease(0.05, 0.23)
@@ -137,7 +137,9 @@ extension StudioScene {
                         scene.shelfSize = shelf.compact.blend(to: shelf.frame, at: open).size
                         scene.island = panel
                         scene.slot = panel.index(at: cursor)
-                        scene.preview = scene.slot.map { panel.cells[$0].tile.frame(screen, gap: gap) }
+                        scene.preview = scene.slot.map {
+                            panel.cells[$0].tile.frame(screen, gap: gap, margin: options.margin)
+                        }
                     }
                 }
             }
@@ -159,7 +161,7 @@ extension StudioScene {
                 let reach = ease(paired, paired + 0.08)
                 let slide = options.divider && singleCandidate ? ease(0.78, 0.94) : 0
                 let seam = screen.midX + 79 * slide
-                scene.pair(at: seam, gap: gap)
+                scene.pair(at: seam, gap: gap, margin: options.margin)
                 if options.divider {
                     scene.pointer = CGPoint(
                         x: from.x + (seam - from.x) * reach,

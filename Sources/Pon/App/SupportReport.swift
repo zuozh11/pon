@@ -237,7 +237,7 @@ struct SupportReport {
             }
         let handle = L10n.text("settings.diagnostics.handle", in: bundle)
         let tile = line(
-            L10n.text("settings.diagnostics.tile", in: bundle, Int(options.gap)),
+            L10n.text("settings.diagnostics.tile", in: bundle, Int(options.gap), Int(options.margin)),
             options.edge ? L10n.text("settings.diagnostics.edges", in: bundle) : nil,
             options.divider ? handle : nil, fill)
         let mode =

@@ -60,14 +60,14 @@ extension Placement {
         let dest: CGRect
         let restoringSolo =
             action == .solo
-            && (old.matchesPlacement(Tile.full.frame(area, gap: options.spacing))
+            && (old.matchesPlacement(Tile.full.frame(area, gap: options.spacing, margin: options.margin))
                 || soloSlot(for: target)?.placed.matchesPlacement(old) == true)
         if let tile = action.tile {
-            dest = tile.frame(area, gap: options.spacing)
+            dest = tile.frame(area, gap: options.spacing, margin: options.margin)
         } else {
             switch action {
             case .solo:
-                let full = Tile.full.frame(area, gap: options.spacing)
+                let full = Tile.full.frame(area, gap: options.spacing, margin: options.margin)
                 if restoringSolo {
                     guard
                         let saved = soloSlot(for: target)?.original
@@ -90,7 +90,7 @@ extension Placement {
                 }
                 dest = old.transferred(
                     from: area, to: options.tilingArea(on: displays[(i + 1) % displays.count]),
-                    gap: options.spacing)
+                    gap: options.spacing, margin: options.margin)
             case .pair:
                 let stack = WindowTarget.visible(including: SettingsAccess.current)
                 let visible = stack.filter {

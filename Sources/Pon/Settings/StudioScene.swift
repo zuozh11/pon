@@ -101,11 +101,11 @@ struct StudioScene {
     }
 
     static func halves(
-        at x: CGFloat, gap: CGFloat, leading: MiniWindow.Kind = .writing,
+        at x: CGFloat, gap: CGFloat, margin: CGFloat, leading: MiniWindow.Kind = .writing,
         trailing: MiniWindow.Kind? = nil
     ) -> [Window] {
-        var left = Tile.left.frame(screen, gap: gap)
-        var right = Tile.right.frame(screen, gap: gap)
+        var left = Tile.left.frame(screen, gap: gap, margin: margin)
+        var right = Tile.right.frame(screen, gap: gap, margin: margin)
         let offset = x - screen.midX
         left.size.width += offset
         right.origin.x += offset
@@ -114,14 +114,14 @@ struct StudioScene {
     }
 
     mutating func pair(
-        at x: CGFloat, gap: CGFloat, leading: MiniWindow.Kind = .writing,
+        at x: CGFloat, gap: CGFloat, margin: CGFloat, leading: MiniWindow.Kind = .writing,
         trailing: MiniWindow.Kind? = nil
     ) {
         let neighbor = trailing ?? windows.first(where: { $0.id != leading })?.id
         pending = nil
         hoveredCandidate = nil
         let center = min(485, max(155, x))
-        windows = Self.halves(at: center, gap: gap, leading: leading, trailing: neighbor)
+        windows = Self.halves(at: center, gap: gap, margin: margin, leading: leading, trailing: neighbor)
         handle = CGPoint(x: center, y: Self.screen.midY)
     }
 
@@ -139,11 +139,11 @@ struct StudioScene {
         }
     }
 
-    mutating func offerChoices(in slot: Tile, gap: CGFloat, beside placed: Window) {
+    mutating func offerChoices(in slot: Tile, gap: CGFloat, margin: CGFloat, beside placed: Window) {
         pending = slot
         hoveredCandidate = nil
         handle = nil
-        windows = Self.choices(for: placed.id, in: slot.frame(Self.screen, gap: gap)) + [placed]
+        windows = Self.choices(for: placed.id, in: slot.frame(Self.screen, gap: gap, margin: margin)) + [placed]
     }
 
     @discardableResult
@@ -161,26 +161,27 @@ struct StudioScene {
         return before != hoveredCandidate
     }
 
-    mutating func acceptCandidate(at point: CGPoint, gap: CGFloat) {
+    mutating func acceptCandidate(at point: CGPoint, gap: CGFloat, margin: CGFloat) {
         guard let pending, let placed = windows.last else { return }
         hoverCandidate(at: point)
         guard let picked = hoveredCandidate else { return }
         pair(
-            at: Self.screen.midX, gap: gap, leading: pending == .left ? picked : placed.id,
+            at: Self.screen.midX, gap: gap, margin: margin, leading: pending == .left ? picked : placed.id,
             trailing: pending == .left ? placed.id : picked)
     }
 
     mutating func showFillMode(_ options: Preferences) {
         let screen = Self.screen
         let gap = options.spacing
+        let margin = options.margin
         self = StudioScene()
         if options.islandMode == .assisted {
-            pair(at: screen.midX, gap: gap)
+            pair(at: screen.midX, gap: gap, margin: margin)
         } else {
-            let right = Tile.right.frame(screen, gap: gap)
+            let right = Tile.right.frame(screen, gap: gap, margin: margin)
             windows = [
                 Window(.gallery, right.insetBy(dx: 26, dy: 30)),
-                Window(.writing, Tile.left.frame(screen, gap: gap)),
+                Window(.writing, Tile.left.frame(screen, gap: gap, margin: margin)),
             ]
         }
     }
@@ -276,7 +277,7 @@ extension StudioScene {
                     scene.windows[1].frame = moved.second
                     scene.handle = moved.strip.center
                 } else {
-                    scene.pair(at: divider.x + dx, gap: options.spacing, leading: start.id)
+                    scene.pair(at: divider.x + dx, gap: options.spacing, margin: options.margin, leading: start.id)
                     scene.zone = nil
                 }
                 scene.handle?.y = divider.y
@@ -326,7 +327,7 @@ extension StudioScene {
             scene.island = shelf?.visible == true ? shelf?.island : nil
             if let island = scene.island { hover.select(shelfPoint, in: island) }
             scene.slot = hover.index
-            scene.preview = hover.tile?.frame(screen, gap: options.spacing)
+            scene.preview = hover.tile?.frame(screen, gap: options.spacing, margin: options.margin)
         }
 
         func finish(_ scene: inout StudioScene, options: Preferences) {
@@ -342,13 +343,15 @@ extension StudioScene {
             guard tile == .left || tile == .right else { return }
             let opposite: Tile = tile == .left ? .right : .left
             let fits =
-                scene.windows.first?.frame.matchesPlacement(opposite.frame(screen, gap: options.spacing)) == true
+                scene.windows.first?.frame.matchesPlacement(
+                    opposite.frame(screen, gap: options.spacing, margin: options.margin)) == true
             let fill = options.companions && hover.remaining == [opposite]
             if fill && scene.windows.count > 2 {
-                scene.offerChoices(in: opposite, gap: options.spacing, beside: Window(start.id, target))
+                scene.offerChoices(
+                    in: opposite, gap: options.spacing, margin: options.margin, beside: Window(start.id, target))
             } else if fits || fill {
                 let leading = tile == .left ? start.id : scene.windows[0].id
-                scene.pair(at: screen.midX, gap: options.spacing, leading: leading)
+                scene.pair(at: screen.midX, gap: options.spacing, margin: options.margin, leading: leading)
             }
         }
     }

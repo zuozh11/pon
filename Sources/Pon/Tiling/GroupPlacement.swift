@@ -149,8 +149,8 @@ extension Placement {
         }
         advance()
         let area = options.tilingArea(on: screen)
-        let first = direction.tiles.source.frame(area, gap: options.spacing)
-        let second = direction.tiles.selected.frame(area, gap: options.spacing)
+        let first = direction.tiles.source.frame(area, gap: options.spacing, margin: options.margin)
+        let second = direction.tiles.selected.frame(area, gap: options.spacing, margin: options.margin)
         guard
             let frames = applyTogether(
                 [

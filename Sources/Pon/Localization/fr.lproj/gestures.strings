@@ -18,8 +18,10 @@
 "gestures.tile.stage.detail" = "Laisser de la place aux apps récentes sauf si elles se masquent automatiquement.";
 "gestures.tile.edges" = "Mosaïque par les bords";
 "gestures.tile.edges.detail" = "Marquez une pause sur un côté pour une moitié, un coin pour un quart ou en bas pour un tiers. Le haut, hors centre, remplit l’écran.";
-"gestures.tile.gap" = "Espacement";
-"gestures.tile.gap.detail" = "Régler les marges de l’écran et l’écart entre les fenêtres.";
+"gestures.tile.gap" = "Espacement des fenêtres";
+"gestures.tile.gap.detail" = "Espace entre les fenêtres en mosaïque.";
+"gestures.tile.margin" = "Marge de l’écran";
+"gestures.tile.margin.detail" = "Distance aux bords de la zone de travail disponible.";
 "gestures.tile.divider" = "Poignée partagée";
 "gestures.tile.divider.detail" = "Rapprochez deux fenêtres et faites glisser la poignée blanche pour ajuster leurs tailles.";
 "gestures.tile.island" = "Mosaïque Dynamic Island";
@@ -59,7 +61,8 @@
 "gestures.demo.keys" = "Maintenez %@ et glissez depuis le centre sans viser la barre de titre.";
 "gestures.demo.grid" = "Glissez depuis le centre pour déplacer, depuis un bord ou un coin pour redimensionner.";
 "gestures.demo.center" = "La zone couvre %@ de la largeur et de la hauteur. Agrandissez-la pour faciliter le déplacement.";
-"gestures.demo.gap" = "Les marges et l’écart entre les fenêtres passent à %@.";
+"gestures.demo.gap" = "Espacement des fenêtres  %@";
+"gestures.demo.margin" = "Marge de l’écran  %@";
 "gestures.demo.single" = "Notes occupe la gauche. Photos reste en place.";
 "gestures.demo.auto" = "Seule Photos reste disponible et remplit donc la dernière zone.";
 "gestures.demo.quick" = "Calendrier était la dernière app utilisée. Photos est derrière Notes. Comparez les deux modes.";

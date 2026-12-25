@@ -18,8 +18,10 @@
 "gestures.tile.stage.detail" = "Lascia spazio alle app recenti, tranne quando si nascondono automaticamente.";
 "gestures.tile.edges" = "Affianca ai bordi";
 "gestures.tile.edges.detail" = "Fermati sui lati per le metà, agli angoli per i quarti o in basso per i terzi. In alto, fuori dal centro, riempi lo schermo.";
-"gestures.tile.gap" = "Spaziatura";
-"gestures.tile.gap.detail" = "Regola la distanza tra finestre e dai bordi dello schermo.";
+"gestures.tile.gap" = "Spazio tra finestre";
+"gestures.tile.gap.detail" = "Distanza tra finestre affiancate.";
+"gestures.tile.margin" = "Margine dello schermo";
+"gestures.tile.margin.detail" = "Distanza dai bordi dell’area di lavoro disponibile.";
 "gestures.tile.divider" = "Maniglia divisoria";
 "gestures.tile.divider.detail" = "Avvicina due finestre e trascina la maniglia bianca per ridimensionarle insieme.";
 "gestures.tile.island" = "Affianca con Dynamic Island";
@@ -59,7 +61,8 @@
 "gestures.demo.keys" = "Tieni premuto %@ e trascina dal centro senza cercare la barra del titolo.";
 "gestures.demo.grid" = "Trascina dal centro per spostare o da un bordo o angolo per ridimensionare.";
 "gestures.demo.center" = "L’area copre il %@ di larghezza e altezza. Ampliala per facilitare lo spostamento.";
-"gestures.demo.gap" = "I margini e la distanza tra le finestre sono di %@.";
+"gestures.demo.gap" = "Spazio tra finestre  %@";
+"gestures.demo.margin" = "Margine dello schermo  %@";
 "gestures.demo.single" = "Note riempie la metà sinistra. Foto resta al suo posto.";
 "gestures.demo.auto" = "Rimane solo Foto per l’ultimo spazio, che viene riempito automaticamente.";
 "gestures.demo.quick" = "Calendario è l’ultima app usata. Foto è dietro Note. Confronta la scelta delle due modalità.";

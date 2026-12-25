@@ -190,13 +190,13 @@ final class LiveGrip {
         guard let parent = panel.contentView else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        bar.isHidden = true
         let canvas = burstCanvas
         canvas.frame = parent.bounds
         parent.addSubview(canvas)
         burst = canvas
         canvas.smokeOnly = false
         canvas.display(0, vertical: vertical)
+        draw()
         canvas.displayIfNeeded()
         CATransaction.commit()
         let start = CACurrentMediaTime()
@@ -207,6 +207,7 @@ final class LiveGrip {
                 self.hide(animated: false)
             } else if elapsed < PonMotion.duration {
                 self.burst?.display(elapsed, vertical: self.vertical)
+                self.draw()
             } else {
                 timer.invalidate()
                 self.transition = nil
@@ -223,6 +224,7 @@ final class LiveGrip {
         landing = nil
         group = nil
         if !burst.smokeOnly {
+            bar.isHidden = true
             burst.smokeOnly = true
             burst.needsDisplay = true
             burst.displayIfNeeded()
@@ -236,6 +238,7 @@ final class LiveGrip {
         burst.removeFromSuperview()
         self.burst = nil
         bar.isHidden = false
+        draw()
         CATransaction.commit()
     }
 
@@ -287,10 +290,15 @@ final class LiveGrip {
     }
 
     private func draw() {
-        let width = PonMotion.gripWidth
-        let size = vertical ? CGSize(width: width, height: length) : CGSize(width: length, height: width)
+        // Keep one bar and shadow through impact and rest. The canvas only paints particles.
+        let sample = burst?.sample
+        let width = sample?.bar.width ?? PonMotion.gripWidth
+        let span = sample?.bar.height ?? length
+        let offset = sample?.bar.midY ?? 0
+        let size = vertical ? CGSize(width: width, height: span) : CGSize(width: span, height: width)
         let frame = CGRect(
-            x: center.x - size.width / 2, y: center.y - size.height / 2,
+            x: center.x - size.width / 2 - (vertical ? 0 : offset),
+            y: center.y - size.height / 2 - (vertical ? offset : 0),
             width: size.width, height: size.height)
         if state == .hover, let hoverInkChanged {
             let canvas = flip(panel.frame)
@@ -299,16 +307,22 @@ final class LiveGrip {
                 width: frame.width, height: frame.height)
             hoverInkChanged(panel.alphaValue > 0 && !bar.isHidden ? GripFootprint(frame: ink) : nil)
         }
-        let highlight = (length - State.hover.rawValue) / (State.pressed.rawValue - State.hover.rawValue)
+        let highlight =
+            sample?.accent ?? ((length - State.hover.rawValue) / (State.pressed.rawValue - State.hover.rawValue))
         let color = Self.colors[Int((min(1, max(0, highlight)) * CGFloat(Self.colors.count - 1)).rounded())]
         let frameChanged = bar.frame != frame
         let colorChanged = bar.backgroundColor != color
-        guard frameChanged || colorChanged else { return }
+        let shadow = Float(sample?.shadowOpacity ?? 0.32)
+        let line = Float(sample?.coreOpacity ?? 1)
+        guard frameChanged || colorChanged || shadow != bar.shadowOpacity || line != core.opacity else { return }
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
+        bar.shadowOpacity = shadow
+        core.opacity = line
         if frameChanged {
+            bar.cornerRadius = min(width, span) / 2
             bar.frame = frame
             core.bounds = CGRect(
                 origin: .zero, size: vertical ? CGSize(width: 1.5, height: 16) : CGSize(width: 16, height: 1.5))

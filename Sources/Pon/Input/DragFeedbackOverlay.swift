@@ -145,10 +145,9 @@ final class ResizeRegionPreviewView: NSView {
         layer?.addSublayer(grid)
         grid.cornerRadius = 18
         grid.cornerCurve = .continuous
-        for part in [fill, outline] {
-            part.cornerRadius = 14
-            part.cornerCurve = .continuous
-        }
+        outline.cornerRadius = 10
+        outline.cornerCurve = .continuous
+        fill.cornerCurve = .continuous
         fill.borderColor = NSColor.white.withAlphaComponent(0.8).cgColor
         fill.borderWidth = 1
         grid.masksToBounds = true
@@ -175,6 +174,7 @@ final class ResizeRegionPreviewView: NSView {
         let zone = target.region(in: area, center: centerFraction)
         let inset = min(4, min(zone.width, zone.height) / 8)
         outline.frame = zone.insetBy(dx: inset, dy: inset)
+        fill.cornerRadius = outline.cornerRadius - inset
         fill.frame = zone.insetBy(dx: 2 * inset, dy: 2 * inset)
 
         grid.borderColor = NSColor.white.withAlphaComponent(0.64).cgColor

@@ -87,7 +87,7 @@ final class EventHub {
             }
             if lastOptions?.tileDrag != options.tileDrag || lastOptions?.quickIsland != options.quickIsland
                 || lastOptions?.companions != options.companions || lastOptions?.ignored != options.ignored
-                || lastOptions?.gap != options.gap
+                || lastOptions?.gap != options.gap || lastOptions?.margin != options.margin
             {
                 tiling.interrupt(immediate: true)
             }

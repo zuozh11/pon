@@ -126,7 +126,7 @@
 "settings.diagnostics.single" = "単一ウインドウ";
 "settings.diagnostics.edges" = "画面の端で分割";
 "settings.diagnostics.handle" = "分割ハンドル";
-"settings.diagnostics.tile" = "分割　間隔 %ld pt";
+"settings.diagnostics.tile" = "分割　間隔 %ld pt  画面の余白 %ld pt";
 "settings.diagnostics.covered" = "隠れたものを優先";
 "settings.diagnostics.recent" = "最近使用した順";
 "settings.diagnostics.overview" = "切り替え　⌘Tab %@ · 奥行き %ld%%";

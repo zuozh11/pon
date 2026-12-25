@@ -126,7 +126,7 @@
 "settings.diagnostics.single" = "Single window";
 "settings.diagnostics.edges" = "Edge tiling";
 "settings.diagnostics.handle" = "Tiling Handle";
-"settings.diagnostics.tile" = "Tiling  %ld pt gap";
+"settings.diagnostics.tile" = "Tiling  %ld pt gap  Screen margin %ld pt";
 "settings.diagnostics.covered" = "covered first";
 "settings.diagnostics.recent" = "recent first";
 "settings.diagnostics.overview" = "Switch  ⌘Tab %@ · depth %ld%%";

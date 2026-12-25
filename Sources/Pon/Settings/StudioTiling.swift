@@ -74,13 +74,26 @@ struct StudioBurst: View {
     var smokeOnly = false
 
     var body: some View {
+        let sample = PonMotion(elapsed: elapsed)
         Canvas { context, size in
             context.withCGContext { cg in
                 cg.translateBy(x: size.width / 2, y: size.height / 2)
-                PonDrawing.draw(in: cg, elapsed: elapsed, smokeOnly: smokeOnly)
+                PonDrawing.draw(in: cg, sample: sample, elapsed: elapsed, smokeOnly: smokeOnly)
             }
         }
         .frame(width: 264, height: 264)
+        .background {
+            if !smokeOnly {
+                let base = NSColor(white: 241.0 / 255, alpha: 1)
+                Capsule().fill(Color(nsColor: base.blended(withFraction: sample.accent, of: .ponYellow) ?? base))
+                    .frame(width: sample.bar.width, height: sample.bar.height)
+                    .overlay(
+                        Capsule().fill(.black.opacity(0.42 * sample.coreOpacity)).frame(width: 1.5, height: 16)
+                    )
+                    .shadow(color: .black.opacity(sample.shadowOpacity), radius: 4)
+                    .offset(y: sample.bar.midY)
+            }
+        }
         .allowsHitTesting(false)
     }
 }

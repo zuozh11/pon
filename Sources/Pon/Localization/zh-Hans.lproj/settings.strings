@@ -126,7 +126,7 @@
 "settings.diagnostics.single" = "只放当前窗口";
 "settings.diagnostics.edges" = "边缘分屏";
 "settings.diagnostics.handle" = "平铺把手";
-"settings.diagnostics.tile" = "平铺　间距 %ld pt";
+"settings.diagnostics.tile" = "平铺　间距 %ld pt  屏幕边距 %ld pt";
 "settings.diagnostics.covered" = "遮挡优先";
 "settings.diagnostics.recent" = "最近优先";
 "settings.diagnostics.overview" = "调度　⌘Tab %@ · 景深 %ld%%";

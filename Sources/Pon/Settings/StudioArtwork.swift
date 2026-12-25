@@ -86,7 +86,9 @@ struct StudioArtwork: View {
             if pane == .mission { Color.black.opacity(0.19 * scene.overview) }
             if let pending = scene.pending {
                 Color.clear.ponGlass(in: RoundedRectangle(cornerRadius: 16))
-                    .box(pending.frame(StudioScene.screen, gap: options.spacing).applying(vertical))
+                    .box(
+                        pending.frame(StudioScene.screen, gap: options.spacing, margin: options.margin).applying(
+                            vertical))
             }
             ForEach(scene.windows) { item in
                 miniWindow(.init(item.id, item.frame.applying(vertical)))
@@ -222,7 +224,7 @@ struct StudioArtwork: View {
                 let selected = zone == scene.zone
                 let frame = zone.region(in: rect, center: options.centerFraction)
                 if selected || options.grid {
-                    let cell = RoundedRectangle(cornerRadius: selected ? 8 : 0, style: .continuous)
+                    let cell = RoundedRectangle(cornerRadius: selected ? 6 : 0, style: .continuous)
                     cell.fill(selected ? UI.gold.opacity(0.12) : .white.opacity(0.045))
                         .overlay(
                             cell.strokeBorder(

@@ -119,7 +119,7 @@ private struct DemoPlayer: View {
 struct WindowDemo {
     enum Topic: Equatable {
         case keys, grid, center
-        case handle, gap, edges, island
+        case handle, gap, margin, edges, island
         case fill(Preferences.IslandMode)
         case commandTab, quick, focus, icons, tabTarget, highlight, depth, cross, close, quit
 
@@ -138,7 +138,7 @@ struct WindowDemo {
     var pane: Pane {
         switch topic {
         case .keys, .grid, .center: .motion
-        case .handle, .gap, .edges, .island, .fill: .snap
+        case .handle, .gap, .margin, .edges, .island, .fill: .snap
         default: .mission
         }
     }
@@ -149,6 +149,7 @@ struct WindowDemo {
         case .grid: L10n.text("gestures.demo.grid")
         case .center: L10n.text("gestures.demo.center", SliderUnit.percent.label(options.centerFraction))
         case .handle: L10n.text("gestures.tile.divider.detail")
+        case .margin: L10n.text("gestures.demo.margin", SliderUnit.points.label(options.margin))
         case .gap: L10n.text("gestures.demo.gap", SliderUnit.points.label(options.gap))
         case .edges: L10n.text("settings.tour.edges.detail")
         case .island: L10n.text("settings.tour.island.detail")
@@ -214,9 +215,13 @@ struct WindowDemo {
         case .handle:
             sample.divider = true
             state = .pon(at: t * topic.seconds, gap: sample.spacing)
-        case .gap:
-            let start = options.gap < 14 ? 24.0 : 4.0
-            state.windows = StudioScene.halves(at: 320, gap: start + (options.gap - start) * ease(0, 0.82))
+        case .gap, .margin:
+            let end = topic == .gap ? options.gap : options.margin
+            let start = end < 14 ? 24.0 : 4.0
+            let value = start + (end - start) * ease(0, 0.82)
+            state.windows = StudioScene.halves(
+                at: 320, gap: topic == .gap ? value : options.gap,
+                margin: topic == .margin ? value : options.margin)
         case .edges:
             sample.edge = true
             sample.divider = true
@@ -227,8 +232,8 @@ struct WindowDemo {
             sample.divider = true
             state = .playback(.snap, at: t, options: sample, heightScale: heightScale, candidateCount: 2)
         case .fill(let mode):
-            let left = Tile.left.frame(StudioScene.screen, gap: sample.spacing)
-            let right = Tile.right.frame(StudioScene.screen, gap: sample.spacing)
+            let left = Tile.left.frame(StudioScene.screen, gap: sample.spacing, margin: sample.margin)
+            let right = Tile.right.frame(StudioScene.screen, gap: sample.spacing, margin: sample.margin)
             let origin = CGRect(x: 128, y: 52, width: 246, height: 144)
             let gallery = CGRect(x: 393, y: 37, width: 216, height: 145)
             let drop = ease(0, 0.27)
