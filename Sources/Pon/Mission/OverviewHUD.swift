@@ -226,7 +226,7 @@ final class OverviewHUD {
 }
 
 enum MissionMarks {
-    static let cornerColor = NSColor(srgbRed: 0.78, green: 0.86, blue: 0.94, alpha: 0.74)
+    static let cornerColor = Tint.pon.color
 
     enum Corner: CaseIterable {
         case topLeft, topRight, bottomLeft, bottomRight

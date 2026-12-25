@@ -65,7 +65,7 @@
 "gestures.demo.quick" = "Calendar was used last. Photos is behind Notes. Watch which window each mode selects.";
 "gestures.demo.focus" = "Moving over partially hidden Photos leaves focus alone. Moving over fully visible Calendar focuses it.";
 "gestures.demo.icons" = "An icon below each window identifies its app.";
-"gestures.demo.corners" = "Gray corners show which window Tab will select next.";
+"gestures.demo.corners" = "Yellow corners show which window Tab will select next.";
 "gestures.demo.highlight" = "Highlight the selected window in blue and show its app name below.";
 "gestures.demo.depth" = "Watch depth go from zero to full, then settle at your current value of %@. Set it to zero to turn it off.";
 "gestures.demo.cross" = "Point at a window and click the button at its top left to close it.";
