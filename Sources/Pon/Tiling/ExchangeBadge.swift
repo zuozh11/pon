@@ -67,23 +67,22 @@ final class ExchangeBadge: NSView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     func highlight(_ value: Bool, armed: Bool = true, animated: @autoclosure () -> Bool) {
-        let readinessChanged = ready != (value && armed)
-        if readinessChanged {
+        // Dwell completion changes the action label without starting a second animation.
+        if ready != (value && armed) {
             ready = value && armed
             setAccessibilityLabel(ready ? L10n.text("app.preview.swap") : L10n.text("app.preview.swapHere"))
         }
-        guard active != value || readinessChanged else { return }
-        let moveIcons = active != value
+        guard active != value else { return }
         active = value
-        update(
-            animated: animated() && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, moveIcons: moveIcons
-        )
+        update(animated: animated() && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 
-    private func update(animated: Bool, moveIcons: Bool = true) {
+    private func update(animated: Bool) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
+        let duration = active ? DragDwell.duration : 0.14
+        let timing = CAMediaTimingFunction(name: .easeOut)
         func change(_ item: CALayer, _ key: String, to value: Any) {
             let current = (item.presentation() ?? item).value(forKeyPath: key)
             item.removeAnimation(forKey: key)
@@ -92,20 +91,18 @@ final class ExchangeBadge: NSView {
             let transition = CABasicAnimation(keyPath: key)
             transition.fromValue = current
             transition.toValue = value
-            transition.duration = 0.10
-            transition.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            transition.duration = duration
+            transition.timingFunction = timing
             item.add(transition, forKey: key)
         }
-        change(wash, "opacity", to: ready ? 1.0 : active ? 0.16 : 0.0)
+        change(wash, "opacity", to: active ? 1.0 : 0.0)
         change(
             plate, "borderColor",
             to: (active ? NSColor.ponYellow : NSColor.white.withAlphaComponent(contrast ? 0.64 : 0.28)).cgColor)
         change(plate, "borderWidth", to: max(0.75, (active ? 1.65 : 0.85) * scale))
         change(
             arrow, "strokeColor",
-            to: (ready ? NSColor.black : active ? .ponYellow : .white).cgColor)
-        // Reaching the dwell threshold changes the ink, never restarts an icon flight.
-        guard moveIcons else { return }
+            to: (active ? NSColor.black : .white).cgColor)
         let opacity = arrow.presentation()?.opacity ?? arrow.opacity
         arrow.removeAnimation(forKey: "passing")
         let radius = 43 * scale
@@ -129,8 +126,8 @@ final class ExchangeBadge: NSView {
                     y: end.y + sign * 20 * scale * (1 - x * direction)))
             let flight = CAKeyframeAnimation(keyPath: "position")
             flight.path = path
-            flight.duration = 0.045 + 0.095 * min(1, abs(x - direction) / 2)
-            flight.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            flight.duration = duration
+            flight.timingFunction = timing
             icon.add(flight, forKey: "exchange")
             if index == 0 {
                 let passing = CAKeyframeAnimation(keyPath: "opacity")
