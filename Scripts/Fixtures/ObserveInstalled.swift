@@ -238,7 +238,7 @@ func observe(folder: URL) throws {
             ["quickIsland", "edge", "divider", "commandTab"]
                 .allSatisfy {
                     prefs[$0] as? Bool != false
-                } && (prefs["gap"] as? Double ?? 14) == 14
+                } && (prefs["gap"] as? Double ?? 10) == 10
                 && (prefs["margin"] as? Double ?? prefs["gap"] as? Double ?? 10) == 10
                 && (prefs["dragModifiers"] as? [String] ?? ["control"]) == ["control"],
             "requires default drag, island, snap, gap and Command-Tab settings")
@@ -406,7 +406,7 @@ func observe(folder: URL) throws {
         x: main.visibleFrame.minX, y: main.frame.maxY - main.visibleFrame.maxY, width: main.visibleFrame.width,
         height: main.visibleFrame.height)
     let left = CGRect(
-        x: area.minX + 10, y: area.minY + 10, width: floor(area.width / 2) - 17, height: area.height - 20)
+        x: area.minX + 10, y: area.minY + 10, width: floor(area.width / 2) - 15, height: area.height - 20)
     try Usage(app).report("snap preview", since: beforePreview)
     try require(overlays().contains { $0.width > 650 && $0.height > 650 }, "edge preview missing")
     let beforeRelease = try Usage(app)
@@ -441,7 +441,7 @@ func observe(folder: URL) throws {
     try require(!app.isTerminated && canvas.frame == original && notes.frame == left, "unexpected release or frame")
     // Test a manually aligned seam. Write only the fixture's own AX window.
     // The system must report the real, visible handle before we click on it.
-    let right = CGRect(x: left.maxX + 14, y: left.minY, width: area.maxX - left.maxX - 24, height: left.height)
+    let right = CGRect(x: left.maxX + 10, y: left.minY, width: area.maxX - left.maxX - 20, height: left.height)
     var size = right.size
     var position = right.origin
     try require(!canvas.app.isTerminated && !IsSecureEventInputEnabled(), "canvas unavailable")
@@ -454,7 +454,7 @@ func observe(folder: URL) throws {
     try awaitState("adjacent fixtures") {
         canvas.frame == right && canvas.serverFrame == right && notes.serverFrame == left
     }
-    let joint = CGPoint(x: left.maxX + 7, y: floor(left.midY))
+    let joint = CGPoint(x: left.maxX + 5, y: floor(left.midY))
     let away = CGPoint(x: left.midX, y: left.midY)
     func gripPresent() -> Bool {
         let local = NSPoint(x: joint.x, y: main.frame.maxY - joint.y)
