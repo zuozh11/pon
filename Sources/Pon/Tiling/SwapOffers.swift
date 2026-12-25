@@ -9,11 +9,11 @@ final class SwapOffers {
 
         init?(zone: CGRect, pointer: CGPoint, source: CGRect) {
             let distance = zone.swapDistance(to: pointer)
-            guard distance < 120 else { return nil }
+            guard distance < 180 else { return nil }
             let canvas = zone.swapCanvas
             let overlap = canvas.intersection(source)
             guard !overlap.isNull else { return nil }
-            let t = min(1, (120 - distance) / 80)
+            let t = min(1, (180 - distance) / 120)
             opacity = t * t * (3 - 2 * t)
             // The badge layer uses a bottom-left origin, unlike the drag coordinates.
             covered = CGRect(
