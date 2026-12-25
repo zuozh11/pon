@@ -132,7 +132,7 @@ final class Overlay: NSPanel {
     }
     // Small overlays keep a fixed WindowServer surface. Re-entry cancels
     // the old dismissal and picks up the currently visible opacity.
-    func pop(_ rect: CGRect, offset: CGPoint = .zero) {
+    func pop(_ rect: CGRect, below source: CGWindowID) {
         guard target != rect else { return }
         let layer = contentView?.layer
         let interrupted = isVisible && displayedFrame == flip(rect)
@@ -150,8 +150,8 @@ final class Overlay: NSPanel {
             spring.mass = 1
             spring.stiffness = 540
             spring.damping = 35
-            let dx = offset.x + (0.5 - layer.anchorPoint.x) * layer.bounds.width * 0.015
-            let dy = offset.y + (0.5 - layer.anchorPoint.y) * layer.bounds.height * 0.015
+            let dx = (0.5 - layer.anchorPoint.x) * layer.bounds.width * 0.015
+            let dy = (0.5 - layer.anchorPoint.y) * layer.bounds.height * 0.015
             let start = CATransform3DScale(CATransform3DMakeTranslation(dx, dy, 0), 0.985, 0.985, 1)
             spring.fromValue = NSValue(caTransform3D: visible?.transform ?? start)
             spring.toValue = NSValue(caTransform3D: CATransform3DIdentity)
@@ -164,7 +164,9 @@ final class Overlay: NSPanel {
             fade.duration = 0.09
             layer.add(fade, forKey: "visibility")
         }
-        if !isVisible { orderFrontRegardless() }
+        // Let WindowServer occlude the badge as the source moves, without
+        // changing the hit area of an already revealed destination.
+        if !isVisible { order(.below, relativeTo: Int(source)) }
     }
 
     func dismissPop(exchange: Bool = false) {
@@ -554,11 +556,11 @@ final class HUD {
             } else {
                 let badge = ExchangeBadge(
                     size: box.zone.swapCanvas.size, source: icon(source), destination: icon(key))
-                panel = Overlay(badge, level: NSWindow.Level.floating.rawValue + 1)
+                panel = Overlay(badge, level: NSWindow.Level.normal.rawValue)
                 invitations[key] = panel
             }
             panel.animateChanges = options.animate
-            panel.pop(box.zone.swapCanvas)
+            panel.pop(box.zone.swapCanvas, below: source.number)
         }
         visibleCount = boxes.count
         if highlighted != target, let highlighted {
