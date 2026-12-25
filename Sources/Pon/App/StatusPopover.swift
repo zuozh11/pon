@@ -5,6 +5,7 @@ import AppKit
 func confirmPonQuit() {
     guard NSApp.modalWindow == nil else { return }
     let alert = NSAlert()
+    alert.icon = UI.aboutIcon
     alert.messageText = L10n.text("app.menu.quit.confirm", L10n.brand)
     alert.informativeText = L10n.text("app.menu.quit.detail", L10n.brand)
     alert.addButton(withTitle: L10n.text("app.menu.quit", L10n.brand))
@@ -103,6 +104,9 @@ final class StatusController: NSObject, NSMenuDelegate {
             entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             return entry
         }
+        if #available(macOS 14, *) {
+            menu.addItem(.sectionHeader(title: L10n.brand))
+        }
         if hasUpdate {
             add(L10n.text("app.menu.update", L10n.brand), "arrow.down.circle", #selector(update))
             menu.addItem(.separator())
@@ -115,7 +119,7 @@ final class StatusController: NSObject, NSMenuDelegate {
             let multipleDisplays = NSScreen.screens.count > 1
             let shortcuts = settings.options.activeHotkeys
             for action in Action.tools where action != .nextDisplay || multipleDisplays {
-                if action == .undo { menu.addItem(.separator()) }
+                if action == .pair || action == .undo { menu.addItem(.separator()) }
                 let entry = add(action.title, action.icon, #selector(performCommand(_:)))
                 // This status menu is rebuilt on opening. EventHub owns global shortcut handling.
                 if let shortcut = shortcuts[action.rawValue], let key = shortcut.menuKeyEquivalent {
@@ -155,6 +159,9 @@ private final class Toast {
     private lazy var panel: Overlay = {
         let view = NSView()
         PanelMaterial.install(in: view, radius: 20)
+        let mark = NSImageView(frame: CGRect(x: 9, y: 8, width: 24, height: 24))
+        mark.image = UI.smallIcon
+        view.addSubview(mark)
         label.font = .systemFont(ofSize: 13, weight: .medium)
         label.alignment = .center
         label.lineBreakMode = .byTruncatingTail
@@ -169,8 +176,8 @@ private final class Toast {
         let rect = screen.visibleFrame
         label.stringValue = text
         label.sizeToFit()
-        let width = min(430, label.frame.width + 38)
-        label.frame = NSRect(x: 12, y: 11, width: width - 24, height: 18)
+        let width = min(430, label.frame.width + 58)
+        label.frame = NSRect(x: 39, y: 11, width: width - 56, height: 18)
         panel.setFrame(
             CGRect(x: (rect.midX - width / 2).rounded(), y: rect.minY + 62, width: width, height: 40), display: true
         )

@@ -75,8 +75,9 @@ final class LiveGrip {
     }
 
     private static let normalColor = NSColor(white: 241.0 / 255, alpha: 1).cgColor
-    private static let pressedColor = NSColor(white: 250.0 / 255, alpha: 1).cgColor
+    private static let pressedColor = NSColor.ponYellow.cgColor
     private let bar = CALayer()
+    private let core = CALayer()
     private var state = State.hidden
     var hoverInkChanged: ((GripFootprint?) -> Void)?
     private var transition: Timer?
@@ -97,7 +98,10 @@ final class LiveGrip {
         bar.borderWidth = 0.5
         bar.borderColor = NSColor.black.withAlphaComponent(0.18).cgColor
         bar.shadowColor = NSColor.black.cgColor
-        bar.shadowOpacity = 0.24
+        bar.shadowOpacity = 0.32
+        core.cornerRadius = 0.75
+        core.backgroundColor = NSColor.black.withAlphaComponent(0.42).cgColor
+        bar.addSublayer(core)
         bar.shadowRadius = 4
         bar.shadowOffset = .zero
         view.layer?.addSublayer(bar)
@@ -288,7 +292,12 @@ final class LiveGrip {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        if frameChanged { bar.frame = frame }
+        if frameChanged {
+            bar.frame = frame
+            core.bounds = CGRect(
+                origin: .zero, size: vertical ? CGSize(width: 1.5, height: 16) : CGSize(width: 16, height: 1.5))
+            core.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        }
         if colorChanged { bar.backgroundColor = color }
         if bar.shadowPath?.boundingBoxOfPath.size != size {
             bar.shadowPath = CGPath(roundedRect: bar.bounds, cornerWidth: 2.5, cornerHeight: 2.5, transform: nil)

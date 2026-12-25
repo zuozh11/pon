@@ -182,9 +182,7 @@ struct SetupArtwork: View, Animatable {
             preview(.gallery, reveal: progress(0.22, 0.91))
         }
         .padding(14)
-        .background(Color(white: 0.08).opacity(0.85), in: RoundedRectangle(cornerRadius: 21))
-        .overlay(RoundedRectangle(cornerRadius: 21).strokeBorder(.white.opacity(0.25)))
-        .shadow(color: .black.opacity(0.28), radius: 14, y: 8)
+        .ponGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private func preview(_ kind: MiniWindow.Kind, reveal: Double) -> some View {
@@ -235,11 +233,12 @@ struct SetupArtwork: View, Animatable {
             MiniWindow(kind: .gallery, night: night)
                 .frame(width: 200, height: 156)
                 .position(x: 333, y: 101)
-            RoundedRectangle(cornerRadius: 11)
-                .fill(UI.gold.opacity(0.23))
-                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(UI.gold, lineWidth: 2))
-                .frame(width: 200, height: 156).scaleEffect(0.9 + 0.1 * hint)
-                .opacity(hint).position(x: 123, y: 101)
+            StudioLanding(
+                target: CGRect(x: 0, y: 0, width: 200, height: 156),
+                area: CGRect(x: 0, y: 0, width: 400, height: 156)
+            )
+            .frame(width: 200, height: 156).scaleEffect(0.9 + 0.1 * hint)
+            .opacity(hint).position(x: 123, y: 101)
             MiniWindow(kind: .writing, night: night)
                 .frame(width: 192 + 8 * snap, height: 131 + 25 * snap)
                 .position(x: x + 115 * snap, y: y)

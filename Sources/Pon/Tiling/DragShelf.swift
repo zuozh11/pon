@@ -88,7 +88,7 @@ struct DragShelf: Equatable {
     private let title = CATextLayer()
 
     init() {
-        layer.cornerRadius = 15
+        layer.cornerRadius = 41
         layer.borderWidth = 1
         icon.bounds = CGRect(x: 0, y: 0, width: 22, height: 22)
         icon.contentsGravity = .resizeAspect
@@ -107,10 +107,10 @@ struct DragShelf: Equatable {
             selected
             ? NSColor(white: 0.08, alpha: 0.91) : NSColor.white.withAlphaComponent(shelf.canUndo ? 0.94 : 0.42)
         layer.frame = shelf.localUndo
-        layer.backgroundColor = (selected ? NSColor.ponYellow : NSColor.white.withAlphaComponent(0.045)).cgColor
-        layer.borderColor = NSColor.white.withAlphaComponent(selected ? 0.58 : 0.07).cgColor
-        icon.position = CGPoint(x: layer.bounds.midX, y: 29)
-        title.position = CGPoint(x: layer.bounds.midX, y: 57)
+        layer.backgroundColor = (selected ? NSColor.ponYellow : NSColor.white.withAlphaComponent(0.10)).cgColor
+        layer.borderColor = NSColor.white.withAlphaComponent(selected ? 0.58 : 0.18).cgColor
+        icon.position = CGPoint(x: layer.bounds.midX, y: 30)
+        title.position = CGPoint(x: layer.bounds.midX, y: 56)
         title.foregroundColor = foreground.cgColor
         title.contentsScale = scale
         let config = NSImage.SymbolConfiguration(pointSize: 19, weight: .semibold)

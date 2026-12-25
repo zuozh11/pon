@@ -234,7 +234,7 @@ enum MissionMarks {
     static let selectionColor = NSColor(srgbRed: 0.10, green: 0.48, blue: 0.96, alpha: 0.20)
 
     static let tabKey = NSImage(size: CGSize(width: 60, height: 30), flipped: true) { rect in
-        let face = NSBezierPath(roundedRect: rect.insetBy(dx: 2, dy: 2), xRadius: 7, yRadius: 7)
+        let face = NSBezierPath(roundedRect: rect.insetBy(dx: 2, dy: 2), xRadius: 11, yRadius: 11)
         NSColor.ponYellow.setFill()
         face.fill()
         NSColor.black.withAlphaComponent(0.28).setStroke()
@@ -470,7 +470,8 @@ private final class OverviewPanel: NSPanel {
 private final class MarkView: NSView {
     override var isFlipped: Bool { true }
     static let font = NSFont.systemFont(ofSize: 13, weight: .medium)
-    private static let graphite = NSColor(white: 0.14, alpha: 1)
+    private lazy var caption = NSTextField(labelWithString: "")
+    private lazy var appIcon = NSImageView()
     private(set) var mark: Mark?
 
     // Filling a Retina-sized selection in draw(_:) can stall the first
@@ -488,6 +489,8 @@ private final class MarkView: NSView {
         switch mark?.art {
         case .selection(let covers):
             layer.backgroundColor = MissionMarks.selectionColor.cgColor
+            layer.borderColor = NSColor.systemBlue.withAlphaComponent(0.9).cgColor
+            layer.borderWidth = 2.5
             cuts = covers
         case .wallpaper(let image, let crop, _, let covers):
             if (layer.contents as AnyObject?) !== image { layer.contents = image }
@@ -540,8 +543,35 @@ private final class MarkView: NSView {
         if case .hint(let view) = next.art, view.superview !== self {
             subviews = [view]
         }
+        let fresh = mark == nil
         mark = next
         if frame != next.frame { frame = next.frame }
+        // A slot has one role for its lifetime. Moving a caption reuses its glass.
+        switch next.art {
+        case .caption(let icon, let text):
+            if fresh {
+                PanelMaterial.install(in: self, radius: 16, legacy: .popover)
+                caption.font = Self.font
+                caption.lineBreakMode = .byTruncatingTail
+                addSubview(appIcon)
+                addSubview(caption)
+            }
+            appIcon.image = icon
+            appIcon.frame = CGRect(x: 5, y: 3, width: 26, height: 26)
+            caption.stringValue = text
+            let x: CGFloat = icon == nil ? 11 : 33
+            caption.frame = CGRect(x: x, y: 7, width: max(1, bounds.width - x - 10), height: 19)
+        case .cross where fresh:
+            let disk = PanelMaterial.background(radius: 11, legacy: .popover)
+            disk.frame = bounds.insetBy(dx: 5, dy: 5)
+            addSubview(disk)
+            let glyph = NSImageView(frame: bounds.insetBy(dx: 10, dy: 10))
+            glyph.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 10, weight: .bold))
+            glyph.contentTintColor = .labelColor
+            addSubview(glyph)
+        default: break
+        }
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -557,39 +587,12 @@ private final class MarkView: NSView {
             MissionMarks.selectionColor.setFill()
             rounded(bounds, 8).fill()
             for cut in cuts { context.clear(cut) }
-        case .caption(let icon, let text):
-            Self.graphite.setFill()
-            rounded(bounds, 16).fill()
-            if let icon { drawIcon(icon, in: CGRect(x: 4, y: 2, width: 28, height: 28)) }
-            let start: CGFloat = icon == nil ? 13 : 35
-            let style = NSMutableParagraphStyle()
-            style.lineBreakMode = .byTruncatingTail
-            let rect = CGRect(x: start, y: 8, width: bounds.width - start - 13, height: 17)
-            (text as NSString).draw(
-                in: rect,
-                withAttributes: [
-                    .font: Self.font, .foregroundColor: NSColor.white, .paragraphStyle: style,
-                ])
+        case .caption, .cross: break
         case .badge(let image):
             context.setShadow(
                 offset: CGSize(width: 0, height: -1), blur: 3,
                 color: NSColor.black.withAlphaComponent(0.25).cgColor)
             drawIcon(image, in: bounds.insetBy(dx: 5, dy: 5))
-        case .cross:
-            context.saveGState()
-            context.setShadow(offset: CGSize(width: 0, height: -0.5), blur: 2.5, color: NSColor.black.cgColor)
-            Self.graphite.setFill()
-            NSBezierPath(ovalIn: bounds.insetBy(dx: 5.5, dy: 5.5)).fill()
-            context.restoreGState()
-            let lines = NSBezierPath()
-            lines.lineWidth = 1.7
-            lines.lineCapStyle = .round
-            lines.move(to: CGPoint(x: 12.4, y: 12.4))
-            lines.line(to: CGPoint(x: 19.6, y: 19.6))
-            lines.move(to: CGPoint(x: 12.4, y: 19.6))
-            lines.line(to: CGPoint(x: 19.6, y: 12.4))
-            NSColor.white.setStroke()
-            lines.stroke()
         }
     }
 

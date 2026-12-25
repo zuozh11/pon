@@ -124,9 +124,15 @@ final class PickerView: NSView {
     // Animate a retained layer tree, with the same point grid as hit testing.
     // During presentation only transforms change. No per-frame island bitmaps.
     var visualSize: CGSize? { didSet { if oldValue != visualSize { needsDisplay = true } } }
+    private final class ShelfInk: NSView {
+        override var isFlipped: Bool { true }
+    }
     private let scene = CALayer()
     private let stage = CALayer()
-    private let backdrop = CAShapeLayer()
+    private let glass = PanelMaterial.background(radius: 28, legacy: .hudWindow)
+    private let handle = CALayer()
+    private let divider = CALayer()
+    private let selectedBar = CALayer()
     private let layouts = CALayer()
     private let groups = Island.layouts.map { _ in CALayer() }
     private let slots = Island.layouts.flatMap { $0 }.map { _ in CAGradientLayer() }
@@ -145,19 +151,33 @@ final class PickerView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.addSublayer(scene)
+        // Glass and the drawings are siblings. The fixed canvas stays click-through
+        // while the shelf expands below the menu bar.
+        glass.appearance = NSAppearance(named: .darkAqua)
+        if #available(macOS 26, *), let effect = glass as? NSGlassEffectView {
+            effect.tintColor = NSColor(white: 0.12, alpha: 0.28)
+        }
+        addSubview(glass)
+        let ink = ShelfInk(frame: bounds)
+        ink.autoresizingMask = [.width, .height]
+        ink.wantsLayer = true
+        ink.layer?.addSublayer(scene)
+        addSubview(ink)
         stage.anchorPoint = .zero
         scene.addSublayer(stage)
-        stage.addSublayer(backdrop)
+        stage.addSublayer(handle)
+        stage.addSublayer(divider)
         stage.addSublayer(layouts)
         stage.addSublayer(actions.layer)
-        backdrop.shadowColor = NSColor.black.cgColor
-        backdrop.shadowOffset = .zero
-        backdrop.shadowRadius = 8
-        backdrop.contentsScale = 2
+        handle.cornerRadius = 1.75
+        handle.backgroundColor = NSColor.white.withAlphaComponent(0.82).cgColor
+        divider.backgroundColor = NSColor.white.withAlphaComponent(0.24).cgColor
+        selectedBar.cornerRadius = 1.5
+        selectedBar.backgroundColor = NSColor.black.withAlphaComponent(0.54).cgColor
         var cursor = 0
         for (index, group) in groups.enumerated() {
-            group.cornerRadius = 10
+            group.cornerRadius = 16
+            group.cornerCurve = .continuous
             group.masksToBounds = true
             group.borderWidth = 1
             layouts.addSublayer(group)
@@ -166,10 +186,12 @@ final class PickerView: NSView {
                 cursor += 1
                 tile.startPoint = .init(x: 0.42, y: 0)
                 tile.endPoint = .init(x: 0.58, y: 1)
-                tile.cornerRadius = 6
+                tile.cornerRadius = 11
+                tile.cornerCurve = .continuous
                 group.addSublayer(tile)
             }
         }
+        layouts.addSublayer(selectedBar)
         flight.contentsScale = 2
         flight.shadowRadius = 3
         flight.shadowOffset = .zero
@@ -212,9 +234,34 @@ final class PickerView: NSView {
             y: sampleMode ? -16 * sy : 0)
         stage.setAffineTransform(.init(scaleX: sx, y: sy))
         let changed = nativeSize != plateSize
-        if changed {
-            plateSize = nativeSize
-            updatePlate(expanded: big)
+        plateSize = nativeSize
+        let plate: CGRect
+        if big, let first = model?.cells.first?.rect {
+            let trailing = shelf?.localUndo.maxX ?? (model?.cells.last?.rect.maxX ?? first.maxX)
+            plate = CGRect(
+                x: first.minX - 16, y: first.minY - 14, width: trailing - first.minX + 32,
+                height: first.height + 28)
+            if let shelf, let end = model?.cells.last?.rect {
+                divider.frame = CGRect(
+                    x: (end.maxX + shelf.localUndo.minX) / 2, y: plate.midY - 27,
+                    width: 1, height: 54)
+            }
+        } else {
+            let depth = min(10, size.height)
+            plate = CGRect(x: 0, y: size.height - depth, width: size.width, height: depth)
+            handle.frame = CGRect(x: plate.midX - 22, y: plate.midY - 1.75, width: 44, height: 3.5)
+        }
+        handle.isHidden = big
+        divider.isHidden = !big || shelf == nil
+        let region = plate.applying(stage.affineTransform()).offsetBy(dx: stage.position.x, dy: stage.position.y)
+        if glass.frame != region {
+            glass.frame = region
+            let radius = min(28 * sx, region.height / 2)
+            if #available(macOS 26, *), let effect = glass as? NSGlassEffectView {
+                effect.cornerRadius = radius
+            } else {
+                glass.layer?.cornerRadius = radius
+            }
         }
         layouts.isHidden = !big
         actions.layer.isHidden = !big || shelf == nil
@@ -229,40 +276,6 @@ final class PickerView: NSView {
         updateLight(model, time: time)
     }
 
-    private func updatePlate(expanded: Bool) {
-        let left: CGFloat = expanded ? 16 : 6
-        let right = plateSize.width - left
-        let bottom = max(1, plateSize.height - (expanded ? 14 : 2))
-        let radius: CGFloat = expanded ? 24 : min(9, bottom / 2)
-        let path = CGMutablePath()
-        let lip = min(bottom / 2, 14)
-        path.move(to: .init(x: left - lip, y: 0))
-        path.addCurve(
-            to: .init(x: left, y: lip), control1: .init(x: left - 3, y: 0), control2: .init(x: left, y: 3))
-        path.addLine(to: .init(x: left, y: bottom - radius))
-        path.addCurve(
-            to: .init(x: left + radius, y: bottom), control1: .init(x: left, y: bottom - 3),
-            control2: .init(x: left + 3, y: bottom))
-        path.addLine(to: .init(x: right - radius, y: bottom))
-        path.addCurve(
-            to: .init(x: right, y: bottom - radius), control1: .init(x: right - 3, y: bottom),
-            control2: .init(x: right, y: bottom - 3))
-        path.addLine(to: .init(x: right, y: lip))
-        path.addCurve(
-            to: .init(x: right + lip, y: 0), control1: .init(x: right, y: 3),
-            control2: .init(x: right + 3, y: 0))
-        path.closeSubpath()
-        backdrop.frame = stage.bounds
-        backdrop.path = path
-        // Keep the notch path and compositor-only resize during the drag.
-        let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-        backdrop.fillColor = NSColor(white: expanded ? 0.055 : 0, alpha: solid || !expanded ? 1 : 0.88).cgColor
-        backdrop.strokeColor = NSColor.white.withAlphaComponent(expanded ? 0.24 : 0).cgColor
-        backdrop.lineWidth = 0.8
-        backdrop.shadowPath = path
-        backdrop.shadowOpacity = sampleMode ? 0 : 0.32
-    }
-
     private func updateGroups(_ model: Island, time: Double, force: Bool) {
         let cells = model.cells
         let warm = NSColor.ponYellow.blended(withFraction: 0.30, of: .white) ?? NSColor.ponYellow
@@ -270,6 +283,7 @@ final class PickerView: NSView {
         let fading = previous.flatMap { time - departed < fadeDuration ? $0 : nil }
         let fade = max(0, 1 - (time - departed) / fadeDuration)
         let relight = force || selection != lastSelection || lastDeparture != fading
+        selectedBar.isHidden = selection == nil
         for (g, group) in groups.enumerated() {
             let range = index..<(index + Island.layouts[g].count)
             let rect = cells[index].rect.union(cells[range.upperBound - 1].rect)
@@ -279,8 +293,8 @@ final class PickerView: NSView {
             group.opacity = Float(1 - pow(1 - t, 3))
             let lit = selection.map { range.contains($0) } ?? false
             if relight {
-                group.backgroundColor = NSColor(white: lit ? 0.22 : 0.13, alpha: 0.85).cgColor
-                group.borderColor = NSColor.white.withAlphaComponent(lit ? 0.38 : 0.26).cgColor
+                group.backgroundColor = NSColor.black.withAlphaComponent(lit ? 0.40 : 0.22).cgColor
+                group.borderColor = NSColor.white.withAlphaComponent(lit ? 0.54 : 0.20).cgColor
             }
             for i in range {
                 let active = selection == i
@@ -289,18 +303,23 @@ final class PickerView: NSView {
                 let arrive = arrival > 0 ? min(1, max(0, (time - arrival + 0.055) / 0.12)) : 1
                 let intensity =
                     active ? 0.72 + 0.28 * arrive : (fading == i ? 0.20 * fade : 0)
-                let pad = active ? 1.05 - 0.62 * sin(.pi * arrive) : 1.05
+                let pad = active ? 1.6 - 0.75 * sin(.pi * arrive) : 2
                 let relative = cells[i].rect.offsetBy(dx: -rect.minX, dy: -rect.minY)
-                tile.frame = relative.insetBy(dx: pad, dy: pad).intersection(group.bounds.insetBy(dx: 2, dy: 2))
-                let base = NSColor(white: active ? 0.47 : (lit ? 0.34 : 0.27), alpha: 1)
-                let bottom = NSColor(white: active ? 0.29 : (lit ? 0.205 : 0.16), alpha: 1)
+                tile.frame = relative.insetBy(dx: pad, dy: pad).intersection(group.bounds.insetBy(dx: 4, dy: 4))
+                if active {
+                    let cell = tile.frame.offsetBy(dx: group.frame.minX, dy: group.frame.minY)
+                    selectedBar.frame = CGRect(x: cell.midX - 8, y: cell.minY + 6, width: 16, height: 3)
+                    selectedBar.opacity = group.opacity
+                }
+                let base = NSColor.white.withAlphaComponent(lit ? 0.38 : 0.28)
+                let bottom = NSColor.white.withAlphaComponent(lit ? 0.20 : 0.12)
                 let start = intensity > 0 ? base.blended(withFraction: intensity, of: warm) ?? warm : base
                 let end =
                     intensity > 0
                     ? bottom.blended(withFraction: intensity, of: NSColor.ponYellow) ?? NSColor.ponYellow : bottom
                 tile.colors = [start.cgColor, end.cgColor]
-                tile.borderWidth = active ? 1.65 : 0.9
-                tile.borderColor = NSColor.white.withAlphaComponent(active ? 0.78 : 0.08).cgColor
+                tile.borderWidth = active ? 1 : 0.65
+                tile.borderColor = NSColor.white.withAlphaComponent(active ? 0.76 : 0.24).cgColor
             }
             index = range.upperBound
         }

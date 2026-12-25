@@ -3,10 +3,10 @@ import PonLayout
 import QuartzCore
 
 /// Keep the full drop zone and a transparent margin for the two icon arcs.
-/// The small gradient plate never samples the windows behind the badge.
+/// Only the inner capsule uses glass. The icons can travel outside it.
 @MainActor
 final class ExchangeBadge: NSView {
-    private let plate = CAGradientLayer()
+    private let plate = CALayer()
     private let wash = CALayer()
     private let arrow = CAShapeLayer()
     private let icons = [CALayer(), CALayer()]
@@ -21,23 +21,17 @@ final class ExchangeBadge: NSView {
         wantsLayer = true
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency || contrast
-        plate.frame = bounds.exchangeCapsule
+        let glass = PanelMaterial.background(radius: bounds.exchangeCapsule.height / 2, legacy: .hudWindow)
+        glass.frame = bounds.exchangeCapsule
+        glass.appearance = NSAppearance(named: .darkAqua)
+        addSubview(glass)
+        let ink = NSView(frame: bounds)
+        ink.wantsLayer = true
+        addSubview(ink)
+        plate.backgroundColor = NSColor.black.withAlphaComponent(0.28).cgColor
+        plate.frame = glass.frame
         plate.cornerRadius = plate.bounds.height / 2
-        plate.colors = [
-            NSColor(white: 0.20, alpha: solid ? 1 : 0.83).cgColor,
-            NSColor(white: 0.08, alpha: solid ? 1 : 0.87).cgColor,
-        ]
-        plate.shadowColor = NSColor.black.cgColor
-        plate.borderWidth = contrast ? 1.5 : 0.75
-        plate.borderColor = NSColor.white.withAlphaComponent(contrast ? 0.8 : 0.32).cgColor
-        plate.shadowOpacity = 0.18
-        plate.shadowOffset = CGSize(width: 0, height: -2 * scale)
-        plate.shadowRadius = 5 * scale
-        plate.shadowPath = CGPath(
-            roundedRect: plate.bounds, cornerWidth: plate.cornerRadius,
-            cornerHeight: plate.cornerRadius, transform: nil)
-        layer?.addSublayer(plate)
+        ink.layer?.addSublayer(plate)
         wash.frame = plate.bounds
         wash.cornerRadius = plate.cornerRadius
         wash.backgroundColor = NSColor.ponYellow.cgColor
@@ -59,12 +53,12 @@ final class ExchangeBadge: NSView {
         arrow.lineJoin = .round
         arrow.lineWidth = max(1, (contrast ? 2.1 : 1.6) * scale)
         arrow.contentsScale = 2
-        layer?.addSublayer(arrow)
+        ink.layer?.addSublayer(arrow)
         for (icon, image) in zip(icons, [source, destination]) {
             icon.bounds = CGRect(x: 0, y: 0, width: 38 * scale, height: 38 * scale)
             icon.contentsGravity = .resizeAspect
             icon.contents = image
-            layer?.addSublayer(icon)
+            ink.layer?.addSublayer(icon)
         }
         setAccessibilityLabel(L10n.text("app.preview.swapHere"))
         update(animated: false)
@@ -73,16 +67,20 @@ final class ExchangeBadge: NSView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     func highlight(_ value: Bool, armed: Bool = true, animated: @autoclosure () -> Bool) {
-        if ready != (value && armed) {
+        let readinessChanged = ready != (value && armed)
+        if readinessChanged {
             ready = value && armed
             setAccessibilityLabel(ready ? L10n.text("app.preview.swap") : L10n.text("app.preview.swapHere"))
         }
-        guard active != value else { return }
+        guard active != value || readinessChanged else { return }
+        let moveIcons = active != value
         active = value
-        update(animated: animated() && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        update(
+            animated: animated() && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, moveIcons: moveIcons
+        )
     }
 
-    private func update(animated: Bool) {
+    private func update(animated: Bool, moveIcons: Bool = true) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
@@ -98,15 +96,16 @@ final class ExchangeBadge: NSView {
             transition.timingFunction = CAMediaTimingFunction(name: .easeOut)
             item.add(transition, forKey: key)
         }
-        change(wash, "opacity", to: active ? 0.16 : 0.0)
+        change(wash, "opacity", to: ready ? 1.0 : active ? 0.16 : 0.0)
         change(
             plate, "borderColor",
             to: (active ? NSColor.ponYellow : NSColor.white.withAlphaComponent(contrast ? 0.64 : 0.28)).cgColor)
         change(plate, "borderWidth", to: max(0.75, (active ? 1.65 : 0.85) * scale))
         change(
             arrow, "strokeColor",
-            to: (active ? NSColor.ponYellow.blended(withFraction: 0.24, of: .white) ?? NSColor.ponYellow : .white)
-                .cgColor)
+            to: (ready ? NSColor.black : active ? .ponYellow : .white).cgColor)
+        // Reaching the dwell threshold changes the ink, never restarts an icon flight.
+        guard moveIcons else { return }
         let opacity = arrow.presentation()?.opacity ?? arrow.opacity
         arrow.removeAnimation(forKey: "passing")
         let radius = 43 * scale

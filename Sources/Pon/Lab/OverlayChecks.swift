@@ -7,6 +7,7 @@
         /// to our purpose-built fixture bundles. Never capture an entire display.
         func verifyOverlays(_ first: Window, _ second: Window, root: URL) async throws {
             guard let a = first.target, let b = second.target else { return check(false, "missing fixture IDs") }
+            settings.options.grid = true
             let folder = root.appendingPathComponent("overlays")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let left = Tile.left.frame(area)
@@ -45,7 +46,23 @@
                 let outward = CGRect(
                     x: start.minX - 37, y: start.minY - 45, width: start.width + 37, height: start.height + 45)
                 let accepted = !send(.leftMouseDown, corner)
-                send(.leftMouseDragged, expanded)
+                // A direct event has no tap proxy to deliver the native down.
+                // Check the handoff here, as in mouseChecks. The system-input
+                // fixture exercises the actual AppKit resize.
+                var nativeDown: CGPoint?
+                let forwarded = send(.leftMouseDragged, expanded) { event in
+                    if event.type == .leftMouseDown && !event.flags.contains(.maskControl) {
+                        nativeDown = event.location
+                    }
+                }
+                if trials == 1, let nativeDown {
+                    let released = send(.leftMouseUp, expanded)
+                    check(
+                        accepted && forwarded && released && start.contains(nativeDown)
+                            && nativeDown.x <= start.minX + 6 && nativeDown.y <= start.minY + 6,
+                        "top-left resize handed to native grip")
+                    continue
+                }
                 let firstLeg = await within(125) { first.frame == outward }
                 if !firstLeg {
                     print("first resize leg", String(describing: first.frame), String(describing: a.currentFrame))
@@ -97,14 +114,18 @@
             let edge = CGPoint(x: full.minX + 1, y: full.midY)
             send(.leftMouseDown, center)
             send(.leftMouseDragged, edge)
-            await pause(412)
+            // Simulated presses have no physical button state. Check after
+            // the 220 ms dwell but before lost-release recovery.
+            await pause(265)
             try await save("edge") { $0 === self.hub.tiling.hud.preview && $0.ignoresMouseEvents }
             check(
                 SystemWindow.frontmost() == a && second.frame == other,
                 "edge preview did not activate another window")
             _ = hub.drag.escape()
             send(.leftMouseUp, edge)
-            _ = await within { first.frame == start && a.currentFrame == start }
+            check(
+                await within { first.frame == start && a.currentFrame == start },
+                "edge cancellation restores fixture")
             await pause(180)
             send(.leftMouseDown, center)
             send(.leftMouseDragged, point)
@@ -153,7 +174,7 @@
             CGWarpMouseCursorPosition(left.center)
             send(.leftMouseDown, left.center)
             send(.leftMouseDragged, right.center)
-            await pause(575)
+            await pause(285)
             try await save("swap") {
                 $0.ignoresMouseEvents && $0.contentView is ExchangeBadge
             }

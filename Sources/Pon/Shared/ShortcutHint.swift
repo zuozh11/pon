@@ -34,20 +34,22 @@ final class ShortcutHint: NSView {
         for (key, action) in parts {
             let cap = NSTextField(labelWithString: key)
             cap.font = .systemFont(ofSize: key == "↩" ? 13 : 11.5, weight: .semibold)
-            cap.textColor = ink
+            cap.textColor = key == "Tab" ? .black : ink
             cap.alignment = .center
             cap.sizeToFit()
             let width = max(22, ceil(cap.frame.width) + 6)
             let plate = NSView(frame: .init(x: x, y: 5, width: width, height: 18))
             plate.wantsLayer = true
-            plate.layer?.cornerRadius = 4.5
-            plate.layer?.backgroundColor = NSColor(white: dark ? 1 : 0, alpha: dark ? 0.13 : 0.075).cgColor
+            plate.layer?.cornerRadius = 6
+            plate.layer?.backgroundColor =
+                key == "Tab"
+                ? NSColor.ponYellow.cgColor : NSColor(white: dark ? 1 : 0, alpha: dark ? 0.16 : 0.08).cgColor
             plate.layer?.borderColor = NSColor(white: dark ? 1 : 0, alpha: 0.16).cgColor
             plate.layer?.borderWidth = 0.5
             cap.frame = CGRect(x: 0, y: floor((18 - cap.frame.height) / 2), width: width, height: cap.frame.height)
             plate.addSubview(cap)
             addSubview(plate)
-            x += width + 3
+            x += width + 5
             let label = NSTextField(labelWithString: action)
             label.font = .systemFont(ofSize: 12, weight: .medium)
             label.textColor = ink

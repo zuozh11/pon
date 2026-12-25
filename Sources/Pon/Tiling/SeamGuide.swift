@@ -103,7 +103,10 @@ final class SeamGuide {
         CATransaction.setDisableActions(true)
         for (surface, frame) in zip(destinations, seam.frames) {
             let local = layout.local(frame)
-            if surface.frame != local { surface.frame = local }
+            if surface.frame != local {
+                surface.frame = local
+                surface.showMap(frame, in: layout.canvas, center: surface.bounds.center)
+            }
         }
         if !panel.isVisible, animated {
             let fade = CABasicAnimation(keyPath: "opacity")

@@ -34,7 +34,13 @@ private final class Card: NSButton {
     private let caption = NSTextField(labelWithString: "")
     private var hasPreview = false
     private var hovered = false
-    var focused = false { didSet { if oldValue != focused { needsDisplay = true } } }
+    var focused = false { didSet { if oldValue != focused { updateFocus() } } }
+    override var isEnabled: Bool { didSet { updateFocus() } }
+
+    private func updateFocus() {
+        caption.textColor = isEnabled && focused ? .black : .labelColor
+        needsDisplay = true
+    }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     // The label and preview are visual content. The entire tile is one button.
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -44,9 +50,11 @@ private final class Card: NSButton {
         let focusRing = isEnabled && focused
         let hover = isEnabled && hovered
         let inset: CGFloat = focusRing ? 1.5 : 1
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: 16, yRadius: 16)
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: 22, yRadius: 22)
         if focusRing {
-            NSColor.ponYellow.withAlphaComponent(0.19).setFill()
+            NSColor.ponYellow.setFill()
+            NSBezierPath(roundedRect: caption.frame.insetBy(dx: 0, dy: -3), xRadius: 12, yRadius: 12).fill()
+            NSColor.ponYellow.withAlphaComponent(0.12).setFill()
         } else {
             let opacity: CGFloat = isEnabled && isHighlighted ? 0.15 : (hover ? 0.10 : 0.045)
             NSColor.labelColor.withAlphaComponent(opacity).setFill()
@@ -56,8 +64,9 @@ private final class Card: NSButton {
             NSColor.ponYellow.setStroke()
             path.lineWidth = 3
         } else {
-            (hover ? NSColor.tertiaryLabelColor : NSColor.separatorColor).setStroke()
-            path.lineWidth = hover ? 1 : 0.5
+            guard hover || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast else { return }
+            NSColor.secondaryLabelColor.setStroke()
+            path.lineWidth = 1
         }
         path.stroke()
     }
@@ -66,7 +75,7 @@ private final class Card: NSButton {
         title = ""
         setAccessibilityLabel(name)
         caption.stringValue = name
-        caption.font = .systemFont(ofSize: 14, weight: .medium)
+        caption.font = .systemFont(ofSize: 13, weight: .semibold)
         caption.textColor = .labelColor
         caption.alignment = .center
         caption.lineBreakMode = .byTruncatingTail
@@ -77,6 +86,7 @@ private final class Card: NSButton {
     }
     func identify(_ label: String) {
         caption.stringValue = label
+        needsLayout = true
         caption.lineBreakMode = .byTruncatingMiddle
         toolTip = label
         setAccessibilityLabel(label)
@@ -88,7 +98,9 @@ private final class Card: NSButton {
     }
     override func layout() {
         super.layout()
-        caption.frame = CGRect(x: 6, y: 12, width: max(1, bounds.width - 12), height: 20)
+        let width = min(max(1, bounds.width - 20), ceil(caption.intrinsicContentSize.width) + 24)
+        caption.frame = CGRect(x: floor((bounds.width - width) / 2), y: 12, width: width, height: 18)
+        if focused { needsDisplay = true }
         if hasPreview {
             picture.frame = CGRect(
                 x: 12, y: 40, width: max(1, bounds.width - 24), height: max(1, bounds.height - 52))

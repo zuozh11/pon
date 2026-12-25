@@ -31,6 +31,44 @@ struct StudioViewport {
     }
 }
 
+struct StudioLanding: View {
+    let target: CGRect
+    let area: CGRect
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        shape.fill(
+            LinearGradient(
+                colors: [
+                    .white.opacity(0.34), UI.gold.opacity(0.12), UI.gold.opacity(0.045), .white.opacity(0.22),
+                ],
+                startPoint: .topLeading, endPoint: .bottomTrailing)
+        )
+        .background(Color.clear.ponGlass(in: shape).opacity(0.4))
+        .overlay(shape.strokeBorder(UI.gold, lineWidth: 2))
+        .overlay(shape.inset(by: 2).strokeBorder(.white.opacity(0.85), lineWidth: 0.75))
+        .overlay {
+            if target.width >= 66, target.height >= 56 {
+                Map(target: target, area: area)
+                    .frame(width: 76, height: 54).scaleEffect(0.63)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private struct Map: NSViewRepresentable {
+        let target: CGRect
+        let area: CGRect
+        func makeNSView(context: Context) -> LandingMap { LandingMap() }
+        func updateNSView(_ view: LandingMap, context: Context) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            view.show(target, in: area)
+            CATransaction.commit()
+        }
+    }
+}
+
 struct StudioArtwork: View {
     let pane: Pane
     let scene: StudioScene
@@ -47,7 +85,7 @@ struct StudioArtwork: View {
             PonLandscape(night: scheme == .dark)
             if pane == .mission { Color.black.opacity(0.19 * scene.overview) }
             if let pending = scene.pending {
-                RoundedRectangle(cornerRadius: 10).fill(.black.opacity(0.28))
+                Color.clear.ponGlass(in: RoundedRectangle(cornerRadius: 16))
                     .box(pending.frame(StudioScene.screen, gap: options.spacing).applying(vertical))
             }
             ForEach(scene.windows) { item in
@@ -59,9 +97,7 @@ struct StudioArtwork: View {
                 grid(item.frame.applying(vertical))
             }
             if let preview = scene.preview {
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(UI.gold.opacity(0.24))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(UI.gold, lineWidth: 2))
+                StudioLanding(target: preview, area: StudioScene.screen)
                     .box(preview.applying(vertical))
             }
             if let shelf = scene.shelf {
@@ -80,9 +116,10 @@ struct StudioArtwork: View {
                     StudioBurst(elapsed: elapsed).position(handle.applying(vertical))
                 } else {
                     let pressed = grabbing || (scene.pressed && (!scene.floatingPair || scene.pointer == handle))
-                    Capsule().fill(Color(white: 241.0 / 255))
-                        .frame(width: pressed ? 6 : 5, height: pressed ? 59 : 50)
-                        .shadow(color: .black.opacity(0.9), radius: 2)
+                    Capsule().fill(pressed ? UI.gold : Color(white: 241.0 / 255))
+                        .frame(width: 5, height: pressed ? 62 : 50)
+                        .overlay(Capsule().fill(.black.opacity(0.42)).frame(width: 1.5, height: 16))
+                        .shadow(color: .black.opacity(0.45), radius: 2)
                         .position(handle.applying(vertical))
                 }
             } else if options.divider, options.animate, !reduced, let center = scene.smokeCenter,
@@ -130,9 +167,9 @@ struct StudioArtwork: View {
                         Text(item.id.name).font(.system(size: 13, weight: .semibold))
                     }
                     .fixedSize()
-                    .foregroundStyle(hovered ? UI.onGold : Color.white)
+                    .foregroundStyle(hovered ? UI.onGold : Color.primary)
                     .padding(.horizontal, 8).frame(height: 25)
-                    .background(hovered ? UI.gold : Color.black.opacity(0.84), in: Capsule())
+                    .ponGlass(in: Capsule(), gold: hovered)
                     .position(x: item.frame.midX, y: item.frame.maxY)
                 }
                 if marks {
@@ -152,9 +189,9 @@ struct StudioArtwork: View {
         if caption {
             HStack(spacing: 5) {
                 if options.appIcons { badge(item.id, 17) }
-                Text(item.id.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                Text(item.id.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.primary)
             }
-            .padding(.horizontal, 10).frame(height: 26).background(.black.opacity(0.9), in: Capsule())
+            .padding(.horizontal, 10).frame(height: 26).ponGlass(in: Capsule())
             .position(x: rect.midX, y: rect.maxY)
         } else if options.appIcons {
             badge(item.id, 27).position(x: rect.midX, y: rect.maxY - 4)
@@ -181,13 +218,14 @@ struct StudioArtwork: View {
                 let selected = zone == scene.zone
                 let frame = zone.region(in: rect, center: options.centerFraction)
                 if selected || options.grid {
-                    Rectangle()
-                        .fill(selected ? UI.gold.opacity(0.36) : .black.opacity(0.04))
+                    let cell = RoundedRectangle(cornerRadius: selected ? 8 : 0, style: .continuous)
+                    cell.fill(selected ? UI.gold.opacity(0.12) : .white.opacity(0.045))
                         .overlay(
-                            Rectangle().strokeBorder(
+                            cell.strokeBorder(
                                 selected ? UI.gold : .primary.opacity(0.18),
                                 lineWidth: selected ? 2 : 0.5)
                         )
+                        .padding(selected ? 2 : 0)
                         .box(frame)
                 }
             }

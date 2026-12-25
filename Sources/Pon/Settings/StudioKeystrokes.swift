@@ -16,22 +16,16 @@ struct StudioKeystrokes: View {
             // Inserting animated keycaps while the enclosing scroll view relayouts
             // can restart AppKit's drag-region calculation in the same display cycle.
             ForEach(keys, id: \.self) { key in
-                let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+                let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
                 Text(verbatim: key)
                     .font(.system(size: key.count == 1 ? 17 : 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .padding(.horizontal, 9)
                     .frame(minWidth: 32, minHeight: 30)
-                    .background(
-                        LinearGradient(
-                            colors: [Color(white: 0.20), Color(white: 0.07)],
-                            startPoint: .top, endPoint: .bottom), in: shape
-                    )
-                    .overlay(shape.strokeBorder(.white.opacity(0.32), lineWidth: 0.75))
-                    .shadow(color: .black.opacity(0.50), radius: 0, y: 1.5)
-                    .shadow(color: .black.opacity(0.32), radius: 4, y: 2)
+                    .ponGlass(in: shape)
             }
         }
+        .ponGlassGroup()
         .padding(.bottom, 10)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

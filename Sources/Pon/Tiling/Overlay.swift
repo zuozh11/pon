@@ -190,7 +190,7 @@ final class Overlay: NSPanel {
 
     // Keep one backing surface for the whole screen visit. A neutral gap
     // between tiles can interrupt the fade without reallocating the panel.
-    func showLanding(_ rect: CGRect, in area: CGRect, from cursor: CGPoint) {
+    func showLanding(_ rect: CGRect, in area: CGRect, from cursor: CGPoint, shelf: CGRect?) {
         guard target != rect || landingCanvas != area, let surface = contentView as? LandingSurface else { return }
         motion?.invalidate()
         motion = nil
@@ -203,7 +203,7 @@ final class Overlay: NSPanel {
         }
         target = rect
         let animated = animateChanges && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        surface.land(rect, in: area, from: cursor, continuing: continuing, animated: animated)
+        surface.land(rect, in: area, from: cursor, continuing: continuing, animated: animated, shelf: shelf)
         if alphaValue != 1 { alphaValue = 1 }
         if !isVisible { orderFrontRegardless() }
     }
@@ -285,11 +285,17 @@ final class Overlay: NSPanel {
         }
     }
 }
-/// Only the destination outline and a translucent tint move during a snap.
-/// Leave the actual windows legible under the moving outline.
+/// The glass, outline and map follow one spring. The desktop under the
+/// preview stays legible, and no other window moves before the drop.
 final class LandingSurface: NSView {
+    private let glass: NSView?
     private let fill = CAGradientLayer()
     private let rim = CALayer()
+    private lazy var map: LandingMap = {
+        let view = LandingMap()
+        addSubview(view)
+        return view
+    }()
     private var landing: PreviewSpring?
     private let origin: Bool
 
@@ -297,18 +303,29 @@ final class LandingSurface: NSView {
 
     init(origin: Bool = false) {
         self.origin = origin
+        if #available(macOS 26, *) {
+            let pane = NSGlassEffectView()
+            pane.cornerRadius = 28
+            pane.style = .regular
+            pane.alphaValue = 0.4
+            pane.wantsLayer = true
+            glass = pane
+        } else {
+            glass = nil
+        }
         super.init(frame: .zero)
         wantsLayer = true
+        if let glass { addSubview(glass) }
         layerContentsRedrawPolicy = .duringViewResize
-        fill.cornerRadius = 23
+        fill.cornerRadius = 28
         fill.cornerCurve = .continuous
         fill.startPoint = .init(x: 0.15, y: 1)
         fill.endPoint = .init(x: 0.85, y: 0)
-        fill.locations = [0, 0.55, 1]
-        rim.cornerRadius = 21
+        fill.locations = [0, 0.26, 0.59, 1]
+        rim.cornerRadius = 24
         rim.cornerCurve = .continuous
-        rim.borderWidth = 0.8
-        rim.borderColor = NSColor.white.withAlphaComponent(0.48).cgColor
+        rim.borderWidth = 1
+        rim.borderColor = NSColor.white.withAlphaComponent(0.82).cgColor
         layer?.addSublayer(fill)
         layer?.addSublayer(rim)
     }
@@ -320,7 +337,7 @@ final class LandingSurface: NSView {
     // Core Animation interpolates the samples at the display's cadence.
     func land(
         _ rect: CGRect, in area: CGRect, from cursor: CGPoint, continuing: Bool,
-        animated: Bool, at now: CFTimeInterval = CACurrentMediaTime()
+        animated: Bool, shelf: CGRect? = nil, at now: CFTimeInterval = CACurrentMediaTime()
     ) {
         let destination = CGRect(
             x: rect.minX - area.minX, y: area.maxY - rect.maxY,
@@ -338,6 +355,17 @@ final class LandingSurface: NSView {
         layer?.removeAnimation(forKey: "exchange")
         layer?.removeAnimation(forKey: "landingFade")
         place(destination)
+        // A top quarter on a short screen can put the map behind the shelf.
+        // Only move the label. The destination and its spring stay unchanged.
+        var center = destination.center
+        if let shelf, shelf.intersects(rect) {
+            center.y = min(center.y, area.maxY - shelf.maxY - map.bounds.midY)
+        }
+        if center.y - map.bounds.midY >= destination.minY + 8 {
+            showMap(rect, in: area, center: center)
+        } else {
+            map.isHidden = true
+        }
         guard animated else {
             stopMotion()
             return
@@ -357,11 +385,38 @@ final class LandingSurface: NSView {
         let centers = frames.map { NSValue(point: $0.center) }
         track("position", centers, on: fill)
         track("position", centers, on: rim)
+        if let glass, !glass.isHidden, let pane = glass.layer {
+            // AppKit owns the anchor. Scale the final surface about that point
+            // instead of asking it to lay out a new backdrop every frame.
+            let anchor = pane.anchorPoint
+            track(
+                "transform",
+                frames.map { box in
+                    let x = box.minX - destination.minX + anchor.x * (box.width - destination.width)
+                    let y = box.minY - destination.minY + anchor.y * (box.height - destination.height)
+                    let move = CATransform3DMakeTranslation(x, y, 0)
+                    return NSValue(
+                        caTransform3D: CATransform3DScale(
+                            move, box.width / destination.width,
+                            box.height / destination.height, 1))
+                }, on: pane)
+        }
+        if !map.isHidden, let ink = map.layer {
+            // Use the same spring samples as the outline, including mid-flight reversals.
+            track(
+                "transform",
+                frames.map {
+                    NSValue(
+                        caTransform3D: CATransform3DMakeTranslation(
+                            $0.midX - destination.midX, $0.midY - destination.midY, 0))
+                }, on: ink)
+            track("opacity", frames.map { min(1, max(0, (min($0.width, $0.height) - 80) / 32)) }, on: ink)
+        }
         track("bounds.size", frames.map { NSValue(size: $0.size) }, on: fill)
         track(
             "bounds.size",
             frames.map {
-                NSValue(size: CGSize(width: max(0, $0.width - 3.6), height: max(0, $0.height - 3.6)))
+                NSValue(size: CGSize(width: max(0, $0.width - 8), height: max(0, $0.height - 8)))
             }, on: rim)
         if alpha < 1 {
             let fade = CABasicAnimation(keyPath: "opacity")
@@ -382,7 +437,19 @@ final class LandingSurface: NSView {
         layer?.add(fade, forKey: "landingFade")
     }
 
+    func showMap(_ target: CGRect, in area: CGRect, center: CGPoint) {
+        map.isHidden = target.width < 132 || target.height < 112 || !area.isUsable
+        guard !map.isHidden else { return }
+        map.setFrameOrigin(CGPoint(x: center.x - map.bounds.midX, y: center.y - map.bounds.midY))
+        map.show(target, in: area)
+    }
+
     private func stopMotion() {
+        glass?.layer?.removeAnimation(forKey: "transform")
+        if landing != nil {
+            map.layer?.removeAnimation(forKey: "transform")
+            map.layer?.removeAnimation(forKey: "opacity")
+        }
         for item in [fill, rim] {
             item.removeAnimation(forKey: "position")
             item.removeAnimation(forKey: "bounds.size")
@@ -390,16 +457,22 @@ final class LandingSurface: NSView {
     }
 
     func resetLanding() {
-        landing = nil
+        if landing != nil { map.isHidden = true }
         stopMotion()
+        landing = nil
         layer?.removeAnimation(forKey: "landingFade")
         needsDisplay = true
     }
 
     private func place(_ rect: CGRect) {
+        if let glass {
+            glass.isHidden =
+                min(rect.width, rect.height) < 56 || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+            if !glass.isHidden && glass.frame != rect { glass.frame = rect }
+        }
         fill.frame = rect
         rim.isHidden = min(rect.width, rect.height) < 40
-        if !rim.isHidden { rim.frame = rect.insetBy(dx: 1.8, dy: 1.8) }
+        if !rim.isHidden { rim.frame = rect.insetBy(dx: 4, dy: 4) }
     }
 
     override func updateLayer() {
@@ -408,13 +481,19 @@ final class LandingSurface: NSView {
         defer { CATransaction.commit() }
         let contrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         place(landing?.to ?? bounds)
-        fill.borderWidth = contrast ? 2.5 : 1.65
+        fill.borderWidth = contrast ? 4 : 3
         let tint = origin ? NSColor(srgbRed: 0.39, green: 0.55, blue: 0.70, alpha: 1) : .ponYellow
         fill.borderColor = tint.withAlphaComponent(contrast ? 1 : 0.82).cgColor
-        let levels: [CGFloat] = origin ? [0.24, 0.125, 0.205] : [0.16, 0.065, 0.14]
-        fill.colors = levels.map { tint.withAlphaComponent($0).cgColor }
-        rim.borderColor =
-            (origin ? NSColor.white.withAlphaComponent(0.37) : NSColor.black.withAlphaComponent(0.22)).cgColor
+        let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        let ice = NSColor.white
+        fill.colors =
+            solid
+            ? [CGColor](repeating: NSColor.clear.cgColor, count: 4)
+            : [
+                ice.withAlphaComponent(0.34).cgColor, tint.withAlphaComponent(0.12).cgColor,
+                tint.withAlphaComponent(0.045).cgColor, ice.withAlphaComponent(0.22).cgColor,
+            ]
+        rim.borderColor = (contrast ? NSColor.black : ice.withAlphaComponent(0.85)).cgColor
     }
 }
 
@@ -549,7 +628,9 @@ final class HUD {
         }
         originPreview.hide()
         if let rect = h.fitted ?? h.tile?.frame(area, gap: options.spacing) {
-            preview.showLanding(rect, in: shelf?.island.screen ?? area, from: cursor)
+            preview.showLanding(
+                rect, in: shelf?.island.screen ?? area, from: cursor,
+                shelf: shelf?.visible == true ? shelf?.frame : nil)
         } else {
             preview.hide()
         }

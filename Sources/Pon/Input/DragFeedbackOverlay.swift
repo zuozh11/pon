@@ -143,7 +143,14 @@ final class ResizeRegionPreviewView: NSView {
         wantsLayer = true
         layerContentsRedrawPolicy = .onSetNeedsDisplay
         layer?.addSublayer(grid)
-        grid.cornerRadius = 10
+        grid.cornerRadius = 18
+        grid.cornerCurve = .continuous
+        for part in [fill, outline] {
+            part.cornerRadius = 14
+            part.cornerCurve = .continuous
+        }
+        fill.borderColor = NSColor.white.withAlphaComponent(0.8).cgColor
+        fill.borderWidth = 1
         grid.masksToBounds = true
         grid.borderWidth = 1
         outline.borderWidth = 2
@@ -165,15 +172,17 @@ final class ResizeRegionPreviewView: NSView {
         let center = ResizeTarget.move.region(in: area, center: centerFraction)
         column.frame = CGRect(x: center.minX, y: 0, width: center.width, height: area.height)
         row.frame = CGRect(x: 0, y: center.minY, width: area.width, height: center.height)
-        fill.frame = target.region(in: area, center: centerFraction)
-        outline.frame = fill.frame.insetBy(dx: 0.5, dy: 0.5)
+        let zone = target.region(in: area, center: centerFraction)
+        let inset = min(4, min(zone.width, zone.height) / 8)
+        outline.frame = zone.insetBy(dx: inset, dy: inset)
+        fill.frame = zone.insetBy(dx: 2 * inset, dy: 2 * inset)
 
-        grid.borderColor = NSColor.ponYellow.withAlphaComponent(0.80).cgColor
-        let wash = NSColor.ponYellow.withAlphaComponent(0.052).cgColor
+        grid.borderColor = NSColor.white.withAlphaComponent(0.64).cgColor
+        let wash = NSColor.white.withAlphaComponent(0.045).cgColor
         row.backgroundColor = wash
         column.backgroundColor = wash
-        fill.backgroundColor = NSColor.ponYellow.withAlphaComponent(0.15).cgColor
-        outline.borderColor = NSColor.ponYellow.withAlphaComponent(0.85).cgColor
+        fill.backgroundColor = NSColor.ponYellow.withAlphaComponent(0.12).cgColor
+        outline.borderColor = NSColor.ponYellow.withAlphaComponent(0.95).cgColor
         for (lines, width) in [(dark, CGFloat(1.8)), (light, CGFloat(0.9))] {
             for i in 0...1 {
                 let x = (i == 0 ? center.minX : center.maxX) - width / 2
