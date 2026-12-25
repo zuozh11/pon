@@ -37,8 +37,8 @@ struct Preferences: Equatable, Codable {
     var divider = true
     var swap = true
     var restoreOnDrag = true
-    var gap = 10.0
-    var margin = 10.0
+    var gap = Tile.defaultGap
+    var margin = Tile.defaultMargin
     var companions = true
     var thumbnails = true
     var commandTab = true
@@ -119,7 +119,7 @@ struct Preferences: Equatable, Codable {
         let fixed: Set<String> = ["controlDrag", "swap", "restoreOnDrag", "thumbnails"]
         for (key, value) in saved where fields[key] != nil && !fixed.contains(key) { fields[key] = value }
         // Earlier versions used the same spacing along seams and screen edges.
-        if saved["margin"] == nil { fields["margin"] = fields["gap"] }
+        if saved["margin"] == nil, let oldGap = saved["gap"] { fields["margin"] = oldGap }
         if saved["closeShortcut"] == nil { fields["closeShortcut"] = fields["closeControls"] }
         if let keys = saved["dragModifiers"] as? [String] {
             fields["dragModifiers"] = keys.filter { DragModifier(rawValue: $0) != nil }

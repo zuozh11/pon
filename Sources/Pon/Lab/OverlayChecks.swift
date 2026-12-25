@@ -164,7 +164,7 @@
             second.apply(right)
             a.focus()
             _ = await within { a.currentFrame == left && b.currentFrame == right }
-            CGWarpMouseCursorPosition(CGPoint(x: right.minX + 8, y: right.midY))
+            CGWarpMouseCursorPosition(CGPoint(x: right.minX + 14, y: right.midY))
             hub.tiling.divider.moved()
             await pause(235)
             let grip = hub.tiling.divider.gripPanel

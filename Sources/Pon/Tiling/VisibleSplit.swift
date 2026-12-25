@@ -56,7 +56,7 @@ struct VisibleSplit: Equatable {
 
     // Only the visual hint may extend into a window. Keep contains(_:)
     // and the click panel tied to the real opening and the drawn capsule.
-    private static let approach: CGFloat = 12
+    private static let approach: CGFloat = 15
 
     func revealsGrip(at point: CGPoint) -> Bool {
         if contains(point) { return true }

@@ -8,7 +8,14 @@ package enum Tile: CaseIterable, Sendable {
     package static let wideLeft: [Tile] = [.leading, .last]
     package static let quarters: [Tile] = [.tl, .bl, .tr, .br]
 
-    package func frame(_ area: CGRect, preview: Bool = false, gap: CGFloat = 10, margin: CGFloat? = nil) -> CGRect {
+    package static let defaultGap = 14.0
+    package static let defaultMargin = 10.0
+
+    package func frame(_ area: CGRect) -> CGRect {
+        frame(area, gap: Self.defaultGap, margin: Self.defaultMargin)
+    }
+
+    package func frame(_ area: CGRect, preview: Bool = false, gap: CGFloat, margin: CGFloat? = nil) -> CGRect {
         let outer = margin ?? gap
         let w = area.width
         let h = area.height
