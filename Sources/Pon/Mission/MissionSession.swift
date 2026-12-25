@@ -75,32 +75,24 @@ final class MissionSession {
         moved = false
     }
 
-    private(set) var nextTab: WindowTarget?
-
     private func navigationOrder(_ candidates: [OverviewItem]) -> [OverviewItem] {
         let lookup = Dictionary(
             candidates.map { ($0.target.number, $0) }, uniquingKeysWith: { first, _ in first })
         return MissionGeometry.ordered(candidates.map(\.tile)).compactMap { lookup[$0.id] }
     }
 
-    func point(at point: CGPoint, in snapshot: OverviewSnapshot, candidates: [OverviewItem], preview: Bool) {
-        nextTab = nil
-        let items = preview ? navigationOrder(candidates) : candidates
-        guard let pointer = snapshot.pointer(point, in: items), pointer.hit else {
+    func point(at point: CGPoint, in snapshot: OverviewSnapshot, candidates: [OverviewItem]) {
+        guard let pointer = snapshot.pointer(point, in: candidates), pointer.hit else {
             target = nil
             return
         }
-        target = items[pointer.index].target
-        if preview && items.count > 1 {
-            nextTab = items[(pointer.index + 1) % items.count].target
-        }
+        target = candidates[pointer.index].target
     }
 
     func select(
         in snapshot: OverviewSnapshot, candidates: [OverviewItem],
         now: CFTimeInterval, options: Preferences
     ) -> CGPoint? {
-        nextTab = nil
         let tiles = candidates.map(\.tile)
         let ids = Set(candidates.map(\.target))
         if !ordered.isEmpty,
@@ -153,16 +145,6 @@ final class MissionSession {
         }
         let chosen = ordered[index]
         target = chosen
-        if options.tabCorners {
-            // Keep the frozen cycle and skip closed windows just as selection recovery does.
-            for step in 1..<ordered.count {
-                let next = ordered[(index + step) % ordered.count]
-                if ids.contains(next) {
-                    nextTab = next
-                    break
-                }
-            }
-        }
         guard !gesture.released, let target = snapshot.item(chosen),
             selectionChanged || (phase == .navigating && arrived(target, in: snapshot, now: now)),
             let point = MissionGeometry.exposedPoint(for: target.tile, among: tiles)

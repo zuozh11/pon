@@ -41,7 +41,6 @@
 "gestures.mission.recent" = "La plus récente";
 "gestures.mission.covered" = "Masquées d’abord";
 "gestures.mission.system.detail" = "⌘Tab change d’app. F3 et les gestes ouvrent Mission Control standard.";
-"gestures.mission.tabTarget" = "Cible de Tab";
 "gestures.mission.highlight" = "Surbrillance et nom";
 "gestures.mission.icons" = "Icônes des apps";
 "gestures.mission.marks" = "Repères de fenêtre";
@@ -68,7 +67,6 @@
 "gestures.demo.quick" = "Calendrier était la dernière app utilisée. Photos est derrière Notes. Comparez les deux modes.";
 "gestures.demo.focus" = "Survoler Photos, en partie masquée, ne change rien. Calendrier, entièrement visible, s’active au survol.";
 "gestures.demo.icons" = "Une icône sous chaque fenêtre identifie son app.";
-"gestures.demo.tabTarget" = "Une fois une fenêtre sélectionnée, une touche jaune indique la prochaine fenêtre que Tab sélectionnera.";
 "gestures.demo.highlight" = "La fenêtre sélectionnée est entourée de bleu et le nom de son app apparaît en dessous.";
 "gestures.demo.depth" = "La profondeur passe de zéro au maximum, puis revient à %@. Réglez-la sur zéro pour la désactiver.";
 "gestures.demo.cross" = "Survolez une fenêtre et cliquez en haut à gauche pour la fermer.";

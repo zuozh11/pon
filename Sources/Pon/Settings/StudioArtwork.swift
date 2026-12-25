@@ -187,11 +187,6 @@ struct StudioArtwork: View {
 
     @ViewBuilder private func decorations(_ item: StudioScene.Window, caption: Bool) -> some View {
         let rect = item.frame
-        if options.tabCorners && item.id != scene.selected && item.id == scene.adjacentSelection(backward: false),
-            let frame = MissionMarks.tabFrame(on: rect, in: bounds, avoiding: [])
-        {
-            Image(nsImage: MissionMarks.tabKey).position(x: frame.midX, y: frame.midY)
-        }
         if caption {
             HStack(spacing: 5) {
                 if options.appIcons { badge(item.id, 17) }

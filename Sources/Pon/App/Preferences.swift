@@ -51,7 +51,6 @@ struct Preferences: Equatable, Codable {
     var reverseKeyCode: UInt16 { 50 }
     var appIcons = true
     var depthStrength = 1.0
-    var tabCorners = true  // Keep the original preference key for the Tab target hint.
     var blueSelection = true
     var closeControls = true
     var closeShortcut = true

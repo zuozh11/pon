@@ -191,10 +191,6 @@ struct WindowPage: View {
                     demo: demo(.icons), $settings.options.appIcons)
                 Rule()
                 OptionRow(
-                    L10n.text("gestures.mission.tabTarget"), L10n.text("gestures.demo.tabTarget"),
-                    demo: demo(.tabTarget), $settings.options.tabCorners)
-                Rule()
-                OptionRow(
                     L10n.text("gestures.mission.highlight"), L10n.text("gestures.demo.highlight"),
                     demo: demo(.highlight), $settings.options.blueSelection)
                 Rule()

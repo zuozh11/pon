@@ -41,7 +41,6 @@
 "gestures.mission.recent" = "Mais recente";
 "gestures.mission.covered" = "Cobertas primeiro";
 "gestures.mission.system.detail" = "⌘Tab alterna apps. F3 e gestos usam o Mission Control padrão.";
-"gestures.mission.tabTarget" = "Destino de Tab";
 "gestures.mission.highlight" = "Destaque e nome";
 "gestures.mission.icons" = "Ícones dos apps";
 "gestures.mission.marks" = "Indicadores de janela";
@@ -68,7 +67,6 @@
 "gestures.demo.quick" = "Calendário foi o último app usado. Fotos está atrás de Notas. Compare as escolhas de cada modo.";
 "gestures.demo.focus" = "Passar sobre Fotos parcialmente coberto não muda o foco. Calendário, totalmente visível, recebe o foco.";
 "gestures.demo.icons" = "O ícone abaixo de cada janela identifica o app.";
-"gestures.demo.tabTarget" = "Ao selecionar uma janela, uma tecla amarela indica qual será selecionada ao pressionar Tab.";
 "gestures.demo.highlight" = "Destaca em azul a janela selecionada e mostra o nome do app abaixo.";
 "gestures.demo.depth" = "A profundidade vai de zero ao máximo e volta ao valor atual de %@. Defina zero para desativar.";
 "gestures.demo.cross" = "Aponte para uma janela e clique no botão superior esquerdo para fechá-la.";

@@ -83,14 +83,10 @@ struct StudioScene {
             presentOverview(1)
             return
         }
-        selected = adjacentSelection(backward: backward)
-    }
-
-    func adjacentSelection(backward: Bool) -> MiniWindow.Kind {
         // Follow the visible order of the thumbnails, regardless of stacking.
         let ids = windows.sorted { $0.frame.minX < $1.frame.minX }.map(\.id)
-        guard let index = ids.firstIndex(of: selected) else { return selected }
-        return ids[(index + (backward ? -1 : 1) + ids.count) % ids.count]
+        guard let index = ids.firstIndex(of: selected) else { return }
+        selected = ids[(index + (backward ? -1 : 1) + ids.count) % ids.count]
     }
 
     // Selection, opacity and focus all refer to the original stack.

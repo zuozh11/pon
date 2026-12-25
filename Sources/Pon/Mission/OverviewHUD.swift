@@ -7,7 +7,7 @@ final class OverviewHUD {
     // Keep only the remaining visual inputs here, never a second AX tree.
     private struct Layout: Equatable {
         let entries: [CGDirectDisplayID: ScreenHistory.Entry]
-        let selection, nextTab, cross: WindowTarget?
+        let selection, cross: WindowTarget?
         let display: CGDirectDisplayID?
         let external: Bool?
         let options: Preferences
@@ -83,7 +83,7 @@ final class OverviewHUD {
 
     func render(
         _ snapshot: OverviewSnapshot, sameGeometry: Bool, entries: [CGDirectDisplayID: ScreenHistory.Entry],
-        selection: WindowTarget?, nextTab: WindowTarget?, navigation: (display: CGDirectDisplayID, external: Bool)?,
+        selection: WindowTarget?, navigation: (display: CGDirectDisplayID, external: Bool)?,
         cross: WindowTarget?, options: Preferences, wallpaperOnly: Bool
     ) {
         let backdrop = options.depthStrength > 0 ? self.backdrop : nil
@@ -100,7 +100,7 @@ final class OverviewHUD {
         let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let pointer = backdrop.map { _ in MainLoop.pointer }
         let next = Layout(
-            entries: entries, selection: selection, nextTab: nextTab, cross: cross, display: navigation?.display,
+            entries: entries, selection: selection, cross: cross, display: navigation?.display,
             external: navigation?.external, options: options, motion: motion, dark: dark,
             wallpaperOnly: wallpaperOnly, backdropRevision: backdrop?.revision, pointer: pointer)
         if sameGeometry && next == layout { return }
@@ -182,14 +182,6 @@ final class OverviewHUD {
                             badges ? icon(selected.target) : nil, app.text))
                 }
             }
-            if !wallpaperOnly, options.tabCorners, selected != nil,
-                let item = items.first(where: { $0.target == nextTab }),
-                let frame = MissionMarks.tabFrame(
-                    on: local(item), in: screenBounds,
-                    avoiding: obstacles(for: item.target) + [marks[.caption]?.frame].compactMap { $0 })
-            {
-                marks[.nextTab] = Mark(frame: frame, art: .nextTab)
-            }
             if !wallpaperOnly, badges {
                 for item in items {
                     if item.target == selection && marks[.caption] != nil { continue }
@@ -197,11 +189,7 @@ final class OverviewHUD {
                     let x = max(0, min(area.width - 48, rect.midX - 24))
                     let y = max(0, min(area.height - 48, rect.maxY - 32))
                     let frame = CGRect(x: x, y: y, width: 48, height: 48)
-                    if marks[.caption]?.frame.intersects(frame) == true
-                        || marks[.nextTab]?.frame.intersects(frame) == true
-                    {
-                        continue
-                    }
+                    if marks[.caption]?.frame.intersects(frame) == true { continue }
                     marks[.badge(item.target)] = Mark(
                         frame: frame.insetBy(dx: -5, dy: -5), art: .badge(icon(item.target)))
                 }
@@ -233,37 +221,6 @@ final class OverviewHUD {
 enum MissionMarks {
     static let selectionColor = NSColor(srgbRed: 0.10, green: 0.48, blue: 0.96, alpha: 0.20)
 
-    static let tabKey = NSImage(size: CGSize(width: 60, height: 30), flipped: true) { rect in
-        let face = NSBezierPath(roundedRect: rect.insetBy(dx: 2, dy: 2), xRadius: 11, yRadius: 11)
-        NSColor.ponYellow.setFill()
-        face.fill()
-        NSColor.black.withAlphaComponent(0.28).setStroke()
-        face.lineWidth = 1
-        face.stroke()
-        let label = NSAttributedString(
-            string: "Tab ⇥",
-            attributes: [
-                .font: NSFont.systemFont(ofSize: 14, weight: .semibold),
-                .foregroundColor: NSColor(white: 0.10, alpha: 1),
-            ])
-        label.draw(
-            at: CGPoint(
-                x: round((rect.width - label.size().width) / 2),
-                y: round((rect.height - label.size().height) / 2)))
-        return true
-    }
-
-    static func tabFrame(on tile: CGRect, in screen: CGRect, avoiding covers: [CGRect]) -> CGRect? {
-        let size = tabKey.size
-        guard tile.width >= size.width, tile.height >= size.height else { return nil }
-        // Keep the key attached to the top edge. Move inside if another tile is directly above it.
-        for y in [tile.minY - 9, tile.minY + 2] {
-            let frame = CGRect(origin: CGPoint(x: round(tile.midX - size.width / 2), y: round(y)), size: size)
-            if screen.contains(frame), !covers.contains(where: { $0.intersects(frame) }) { return frame }
-        }
-        return nil
-    }
-
     static func hint(size: CGSize, in screen: CGRect, avoiding covers: [CGRect]) -> CGRect? {
         let frame = CGRect(
             x: floor(screen.midX - size.width / 2), y: screen.maxY - size.height - 10,
@@ -287,7 +244,6 @@ enum MissionMarks {
 }
 
 private enum Slot: Hashable {
-    case nextTab
     case selection
     case wallpaper(WindowTarget)
     case badge(WindowTarget)
@@ -295,7 +251,6 @@ private enum Slot: Hashable {
 
     var depth: CGFloat {
         switch self {
-        case .nextTab: 1
         case .selection: 0.5
         case .wallpaper: 0
         case .badge: 2
@@ -313,7 +268,6 @@ private struct Mark: Equatable {
     var progress: CGFloat = 1
 
     enum Art: Equatable {
-        case nextTab
         case selection([CGRect])
         case wallpaper(CGImage, CGRect, CGFloat, [CGRect])
         case caption(NSImage?, String)
@@ -580,9 +534,6 @@ private final class MarkView: NSView {
         switch mark.art {
         case .hint: break  // Shared keyboard guide, hosted as a subview.
         case .wallpaper: break  // Composited by updateLayer().
-        case .nextTab:
-            MissionMarks.tabKey.draw(
-                in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         case .selection(let cuts):
             MissionMarks.selectionColor.setFill()
             rounded(bounds, 8).fill()

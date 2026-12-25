@@ -41,7 +41,6 @@
 "gestures.mission.recent" = "Zuletzt verwendet";
 "gestures.mission.covered" = "Verdeckte zuerst";
 "gestures.mission.system.detail" = "⌘Tab wechselt Apps. F3 und Gesten öffnen das normale Mission Control.";
-"gestures.mission.tabTarget" = "Tab-Ziel";
 "gestures.mission.highlight" = "Hervorhebung und Name";
 "gestures.mission.icons" = "App-Symbole";
 "gestures.mission.marks" = "Fenstermarkierungen";
@@ -68,7 +67,6 @@
 "gestures.demo.quick" = "Kalender wurde zuletzt verwendet. Fotos liegt hinter Notizen. Vergleiche die Auswahl beider Modi.";
 "gestures.demo.focus" = "Über dem teils verdeckten Fenster von Fotos bleibt der Fokus gleich. Der vollständig sichtbare Kalender erhält den Fokus.";
 "gestures.demo.icons" = "Unter jedem Fenster erscheint das Symbol seiner App.";
-"gestures.demo.tabTarget" = "Ist ein Fenster ausgewählt, zeigt eine gelbe Taste, welches Fenster Tab als Nächstes auswählt.";
 "gestures.demo.highlight" = "Das gewählte Fenster wird blau markiert. Darunter steht der App-Name.";
 "gestures.demo.depth" = "Die Tiefe steigt von null auf das Maximum und kehrt zu %@ zurück. Null schaltet sie aus.";
 "gestures.demo.cross" = "Zeige auf ein Fenster und klicke oben links, um es zu schließen.";
