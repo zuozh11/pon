@@ -108,7 +108,10 @@ struct VisibleSplit: Equatable {
     }
 
     var hoverFrame: CGRect {
-        let frame = targets.count == 3 ? paddedOpening(region.union(widerRegion)) : panelFrame
+        let frame =
+            targets.count == 3
+            ? paddedOpening(region.union(widerRegion))
+            : paddedOpening(region).intersection(panelFrame)
         return seam.vertical
             ? frame.insetBy(dx: 0, dy: gripSpan.inset)
             : frame.insetBy(dx: gripSpan.inset, dy: 0)

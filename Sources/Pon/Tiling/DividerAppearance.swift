@@ -8,6 +8,10 @@ struct GripCursor {
     private var seed: UInt32?
     private var nextCheck: TimeInterval = 0
 
+    func matches(_ live: UInt32?) -> Bool {
+        seed != nil && seed == live
+    }
+
     mutating func release(read: () -> UInt32?, current: () -> Bool, restore: () -> Void) {
         defer { self = GripCursor() }
         guard vertical != nil else { return }

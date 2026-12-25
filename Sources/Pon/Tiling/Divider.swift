@@ -35,6 +35,10 @@ private final class Grip: NSView {
         .map { unsafeBitCast($0, to: (@convention(c) () -> UInt32).self) }
     private var cursor = GripCursor()
 
+    var cursorUnchanged: Bool {
+        cursor.matches(Self.cursorSeed?())
+    }
+
     func releaseCursor(restore: Bool = true) {
         guard restore else {
             cursor = GripCursor()
@@ -213,13 +217,22 @@ final class Divider {
         let onBar =
             footprint?.canStart(at: point, buttonsDown: NSEvent.pressedMouseButtons != 0) == true
             && split.hoverFrame.contains(point) && split.contains(probe(point))
-        let changed = panel.ignoresMouseEvents == onBar
-        if changed { panel.ignoresMouseEvents = !onBar }
+        // Arm a straight seam before crossing it. The panel is already clipped
+        // to the hit width. Staggered openings still need the exact pointer.
+        let center =
+            split.seam.vertical
+            ? CGPoint(x: split.region.midX, y: point.y)
+            : CGPoint(x: point.x, y: split.region.midY)
+        let armed =
+            onBar
+            || (split.targets.count == 2 && split.hoverFrame.contains(center)
+                && footprint?.canStart(at: center, buttonsDown: NSEvent.pressedMouseButtons != 0) == true)
+        if panel.ignoresMouseEvents == armed { panel.ignoresMouseEvents = !armed }
         if onBar {
             guard panel.isVisible else { return }
-            grip.ensureCursor(recheck: recheck || changed)
-            if changed || cursorSession == nil { verifyEntry(split) }
-        } else if changed {
+            grip.ensureCursor(recheck: recheck || cursorSession == nil)
+            if cursorSession == nil { trackHoverCursor() }
+        } else {
             cursorSession = nil
             grip.releaseCursor()
         }
@@ -303,20 +316,15 @@ final class Divider {
         }
     }
 
-    // Arm on entry into the active gap, which may be much later than orderFront
-    // (fade-in or crossing transparent space). Never rearm on every move.
-    private func verifyEntry(_ split: VisibleSplit) {
-        let until = CACurrentMediaTime() + 0.14
-        let hz = min(120, max(60, panel.screen?.maximumFramesPerSecond ?? 60))
-        cursorSession = MainLoop.timer(1 / Double(hz), repeats: true) { [weak self] timer in
-            guard let self, self.cursorSession === timer, self.visible == split,
-                self.renewHoverCursor(), CACurrentMediaTime() < until
-            else {
-                timer.invalidate()
-                return
-            }
+    // WindowServer can restore the arrow after the initial entry or a later
+    // move across the native resize edge. Only renew a changed cursor.
+    private func trackHoverCursor() {
+        cursorSession = MainLoop.timer(1.0 / 120, repeats: true) { [weak self] timer in
+            guard let self, self.cursorSession === timer else { return timer.invalidate() }
+            if !self.grip.cursorUnchanged && !self.renewHoverCursor() { self.cursorSession = nil }
         }
     }
+
     func hide() {
         hints.cancelLanding()
         hints.stop()
