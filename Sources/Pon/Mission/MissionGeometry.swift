@@ -89,7 +89,7 @@ enum MissionGeometry {
             let along = (frame.midX - origin.midX) * (direction.leading ? -1 : 1)
             let across = abs(frame.midY - origin.midY)
             let overlap = min(origin.maxY, frame.maxY) - max(origin.minY, frame.minY)
-            let aligned = overlap >= min(origin.height, frame.height) / 4
+            let aligned = overlap >= min(origin.height, frame.height) / 2
             guard along > 0, aligned || along >= across else { continue }
             let score = (aligned ? 0 : 1, hypot(along, across), across, candidate.id)
             if let best, best <= score { continue }
