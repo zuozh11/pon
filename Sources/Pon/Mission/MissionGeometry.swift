@@ -77,7 +77,10 @@ enum MissionGeometry {
 
     // Prefer a shared row/column. A small centre offset in the same row
     // should never turn a horizontal neighbour into an Up or Down target.
-    static func neighbor(_ direction: Direction, from tile: MissionTile, in tiles: [MissionTile]) -> MissionTile? {
+    static func neighbor(
+        _ direction: Direction, from tile: MissionTile, in tiles: [MissionTile],
+        returningTo previous: CGWindowID? = nil
+    ) -> MissionTile? {
         func axes(_ rect: CGRect) -> CGRect {
             direction.horizontal ? rect : CGRect(x: rect.minY, y: rect.minX, width: rect.height, height: rect.width)
         }
@@ -90,8 +93,15 @@ enum MissionGeometry {
             let across = abs(frame.midY - origin.midY)
             let overlap = min(origin.maxY, frame.maxY) - max(origin.minY, frame.minY)
             let aligned = overlap >= min(origin.height, frame.height) / 2
-            guard along > 0, aligned || along >= across else { continue }
-            let score = (aligned ? 0 : 1, hypot(along, across), across, candidate.id)
+            // A wide tile below two narrower ones can have a distant centre
+            // but a very close side edge. Require real progress in the chosen
+            // direction before allowing this diagonal fallback.
+            let gap = max(0, -overlap)
+            let diagonal = along >= min(origin.width, frame.width) / 2 && along >= gap
+            guard along > 2, aligned || along >= across || diagonal else { continue }
+            // Break near ties on an immediate reversal, never outrank a shared row.
+            let distance = hypot(along, across) + gap
+            let score = (aligned ? 0 : 1, distance - (candidate.id == previous ? 8 : 0), across, candidate.id)
             if let best, best <= score { continue }
             best = score
             result = candidate

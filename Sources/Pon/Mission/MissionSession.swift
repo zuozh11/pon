@@ -29,7 +29,11 @@ final class MissionSession {
     var retried = false
     var originalPoint = CGPoint.zero
     var moved = false
-    var mouse = false
+    private var lastArrow:
+        (direction: Direction, source: WindowTarget, display: CGDirectDisplayID, tiles: [MissionTile])?
+    var mouse = false {
+        didSet { if mouse { lastArrow = nil } }
+    }
     var manual = false
     var lastHover: CGPoint?
     var hoverRefresh: CFTimeInterval?
@@ -60,6 +64,7 @@ final class MissionSession {
     }
 
     func navigate(reverse: Bool, at point: @autoclosure () -> CGPoint) {
+        lastArrow = nil
         gesture.navigate(reverse: reverse)
         selectionChanged = true
         guard mouse else { return }
@@ -89,6 +94,8 @@ final class MissionSession {
         let sorted = navigationOrder(candidates)
         let tiles = sorted.map(\.tile)
         let index: Int
+        let prior = lastArrow
+        lastArrow = nil
         if let direction {
             let origin: MissionTile
             if !mouse, let target, let item = sorted.first(where: { $0.target == target }) {
@@ -99,9 +106,19 @@ final class MissionSession {
                     position.hit
                     ? tiles[position.index] : MissionTile(id: 0, frame: CGRect(origin: point, size: .zero))
             }
-            guard let next = MissionGeometry.neighbor(direction, from: origin, in: tiles),
+            var returningTo: CGWindowID?
+            if let prior, prior.direction.horizontal == direction.horizontal, prior.direction != direction,
+                prior.display == display, MissionGeometry.stable(prior.tiles, tiles),
+                sorted.contains(where: { $0.target == prior.source })
+            {
+                returningTo = prior.source.number
+            }
+            guard let next = MissionGeometry.neighbor(direction, from: origin, in: tiles, returningTo: returningTo),
                 let i = tiles.firstIndex(of: next)
             else { return }
+            if let source = sorted.first(where: { $0.tile.id == origin.id }) {
+                lastArrow = (direction, source.target, display, tiles)
+            }
             index = i
         } else {
             // A keyboard minimization left a gap. Pick the nearest surviving tile.
@@ -139,6 +156,7 @@ final class MissionSession {
         now: CFTimeInterval, options: Preferences
     ) -> CGPoint? {
         let tiles = candidates.map(\.tile)
+        if let prior = lastArrow, !MissionGeometry.stable(prior.tiles, tiles) { lastArrow = nil }
         let ids = Set(candidates.map(\.target))
         if !ordered.isEmpty,
             let index = SwitchGesture.index(

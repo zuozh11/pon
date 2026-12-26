@@ -102,7 +102,8 @@ final class OverviewHUD {
         let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let pointer = backdrop.map { _ in MainLoop.pointer }
         let next = Layout(
-            entries: entries, highlight: highlight, selection: selection, cross: cross, display: navigation?.display,
+            entries: entries, highlight: highlight, selection: selection, cross: cross,
+            display: navigation?.display,
             external: navigation?.external, options: options, motion: motion, dark: dark,
             wallpaperOnly: wallpaperOnly, backdropRevision: backdrop?.revision, pointer: pointer)
         if sameGeometry && next == layout { return }
@@ -471,8 +472,6 @@ private final class MarkView: NSView {
             cuts = []
         case .selection(let covers):
             layer.backgroundColor = MissionMarks.selectionColor.cgColor
-            layer.borderColor = NSColor.systemBlue.withAlphaComponent(0.9).cgColor
-            layer.borderWidth = 2.5
             cuts = covers
         case .wallpaper(let image, let crop, _, let covers):
             if (layer.contents as AnyObject?) !== image { layer.contents = image }
