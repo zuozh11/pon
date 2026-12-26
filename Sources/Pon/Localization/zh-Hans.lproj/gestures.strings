@@ -49,10 +49,10 @@
 "gestures.mission.depth.detail" = "原来被遮挡越多的窗口，在调度中心里越清晰。";
 "gestures.mission.actions" = "鼠标指向调度中心的窗口时";
 "gestures.mission.cross" = "显示关闭按钮";
-"gestures.mission.close" = "⌘W 关闭窗口";
-"gestures.mission.close.detail" = "只关闭鼠标指向的窗口，保留同一应用的其他窗口。";
-"gestures.mission.quit" = "⌘Q 退出应用";
-"gestures.mission.quit.detail" = "退出鼠标指向的应用，影响它的所有窗口。应用可能提示保存。";
+"gestures.mission.shortcuts" = "窗口操作快捷键";
+"gestures.mission.minimize" = "最小化窗口";
+"gestures.mission.close" = "关闭窗口";
+"gestures.mission.quit" = "退出应用";
 "gestures.move.fn" = "Fn 也可能切换输入法或打开表情面板。如果误触，可改用其他键。";
 "gestures.move.command" = "部分应用用 ⌘ 拖动后台窗口。若希望保留这个手势，可换用其他组合。";
 "gestures.move.option" = "部分应用用 ⌥ 拖动来复制内容。选中 ⌥ 后，拖动时它也不会再跳过平铺。";

@@ -49,10 +49,10 @@
 "gestures.mission.depth.detail" = "Las ventanas que estaban tapadas destacan más en Mission Control.";
 "gestures.mission.actions" = "Al apuntar a una ventana en Mission Control";
 "gestures.mission.cross" = "Mostrar botón de cierre";
-"gestures.mission.close" = "⌘W Cerrar ventana";
-"gestures.mission.close.detail" = "Cierra solo la ventana bajo el puntero. Las demás siguen abiertas.";
-"gestures.mission.quit" = "⌘Q Salir de la app";
-"gestures.mission.quit.detail" = "Cierra la app bajo el puntero y todas sus ventanas. Puede pedirte que guardes los cambios.";
+"gestures.mission.shortcuts" = "Atajos para acciones de ventana";
+"gestures.mission.minimize" = "Minimizar ventana";
+"gestures.mission.close" = "Cerrar ventana";
+"gestures.mission.quit" = "Salir de la app";
 "gestures.move.fn" = "Fn también cambia la fuente de entrada o abre los emojis. Prueba otras teclas si es necesario.";
 "gestures.move.command" = "Algunas apps usan ⌘ para arrastrar ventanas del fondo. Elige otra combinación para conservar ese gesto.";
 "gestures.move.option" = "Algunas apps usan ⌥ al arrastrar para duplicar. Si seleccionas ⌥, ya no podrás usarla para evitar el mosaico.";

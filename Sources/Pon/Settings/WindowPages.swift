@@ -213,14 +213,28 @@ struct WindowPage: View {
                     L10n.text("gestures.mission.cross"), L10n.text("gestures.demo.cross"),
                     titleSymbol: "xmark.circle.fill", demo: demo(.cross), $settings.options.closeControls)
                 Rule()
-                OptionRow(
-                    L10n.text("gestures.mission.close"), L10n.text("gestures.mission.close.detail"),
-                    demo: demo(.close), $settings.options.closeShortcut)
-                Rule()
-                OptionRow(
-                    L10n.text("gestures.mission.quit"), L10n.text("gestures.mission.quit.detail"),
-                    demo: demo(.quit), $settings.options.quitShortcut)
+                OptionRow(L10n.text("gestures.mission.shortcuts"), $settings.options.windowShortcuts)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 20) { shortcutLabels }.fixedSize()
+                    VStack(alignment: .leading, spacing: 8) { shortcutLabels }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16).padding(.bottom, 12)
             }
+        }
+    }
+
+    @ViewBuilder private var shortcutLabels: some View {
+        shortcutLabel("M", L10n.text("gestures.mission.minimize"))
+        shortcutLabel("⌘W", L10n.text("gestures.mission.close"), demo: demo(.close))
+        shortcutLabel("⌘Q", L10n.text("gestures.mission.quit"), demo: demo(.quit))
+    }
+
+    private func shortcutLabel(_ key: String, _ title: String, demo: WindowDemo? = nil) -> some View {
+        HStack(spacing: 5) {
+            Keycap(key)
+            Text(title).font(.system(size: 12))
+            if let demo { DemoButton(title: title, demo: demo) }
         }
     }
 

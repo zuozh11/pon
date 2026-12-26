@@ -42,11 +42,19 @@ struct SwitchGesture: Equatable {
     }
     enum Input: Equatable {
         case navigate(reverse: Bool)
+        case move(Direction)
         case confirm
     }
 
     func input(_ code: UInt16, flags: CGEventFlags, reverseKey: UInt16) -> Input? {
         guard !cancelled, !released else { return nil }
+        // Hardware arrows commonly carry both NumericPad and SecondaryFn.
+        if let direction = Direction(rawValue: code),
+            flags.intersection([.maskCommand, .maskControl, .maskShift, .maskAlternate])
+                == (external ? [] : .maskCommand)
+        {
+            return .move(direction)
+        }
         let plain = external && flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty
         if (code == 48 || code == reverseKey)
             && (Self.accepts(flags) || (plain && !flags.contains(.maskSecondaryFn)))

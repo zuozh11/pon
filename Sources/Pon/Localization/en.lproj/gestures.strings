@@ -49,10 +49,10 @@
 "gestures.mission.depth.detail" = "Windows that were covered stand out more in Mission Control.";
 "gestures.mission.actions" = "When pointing to a window in Mission Control";
 "gestures.mission.cross" = "Show close button";
-"gestures.mission.close" = "⌘W Close window";
-"gestures.mission.close.detail" = "Close only the window under the pointer. Other windows stay open.";
-"gestures.mission.quit" = "⌘Q Quit app";
-"gestures.mission.quit.detail" = "Quit the app under the pointer, including all its windows. It may ask you to save.";
+"gestures.mission.shortcuts" = "Window action shortcuts";
+"gestures.mission.minimize" = "Minimize window";
+"gestures.mission.close" = "Close window";
+"gestures.mission.quit" = "Quit app";
 "gestures.move.fn" = "Fn can also switch input sources or open the emoji picker. Try other keys if needed.";
 "gestures.move.command" = "Some apps use ⌘ to drag background windows. Pick another combination to keep that gesture.";
 "gestures.move.option" = "Some apps use ⌥-drag to duplicate items. With ⌥ selected, it no longer bypasses tiling.";

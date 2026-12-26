@@ -443,11 +443,14 @@
             _ = key(48)
             let ready = await within(2400) { switcher.navigating }
             await pause(350)
+            let control = key(Direction.right.rawValue, flags: [.maskControl, .maskNumericPad, .maskSecondaryFn])
             let taken = key(Direction.right.rawValue, flags: [.maskCommand, .maskNumericPad, .maskSecondaryFn])
+            await pause(100)
+            let selected = switcher.actions.recent?.hovered(MainLoop.pointer, exact: true)?.target
             switcher.released([], now: now)
             let confirmed = await within(2500) { !switcher.switching }
-            check(ready && !taken && confirmed, "Mission Control does not intercept arrow keys")
-            check(SystemWindow.frontmost() == canvas, "selected window has focus")
+            check(ready && !control && taken && confirmed, "Mission Control handles Command arrows only")
+            check(selected != nil && SystemWindow.frontmost() == selected, "selected window has focus")
         }
     }
 #endif

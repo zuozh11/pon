@@ -75,6 +75,30 @@ enum MissionGeometry {
         return distance
     }
 
+    // Prefer a shared row/column. A small centre offset in the same row
+    // should never turn a horizontal neighbour into an Up or Down target.
+    static func neighbor(_ direction: Direction, from tile: MissionTile, in tiles: [MissionTile]) -> MissionTile? {
+        func axes(_ rect: CGRect) -> CGRect {
+            direction.horizontal ? rect : CGRect(x: rect.minY, y: rect.minX, width: rect.height, height: rect.width)
+        }
+        let origin = axes(tile.frame)
+        var best: (Int, CGFloat, CGFloat, CGWindowID)?
+        var result: MissionTile?
+        for candidate in tiles where candidate.id != tile.id {
+            let frame = axes(candidate.frame)
+            let along = (frame.midX - origin.midX) * (direction.leading ? -1 : 1)
+            let across = abs(frame.midY - origin.midY)
+            let overlap = min(origin.maxY, frame.maxY) - max(origin.minY, frame.minY)
+            let aligned = overlap >= min(origin.height, frame.height) / 4
+            guard along > 0, aligned || along >= across else { continue }
+            let score = (aligned ? 0 : 1, hypot(along, across), across, candidate.id)
+            if let best, best <= score { continue }
+            best = score
+            result = candidate
+        }
+        return result
+    }
+
     static func pointer(_ point: CGPoint, in tiles: [MissionTile]) -> (index: Int, hit: Bool)? {
         guard !tiles.isEmpty else { return nil }
         var hits = 0

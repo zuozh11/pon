@@ -49,10 +49,10 @@
 "gestures.mission.depth.detail" = "가려졌던 윈도우일수록 Mission Control에서 더 선명하게 표시됩니다.";
 "gestures.mission.actions" = "Mission Control에서 윈도우에 포인터를 올릴 때";
 "gestures.mission.cross" = "닫기 버튼 보기";
-"gestures.mission.close" = "⌘W 윈도우 닫기";
-"gestures.mission.close.detail" = "포인터 아래의 윈도우만 닫고 다른 윈도우는 유지합니다.";
-"gestures.mission.quit" = "⌘Q 앱 종료";
-"gestures.mission.quit.detail" = "포인터 아래 앱의 모든 윈도우를 닫고 앱을 종료합니다. 저장을 요청할 수 있습니다.";
+"gestures.mission.shortcuts" = "윈도우 동작 단축키";
+"gestures.mission.minimize" = "윈도우 최소화";
+"gestures.mission.close" = "윈도우 닫기";
+"gestures.mission.quit" = "앱 종료";
 "gestures.move.fn" = "Fn 키는 입력 소스 전환이나 이모티콘 선택에도 쓰입니다. 필요하면 다른 키를 선택하세요.";
 "gestures.move.command" = "일부 앱은 ⌘로 뒤쪽 윈도우를 드래그합니다. 이 기능을 유지하려면 다른 조합을 선택하세요.";
 "gestures.move.option" = "일부 앱은 ⌥를 누르고 드래그하면 항목을 복제합니다. ⌥를 선택하면 이 키로 분할을 건너뛸 수 없습니다.";

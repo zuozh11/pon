@@ -54,8 +54,7 @@ struct Preferences: Equatable, Codable {
     var depthStrength = 1.0
     var blueSelection = true
     var closeControls = true
-    var closeShortcut = true
-    var quitShortcut = true
+    var windowShortcuts = true
     var ignored: [String] = []
     var hotkeys: [String: Shortcut] = [:]
 
@@ -120,7 +119,11 @@ struct Preferences: Equatable, Codable {
         for (key, value) in saved where fields[key] != nil && !fixed.contains(key) { fields[key] = value }
         // Earlier versions used the same spacing along seams and screen edges.
         if saved["margin"] == nil, let oldGap = saved["gap"] { fields["margin"] = oldGap }
-        if saved["closeShortcut"] == nil { fields["closeShortcut"] = fields["closeControls"] }
+        // A single switch must never opt a user back into either destructive shortcut.
+        if saved["windowShortcuts"] == nil {
+            let close = saved["closeShortcut"] as? Bool ?? saved["closeControls"] as? Bool ?? true
+            fields["windowShortcuts"] = close && (saved["quitShortcut"] as? Bool ?? true)
+        }
         if let keys = saved["dragModifiers"] as? [String] {
             fields["dragModifiers"] = keys.filter { DragModifier(rawValue: $0) != nil }
         } else {

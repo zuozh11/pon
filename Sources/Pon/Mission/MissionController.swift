@@ -7,8 +7,18 @@ final class MissionController {
     private var options: Preferences { settings.options }
     private let placement: Placement
     private var pairing = MissionPairing()
+    private struct Pause {
+        let started: CFTimeInterval
+        let display: CGDirectDisplayID
+        let removed: WindowTarget?
+        var resumeAt: CGPoint?
+        var tiles: [MissionTile] = []
+    }
+    private var pause: Pause?
+
     var watchingPair: Bool {
-        options.missionPairing && active?.gesture.external == true && (showing || pairing.drop != nil)
+        pause == nil && options.missionPairing && active?.gesture.external == true
+            && (showing || pairing.drop != nil)
     }
 
     func cancelPair() { pairing = MissionPairing() }
@@ -45,6 +55,9 @@ final class MissionController {
         self.settings = settings
         self.placement = placement
         actions = OverviewActions(settings)
+        actions.minimized = { [weak self] item in
+            self?.pauseOverview(at: CACurrentMediaTime(), minimizing: item)
+        }
         placement.recents = { [weak self] in self?.focus.history ?? [] }
     }
 
@@ -159,6 +172,7 @@ final class MissionController {
     }
 
     func stop() {
+        pause = nil
         cancelPair()
         desktopStack = []
         entryProbe?.invalidate()
@@ -272,7 +286,7 @@ final class MissionController {
                 captureEntry(run, screen: screen, overview: true, checked: snapshot.helpers)
                 runs.append(run)
                 overview(run, now: now, initial: snapshot)
-            } else {
+            } else if !paused(snapshot, run: nil, now: CACurrentMediaTime()) {
                 display(snapshot, run: nil)
             }
             schedule()
@@ -293,12 +307,95 @@ final class MissionController {
     /// cannot commit a selection. A real Tab-up also covers a lost flags event.
     func released(_ flags: CGEventFlags, now: CFTimeInterval) {
         guard let tail = runs.last, tail.gesture.releaseCommand(flags, at: now) else { return }
+        if pause != nil, tail === active, !tail.gesture.cancelled { leaveOpen(tail, at: now) }
         wake()
     }
 
-    func key(_ code: UInt16, flags: CGEventFlags, repeated: Bool, now: CFTimeInterval) -> Bool {
+    // A release during a zoom or reflow must not commit the underlying tile.
+    private func leaveOpen(_ run: MissionSession, at now: CFTimeInterval) {
+        run.gesture = SwitchGesture(at: now, delay: 0, reverse: false, external: true)
+        pause?.resumeAt = nil
+        visibilityChanged?()
+    }
+
+    private func pauseOverview(at now: CFTimeInterval, minimizing item: OverviewItem? = nil) {
+        let run = active
+        let resume = run?.mouse == false && run?.target == item?.target ? MainLoop.pointer : nil
+        guard let display = item?.display ?? NSScreen.at(MainLoop.pointer)?.displayID ?? run?.display else {
+            return
+        }
+        pause = Pause(started: now, display: display, removed: item?.target, resumeAt: resume)
         cancelPair()
+        actions.clear()
+        hud.clear(fadeWallpaper: false)
+        guard let run else { return }
+        if run.engine != nil { run.phase = .navigating }
+        run.mouse = true
+        run.target = nil
+        run.lastConfirmed = nil
+        run.lastHover = nil
+        run.hoverRefresh = nil
+        if let item, run.restore == item.target { run.restore = nil }
+        if run.gesture.released, !run.gesture.cancelled { leaveOpen(run, at: now) }
+    }
+
+    private func paused(_ snapshot: OverviewSnapshot, run: MissionSession?, now: CFTimeInterval) -> Bool {
+        guard let state = pause else { return false }
+        // Allow for native key dispatch before accepting two matching frames.
+        // A zoom can last indefinitely. Never expire it on a timer.
+        let tiles = snapshot.settledTiles(on: state.display)
+        let removed = snapshot.item(state.removed) == nil
+        guard now - state.started >= 0.12, removed || now - state.started >= options.openTimeout,
+            MissionGeometry.stable(state.tiles, tiles)
+                || !snapshot.items.contains(where: { $0.display == state.display })
+        else {
+            pause?.tiles = tiles
+            return true
+        }
+        pause = nil
+        run?.phase = .navigating
+        if removed, let point = state.resumeAt, let run, !run.gesture.released, !run.gesture.cancelled,
+            NSEvent.pressedMouseButtons == 0, MainLoop.pointer == point,
+            NSScreen.at(point)?.displayID == run.display
+        {
+            run.move(nil, at: point, in: snapshot, candidates: selectable(snapshot, on: run.display))
+        }
+        visibilityChanged?()
+        return false
+    }
+
+    private func selectable(_ snapshot: OverviewSnapshot, on display: CGDirectDisplayID) -> [OverviewItem] {
+        let local = SettingsWindow.visibleTarget
+        return snapshot.items.filter {
+            $0.display == display && !snapshot.helpers.pending.contains($0.target)
+                && $0.target.allowsOverview(options, settings: local)
+        }
+    }
+
+    func key(_ code: UInt16, flags: CGEventFlags, repeated: Bool, now: CFTimeInterval) -> Bool {
         guard options.hasOverview else { return false }
+        if !showing && !switching && entryRetry?.isValid != true && (code == 49 || code == 46) { return false }
+        let dragging = pairing.dragging || (showing && NSEvent.pressedMouseButtons != 0)
+        if !dragging || code == 53 { cancelPair() }
+        if code == 53 { actions.cancelRequest() }
+        let known =
+            showing || active?.phase == .opening
+            || entrySignal?.protectsShortcut(retrying: entryRetry?.isValid == true) == true
+        let modifiers = flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl])
+        if code == 49, known, modifiers.isEmpty, !flags.contains(.maskSecondaryFn), !dragging {
+            if !switching && !showing { health(announced: true) }
+            if showing || active?.phase == .opening { pauseOverview(at: now) }
+            return false
+        }
+        if pause != nil {
+            if code == 53 {
+                pause?.resumeAt = nil
+                return false
+            }
+            if modifiers.isEmpty, [36, 76, 46].contains(code) || Direction(rawValue: code) != nil { return true }
+            if modifiers == .maskCommand, [12, 13, 46].contains(code) { return true }
+            return active?.gesture.input(code, flags: flags, reverseKey: options.reverseKeyCode) != nil
+        }
         // Give macOS the original key down, including reverse cycling. There is no
         // safe way to give back a short press after swallowing it to time a hold.
         if code == 48, SwitchGesture.accepts(flags), stageManagerEnabled() {
@@ -307,9 +404,8 @@ final class MissionController {
         }
         if actions.shortcut(
             code, flags: flags, repeated: repeated,
-            knownVisible: showing || active?.phase == .opening
-                || entrySignal?.protectsShortcut(retrying: entryRetry?.isValid == true) == true,
-            closing: active?.phase == .closing)
+            knownVisible: known,
+            closing: active?.phase == .closing, external: active?.gesture.external != false)
         {
             return true
         }
@@ -323,15 +419,35 @@ final class MissionController {
                 return !tail.gesture.external
             }
             let input = tail.gesture.input(code, flags: flags, reverseKey: options.reverseKeyCode)
-            if tail.gesture.external, input != nil, !OverviewSnapshot.isPresent() { return false }
+            if tail.gesture.external, input != nil, input != .confirm, !OverviewSnapshot.isPresent() {
+                return false
+            }
+            if case .move(let direction) = input {
+                guard !dragging, tail === active, tail.phase == .navigating || tail.phase == .opening else {
+                    return false
+                }
+                guard !repeated, let snapshot = actions.recent, snapshot.process == tail.engine else { return true }
+                let point = MainLoop.pointer
+                if tail.mouse, let screen = NSScreen.at(point) { tail.display = screen.displayID }
+                tail.move(direction, at: point, in: snapshot, candidates: selectable(snapshot, on: tail.display))
+                wake()
+                return true
+            }
             if case .confirm = input {
+                let point = MainLoop.pointer
+                guard let snapshot = OverviewSnapshot.readNative(), snapshot.process == tail.engine else {
+                    return true
+                }
+                if let display = NSScreen.at(point)?.displayID, snapshot.enlarged(on: display) {
+                    pauseOverview(at: now)
+                    return true
+                }
                 if tail.mouse {
                     // Pin the tile under the pointer at Return, between overview ticks.
                     // Do not use the previous hover or the nearest tile in a gap.
-                    let point = MainLoop.pointer
-                    guard let snapshot = actions.recent, snapshot.process == tail.engine,
-                        let position = snapshot.pointer(point, in: snapshot.items), position.hit
-                    else { return false }
+                    guard let position = snapshot.pointer(point, in: snapshot.items), position.hit else {
+                        return false
+                    }
                     let item = snapshot.items[position.index]
                     guard item.display == NSScreen.at(point)?.displayID,
                         !snapshot.helpers.pending.contains(item.target),
@@ -385,6 +501,7 @@ final class MissionController {
         else { return }
         let point = event.location
         if let p = run.lastHover, abs(point.x - p.x) + abs(point.y - p.y) <= 3 { return }
+        pause?.resumeAt = nil
         run.manual = true
         run.mouse = true
         run.lastHover = nil
@@ -431,7 +548,7 @@ final class MissionController {
         guard let run = active else {
             let native = showing && !SystemWindow.secureInput
             if native, let snapshot = OverviewSnapshot.readNative() {
-                display(snapshot, run: nil)
+                if !paused(snapshot, run: nil, now: now) { display(snapshot, run: nil) }
             } else {
                 clearVisuals()
                 worker?.invalidate()
@@ -617,6 +734,16 @@ final class MissionController {
             return
         }
         run.engine = snapshot.process
+        // A late native entry or a lost Space event can miss the first guard.
+        // Don't confuse a normal opening animation or native drag with a zoom.
+        if pause == nil, !pairing.dragging, pairing.drop == nil, NSEvent.pressedMouseButtons == 0,
+            snapshot.enlarged(on: run.display),
+            actions.recent?.settledTiles(on: run.display).isEmpty == false
+                || (run.gesture.external && (run.gesture.released || snapshot.sameGeometry(as: actions.recent)))
+        {
+            pauseOverview(at: now)
+        }
+        if paused(snapshot, run: run, now: now) { return }
         if let drop = pairing.drop {
             // The up event has now gone through to Mission Control. Its layout
             // can spring back, so keep the release hit and recheck identities.
@@ -745,6 +872,7 @@ final class MissionController {
     }
 
     private func clearVisuals(fadeWallpaper: Bool = false) {
+        pause = nil
         hud.clear(fadeWallpaper: fadeWallpaper && options.motion)
         hud.backdrop = nil
         if showing {
@@ -846,6 +974,7 @@ final class MissionController {
         cancelPair()
         // Bridge the 300 ms native retry period and the next 500 ms desktop sample.
         // A fresh desktop sample always replaces this snapshot, including changed z-order.
+        pause = nil
         if active?.opened != nil {
             returningUntil = CACurrentMediaTime() + 0.85
             desktopValidUntil = returningUntil

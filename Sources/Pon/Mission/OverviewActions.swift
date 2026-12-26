@@ -10,14 +10,22 @@ final class OverviewActions {
     private var pending: DispatchWorkItem?
     private(set) var recent: OverviewSnapshot?
     var needsMouseTap: Bool { cross != nil || pressed != nil }
+    private enum Operation { case close, quit, minimize }
+    var minimized: ((OverviewItem) -> Void)?
+    private var stableDisplay: CGDirectDisplayID?
     var changed: (() -> Void)?
 
     init(_ settings: Settings) { self.settings = settings }
 
-    func clear() {
+    func cancelRequest() {
         pending?.cancel()
         pending = nil
+    }
+
+    func clear() {
+        cancelRequest()
         recent = nil
+        stableDisplay = nil
         cross = nil
         // Keep a swallowed press through the matching release when the
         // thumbnail closes or the system overview exits underneath it.
@@ -30,6 +38,12 @@ final class OverviewActions {
     }
 
     func update(_ snapshot: OverviewSnapshot) {
+        stableDisplay = nil
+        if let recent, let display = NSScreen.at(MainLoop.pointer)?.displayID, snapshot.process == recent.process,
+            MissionGeometry.stable(recent.settledTiles(on: display), snapshot.settledTiles(on: display))
+        {
+            stableDisplay = display
+        }
         recent = snapshot
         let old = needsMouseTap
         let target =
@@ -49,7 +63,7 @@ final class OverviewActions {
     func mouse(_ type: CGEventType, at p: CGPoint) -> Bool {
         if type == .leftMouseUp, let down = pressed {
             pressed = nil
-            if down.matches(cross), down.containsCross(p) { request(down, quit: false, click: true) }
+            if down.matches(cross), down.containsCross(p) { request(down, operation: .close, click: true) }
             changed?()
             return true
         }
@@ -57,25 +71,37 @@ final class OverviewActions {
         pressed = nil
         guard let cross, cross.containsCross(p), settings.options.closeControls,
             !SystemWindow.secureInput, let snapshot = recent,
-            cross.matches(snapshot.cross(at: p, previous: cross))
+            cross.matches(snapshot.cross(at: p, previous: cross)),
+            stillPointedAt(cross, click: true)
         else { return false }
         pressed = cross
         return true
     }
 
-    func shortcut(_ code: UInt16, flags: CGEventFlags, repeated: Bool, knownVisible: Bool, closing: Bool) -> Bool {
-        guard code == 13 || code == 12, SwitchGesture.accepts(flags), !flags.contains(.maskShift),
-            settings.options.hasOverview
-        else { return false }
-        let enabled = code == 13 ? settings.options.closeShortcut : settings.options.quitShortcut
+    func shortcut(
+        _ code: UInt16, flags: CGEventFlags, repeated: Bool, knownVisible: Bool, closing: Bool, external: Bool
+    ) -> Bool {
+        let plain = flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl, .maskSecondaryFn])
+            .isEmpty
+        let command = SwitchGesture.accepts(flags) && !flags.contains(.maskShift)
+        let operation: Operation
+        switch code {
+        case 13 where command: operation = .close
+        case 12 where command: operation = .quit
+        case 46 where command || (external && plain):
+            guard knownVisible || closing || recent != nil else { return false }
+            operation = .minimize
+        default: return false
+        }
+        let enabled = settings.options.windowShortcuts && (operation != .minimize || stableDisplay != nil)
         return Self.routeShortcut(
             closing: closing, actionable: enabled && !repeated, knownVisible: knownVisible || recent != nil,
             present: OverviewSnapshot.isPresent(), snapshot: recent ?? OverviewSnapshot.read()
         ) { snapshot in
-            if let item = snapshot.hovered(MainLoop.pointer, exact: true),
+            if NSEvent.pressedMouseButtons == 0, let item = snapshot.hovered(MainLoop.pointer, exact: true),
                 !snapshot.helpers.pending.contains(item.target)
             {
-                request(item, quit: code == 12, click: false)
+                request(item, operation: operation, click: false)
             }
         }
     }
@@ -96,12 +122,24 @@ final class OverviewActions {
     private func stillPointedAt(_ item: OverviewItem, click: Bool) -> Bool {
         let point = MainLoop.pointer
         guard !click || item.containsCross(point), let fresh = OverviewSnapshot.read() else { return false }
-        guard !fresh.helpers.pending.contains(item.target) else { return false }
+        guard recent == nil || fresh.process == recent?.process, !fresh.helpers.pending.contains(item.target) else {
+            return false
+        }
         let checked = click ? fresh.cross(at: point, previous: item) : fresh.hovered(point, exact: true)
         return item.matches(checked) && !SystemWindow.secureInput
     }
 
-    private func request(_ item: OverviewItem, quit: Bool, click: Bool) {
+    private func canMinimize(_ item: OverviewItem) -> Bool {
+        guard stableDisplay == item.display, NSEvent.pressedMouseButtons == 0, !SystemWindow.secureInput,
+            let recent, let fresh = OverviewSnapshot.readNative(), fresh.process == recent.process,
+            MissionGeometry.stable(recent.settledTiles(on: item.display), fresh.settledTiles(on: item.display)),
+            !fresh.helpers.pending.contains(item.target), item.display == NSScreen.at(MainLoop.pointer)?.displayID
+        else { return false }
+        return item.matches(fresh.hovered(MainLoop.pointer, exact: true))
+    }
+
+    private func request(_ item: OverviewItem, operation: Operation, click: Bool) {
+        let quit = operation == .quit
         guard pending == nil,
             item.target.allowsOverview(settings.options, settings: SettingsWindow.visibleTarget, quit: quit)
         else { return }
@@ -109,24 +147,44 @@ final class OverviewActions {
             guard let self else { return }
             self.pending = nil
             let options = self.settings.options
-            let enabled = quit ? options.quitShortcut : (click ? options.closeControls : options.closeShortcut)
+            let enabled = click ? options.closeControls : options.windowShortcuts
             guard self.settings.running, options.hasOverview, enabled, AXIsProcessTrusted(),
                 !SystemWindow.secureInput,
                 item.target.allowsOverview(
                     self.settings.options, settings: SettingsWindow.visibleTarget, quit: quit)
             else { return }
             if item.target.pid == getpid() {
-                guard !quit, self.stillPointedAt(item, click: click),
-                    let window = SettingsWindow.window(for: item.target), window.attachedSheet == nil,
-                    window.standardWindowButton(.closeButton)?.isEnabled == true
+                guard !quit, operation == .minimize || self.stillPointedAt(item, click: click),
+                    let window = SettingsWindow.window(for: item.target), window.attachedSheet == nil
                 else { return }
-                window.performClose(nil)
+                if operation == .minimize {
+                    guard window.standardWindowButton(.miniaturizeButton)?.isEnabled == true,
+                        self.canMinimize(item)
+                    else { return }
+                    window.miniaturize(nil)
+                    self.minimized?(item)
+                } else if window.standardWindowButton(.closeButton)?.isEnabled == true {
+                    window.performClose(nil)
+                }
                 return
             }
             guard let window = item.target.axElement(), WindowTarget(window) == item.target,
                 let application = item.target.owner, application.activationPolicy == .regular,
                 !application.isTerminated
             else { return }
+            if operation == .minimize {
+                var writable: DarwinBoolean = false
+                let key = kAXMinimizedAttribute as CFString
+                guard AXUIElementIsAttributeSettable(window, key, &writable) == .success, writable.boolValue,
+                    attribute(window, kAXMinimizedAttribute) as? Bool == false,
+                    let button = window.element(kAXMinimizeButtonAttribute),
+                    attribute(button, kAXEnabledAttribute) as? Bool == true,
+                    WindowTarget(window) == item.target, self.canMinimize(item),
+                    AXUIElementSetAttributeValue(window, key, kCFBooleanTrue) == .success
+                else { return }
+                self.minimized?(item)
+                return
+            }
             let button = quit ? nil : window.element(kAXCloseButtonAttribute)
             guard self.stillPointedAt(item, click: click) else { return }
             if quit {

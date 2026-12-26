@@ -49,10 +49,10 @@
 "gestures.mission.depth.detail" = "Чем сильнее окно было перекрыто, тем заметнее оно в Mission Control.";
 "gestures.mission.actions" = "При наведении на окно в Mission Control";
 "gestures.mission.cross" = "Показывать кнопку закрытия";
-"gestures.mission.close" = "⌘W Закрыть окно";
-"gestures.mission.close.detail" = "Закрывает только окно под указателем. Другие окна остаются открытыми.";
-"gestures.mission.quit" = "⌘Q Завершить приложение";
-"gestures.mission.quit.detail" = "Завершает приложение под указателем и закрывает все его окна. Возможен запрос на сохранение.";
+"gestures.mission.shortcuts" = "Сочетания клавиш для окон";
+"gestures.mission.minimize" = "Свернуть окно";
+"gestures.mission.close" = "Закрыть окно";
+"gestures.mission.quit" = "Завершить приложение";
 "gestures.move.fn" = "Fn также меняет источник ввода или открывает эмодзи. При необходимости выберите другие клавиши.";
 "gestures.move.command" = "Некоторые приложения используют ⌘ для перемещения фоновых окон. Выберите другое сочетание, чтобы сохранить жест.";
 "gestures.move.option" = "В некоторых приложениях ⌥ при перетягивании создаёт копию. Если выбрать ⌥, эта клавиша не будет отключать раскладку.";

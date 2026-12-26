@@ -45,6 +45,23 @@ struct OverviewSnapshot {
     let items: [OverviewItem]
     let helpers: FixedHelpers
 
+    // Space enlarges a surface without updating its AX button. Even an
+    // exact AX hit on a different button can then be hidden underneath it.
+    func enlarged(on display: CGDirectDisplayID) -> Bool {
+        items.contains {
+            $0.display == display && $0.live.width > $0.frame.width + 2.01
+                && $0.live.height > $0.frame.height + 2.01
+        }
+    }
+
+    func settledTiles(on display: CGDirectDisplayID) -> [MissionTile] {
+        let local = items.filter { $0.display == display }
+        guard !enlarged(on: display), local.allSatisfy(\.landed) else { return [] }
+        // AX can report the destination for the whole animation. Compare
+        // consecutive compositor frames before accepting a new selection.
+        return local.map { MissionTile(id: $0.tile.id, frame: $0.live) }
+    }
+
     func sameGeometry(as previous: Self?) -> Bool {
         guard let previous, process == previous.process else { return false }
         return items.elementsEqual(previous.items) { $0.matches($1) && $0.live == $1.live }
@@ -147,7 +164,7 @@ struct OverviewSnapshot {
                 let item = items.first(where: { $0.target.number == id })
             {
                 if !exact { return item }
-                guard CFEqual(hit, item.element), item.frame.contains(point),
+                guard CFEqual(hit, item.element), item.frame.contains(point), !enlarged(on: item.display),
                     item.live.matchesPlacement(item.frame, tolerance: 2.01)
                 else { return nil }
                 return item

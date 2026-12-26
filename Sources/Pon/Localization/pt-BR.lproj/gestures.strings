@@ -49,10 +49,10 @@
 "gestures.mission.depth.detail" = "As janelas que estavam cobertas ganham destaque no Mission Control.";
 "gestures.mission.actions" = "Ao apontar para uma janela no Mission Control";
 "gestures.mission.cross" = "Mostrar botão de fechar";
-"gestures.mission.close" = "⌘W Fechar janela";
-"gestures.mission.close.detail" = "Fecha só a janela sob o cursor. As demais continuam abertas.";
-"gestures.mission.quit" = "⌘Q Encerrar app";
-"gestures.mission.quit.detail" = "Encerra o app sob o cursor e fecha todas as janelas dele. O app pode pedir para salvar as alterações.";
+"gestures.mission.shortcuts" = "Atalhos de ações da janela";
+"gestures.mission.minimize" = "Minimizar janela";
+"gestures.mission.close" = "Fechar janela";
+"gestures.mission.quit" = "Encerrar app";
 "gestures.move.fn" = "Fn também pode alternar a fonte de entrada ou abrir os emojis. Tente outras teclas se necessário.";
 "gestures.move.command" = "Alguns apps usam ⌘ para arrastar janelas ao fundo. Escolha outra combinação para manter esse gesto.";
 "gestures.move.option" = "Alguns apps duplicam itens ao arrastar com ⌥. Se você escolher ⌥, essa tecla deixará de ignorar o mosaico.";

@@ -49,10 +49,10 @@
 "gestures.mission.depth.detail" = "Zuvor verdeckte Fenster treten in Mission Control deutlicher hervor.";
 "gestures.mission.actions" = "Beim Zeigen auf ein Fenster in Mission Control";
 "gestures.mission.cross" = "Schließtaste anzeigen";
-"gestures.mission.close" = "⌘W Fenster schließen";
-"gestures.mission.close.detail" = "Schließt nur das Fenster unter dem Zeiger. Andere bleiben offen.";
-"gestures.mission.quit" = "⌘Q App beenden";
-"gestures.mission.quit.detail" = "Beendet die App unter dem Zeiger mit allen Fenstern. Eventuell wirst du zum Sichern aufgefordert.";
+"gestures.mission.shortcuts" = "Kurzbefehle für Fensteraktionen";
+"gestures.mission.minimize" = "Fenster minimieren";
+"gestures.mission.close" = "Fenster schließen";
+"gestures.mission.quit" = "App beenden";
 "gestures.move.fn" = "Fn kann auch die Eingabequelle wechseln oder die Emoji-Auswahl öffnen. Nutze bei Bedarf andere Tasten.";
 "gestures.move.command" = "Manche Apps nutzen ⌘ zum Ziehen von Hintergrundfenstern. Wähle eine andere Kombination, um die Geste zu behalten.";
 "gestures.move.option" = "Manche Apps duplizieren beim Ziehen mit ⌥. Wenn du ⌥ wählst, kannst du damit das Einrasten nicht mehr umgehen.";

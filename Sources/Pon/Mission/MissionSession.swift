@@ -83,6 +83,49 @@ final class MissionSession {
         return MissionGeometry.ordered(candidates.map(\.tile)).compactMap { lookup[$0.id] }
     }
 
+    // Rebase Tab on the spatial selection without changing its cycle order.
+    func move(_ direction: Direction?, at point: CGPoint, in snapshot: OverviewSnapshot, candidates: [OverviewItem])
+    {
+        let sorted = navigationOrder(candidates)
+        let tiles = sorted.map(\.tile)
+        let index: Int
+        if let direction {
+            let origin: MissionTile
+            if !mouse, let target, let item = sorted.first(where: { $0.target == target }) {
+                origin = item.tile
+            } else {
+                guard let position = snapshot.pointer(point, in: sorted) else { return }
+                origin =
+                    position.hit
+                    ? tiles[position.index] : MissionTile(id: 0, frame: CGRect(origin: point, size: .zero))
+            }
+            guard let next = MissionGeometry.neighbor(direction, from: origin, in: tiles),
+                let i = tiles.firstIndex(of: next)
+            else { return }
+            index = i
+        } else {
+            // A keyboard minimization left a gap. Pick the nearest surviving tile.
+            guard let nearest = MissionGeometry.pointer(point, in: tiles) else { return }
+            index = nearest.index
+        }
+        if mouse {
+            originalPoint = point
+            manual = false
+            moved = false
+        }
+        mouse = false
+        phase = .navigating
+        ordered = sorted.map(\.target)
+        base = index
+        firstStep = gesture.steps
+        resumeDirection = nil
+        resumeAnchor = nil
+        selectionChanged = true
+        target = ordered[index]
+        lastConfirmed = target
+        lastHover = nil
+    }
+
     func point(at point: CGPoint, in snapshot: OverviewSnapshot, candidates: [OverviewItem]) {
         guard let pointer = snapshot.pointer(point, in: candidates), pointer.hit else {
             target = nil

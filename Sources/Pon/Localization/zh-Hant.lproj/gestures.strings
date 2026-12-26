@@ -49,10 +49,10 @@
 "gestures.mission.depth.detail" = "原來被遮擋越多的視窗，在指揮中心裡越清晰。";
 "gestures.mission.actions" = "滑鼠指向指揮中心的視窗時";
 "gestures.mission.cross" = "顯示關閉按鈕";
-"gestures.mission.close" = "⌘W 關閉視窗";
-"gestures.mission.close.detail" = "只關閉滑鼠指向的視窗，保留同一 App 的其他視窗。";
-"gestures.mission.quit" = "⌘Q 結束 App";
-"gestures.mission.quit.detail" = "結束滑鼠指向的 App，影響它的所有視窗。App 可能提示儲存。";
+"gestures.mission.shortcuts" = "視窗操作快速鍵";
+"gestures.mission.minimize" = "縮到最小";
+"gestures.mission.close" = "關閉視窗";
+"gestures.mission.quit" = "結束 App";
 "gestures.move.fn" = "Fn 也可能切換輸入法或開啟表情面板。如果誤觸，可改用其他鍵。";
 "gestures.move.command" = "部分 App 用 ⌘ 拖移背景視窗。若希望保留這個手勢，可換用其他組合。";
 "gestures.move.option" = "部分 App 用 ⌥ 拖移來複製內容。選取 ⌥ 後，拖移時它也不會再跳過平鋪。";

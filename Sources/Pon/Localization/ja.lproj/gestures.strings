@@ -49,10 +49,10 @@
 "gestures.mission.depth.detail" = "隠れていたウインドウほど Mission Control で鮮明に表示します。";
 "gestures.mission.actions" = "Mission Control でウインドウをポイントしたとき";
 "gestures.mission.cross" = "閉じるボタンを表示";
-"gestures.mission.close" = "⌘W で閉じる";
-"gestures.mission.close.detail" = "ポインタの下のウインドウだけを閉じます。";
-"gestures.mission.quit" = "⌘Q でアプリを終了";
-"gestures.mission.quit.detail" = "ポインタの下のアプリの全ウインドウを閉じます。保存を求められる場合があります。";
+"gestures.mission.shortcuts" = "ウインドウ操作のショートカット";
+"gestures.mission.minimize" = "しまう";
+"gestures.mission.close" = "閉じる";
+"gestures.mission.quit" = "アプリを終了";
 "gestures.move.fn" = "Fn は入力ソースの切り替えや絵文字にも使います。必要に応じて別のキーを選んでください。";
 "gestures.move.command" = "⌘ で背面のウインドウをドラッグするアプリでは、別の組み合わせを選んでください。";
 "gestures.move.option" = "⌥ を押してドラッグすると複製するアプリがあります。⌥ を選ぶと分割の一時解除には使えません。";

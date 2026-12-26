@@ -49,10 +49,10 @@
 "gestures.mission.depth.detail" = "Le finestre prima coperte risaltano di più in Mission Control.";
 "gestures.mission.actions" = "Quando punti una finestra in Mission Control";
 "gestures.mission.cross" = "Mostra pulsante di chiusura";
-"gestures.mission.close" = "⌘W Chiudi finestra";
-"gestures.mission.close.detail" = "Chiude solo la finestra sotto il puntatore. Le altre restano aperte.";
-"gestures.mission.quit" = "⌘Q Esci dall’app";
-"gestures.mission.quit.detail" = "Esce dall’app sotto il puntatore chiudendone tutte le finestre. Potrebbe chiederti di salvare.";
+"gestures.mission.shortcuts" = "Abbreviazioni per le finestre";
+"gestures.mission.minimize" = "Riduci a icona";
+"gestures.mission.close" = "Chiudi finestra";
+"gestures.mission.quit" = "Esci dall’app";
 "gestures.move.fn" = "Fn può anche cambiare sorgente di input o aprire le emoji. Se necessario prova altri tasti.";
 "gestures.move.command" = "Alcune app usano ⌘ per trascinare finestre sullo sfondo. Scegli un’altra combinazione per mantenere il gesto.";
 "gestures.move.option" = "Alcune app duplicano gli elementi trascinati con ⌥. Se selezioni ⌥ non potrai più usarlo per evitare l’affiancamento.";

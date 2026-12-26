@@ -49,10 +49,10 @@
 "gestures.mission.depth.detail" = "Les fenêtres auparavant masquées ressortent dans Mission Control.";
 "gestures.mission.actions" = "Au survol d’une fenêtre dans Mission Control";
 "gestures.mission.cross" = "Afficher le bouton de fermeture";
-"gestures.mission.close" = "⌘W Fermer la fenêtre";
-"gestures.mission.close.detail" = "Fermer uniquement la fenêtre sous le pointeur.";
-"gestures.mission.quit" = "⌘Q Quitter l’app";
-"gestures.mission.quit.detail" = "Quitter l’app sous le pointeur et fermer toutes ses fenêtres. L’app peut demander d’enregistrer les modifications.";
+"gestures.mission.shortcuts" = "Raccourcis de gestion des fenêtres";
+"gestures.mission.minimize" = "Réduire la fenêtre";
+"gestures.mission.close" = "Fermer la fenêtre";
+"gestures.mission.quit" = "Quitter l’app";
 "gestures.move.fn" = "Fn peut changer de source de saisie ou afficher les Emoji. Essayez d’autres touches si nécessaire.";
 "gestures.move.command" = "Certaines apps utilisent ⌘ pour déplacer les fenêtres en arrière-plan. Choisissez une autre combinaison pour garder ce geste.";
 "gestures.move.option" = "Certaines apps utilisent ⌥ pour dupliquer par glissement. Si vous choisissez ⌥, cette touche ne désactive plus la mosaïque.";
