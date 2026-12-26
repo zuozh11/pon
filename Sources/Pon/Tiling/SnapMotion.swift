@@ -9,7 +9,8 @@ enum SnapMotion {
     struct Write: @unchecked Sendable {
         let element: AXUIElement
         let pid: pid_t
-        let values: [(CFString, AXValue)]
+        private let values: [(CFString, AXValue)]
+        private let positionFirst: [(CFString, AXValue)]?
 
         init?(_ window: Window, from start: CGRect, to goal: CGRect, in area: CGRect) {
             guard start != goal, let element = window.element, let target = window.target else { return nil }
@@ -35,10 +36,30 @@ enum SnapMotion {
                 changes.append((kAXSizeAttribute as CFString, dimensions))
             }
             values = changes
+            // Keep the ordinary fitting order when no transition was requested,
+            // when crossing displays, and for mixed three-write corrections.
+            if changes.count == 2, area.contains(start), area.contains(goal) {
+                positionFirst = [
+                    (kAXPositionAttribute as CFString, position), (kAXSizeAttribute as CFString, dimensions),
+                ]
+            } else {
+                positionFirst = nil
+            }
         }
 
-        func send(active: () -> Bool = { true }) {
-            for (attribute, value) in values {
+        func send(
+            animated: Bool = false, background: Bool = false, active: () -> Bool = { true }
+        ) {
+            let steps = animated ? positionFirst ?? values : values
+            // The first AX round trip counts toward the background window's 8 ms lead.
+            let paced = animated && background && positionFirst != nil
+            let deadline = paced ? CACurrentMediaTime() + 0.008 : 0
+            for (index, step) in steps.enumerated() {
+                if paced && index == 1 {
+                    let remaining = deadline - CACurrentMediaTime()
+                    if remaining > 0 { usleep(useconds_t(remaining * 1_000_000)) }
+                }
+                let (attribute, value) = step
                 guard active() else { return }
                 AXUIElementSetAttributeValue(element, attribute, value)
             }
@@ -48,12 +69,15 @@ enum SnapMotion {
     static func submit(_ writes: [Write], active: () -> Bool) -> Bool {
         guard !writes.isEmpty else { return false }
         let lanes = Array(Dictionary(grouping: writes, by: \.pid).values)
+        let front = lanes.count > 1 ? NSWorkspace.shared.frontmostApplication?.processIdentifier : nil
         guard SystemWindow.beginPlacement(active: active) else { return false }
         if lanes.count == 1 {
-            for write in lanes[0] { write.send() }
+            for write in lanes[0] { write.send(animated: true) }
         } else {
             DispatchQueue.concurrentPerform(iterations: lanes.count) { i in
-                for write in lanes[i] { write.send() }
+                for write in lanes[i] {
+                    write.send(animated: true, background: front != nil && write.pid != front)
+                }
             }
         }
         return true

@@ -103,10 +103,8 @@ final class SnapWriter: @unchecked Sendable {
                 guard let write = SnapMotion.Write(window, from: live, to: rect, in: goal.area) else {
                     return reject()
                 }
-                if motion {
-                    _ = SystemWindow.beginPlacement { !cancelled }
-                }
-                write.send { !cancelled }
+                let animated = motion && SystemWindow.beginPlacement { !cancelled }
+                write.send(animated: animated) { !cancelled }
                 submitted = !cancelled
             }
             guard let before else { return }
