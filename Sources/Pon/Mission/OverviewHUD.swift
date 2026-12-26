@@ -453,7 +453,13 @@ private final class MarkView: NSView {
     private lazy var caption = NSTextField(labelWithString: "")
     private lazy var appIcon = NSImageView()
     private var glass: NSView?
-    private lazy var gold = reflection()
+    private lazy var gold: CAGradientLayer = {
+        let tint = reflection()
+        let mask = CALayer()
+        mask.backgroundColor = NSColor.black.cgColor
+        tint.mask = mask
+        return tint
+    }()
     private(set) var mark: Mark?
 
     // Filling a Retina-sized selection in draw(_:) can stall the first
@@ -529,6 +535,7 @@ private final class MarkView: NSView {
 
     private func reflection() -> CAGradientLayer {
         let shine = CAGradientLayer()
+        shine.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
         shine.startPoint = CGPoint(x: 0.15, y: 1)
         shine.endPoint = CGPoint(x: 0.85, y: 0)
         shine.locations = [0, 0.26, 0.59, 1]
@@ -546,7 +553,6 @@ private final class MarkView: NSView {
             surface.addSubview(pane)
             let shine = reflection()
             shine.frame = surface.bounds
-            shine.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
             shine.colors = [
                 NSColor(srgbRed: 0.68, green: 0.87, blue: 1, alpha: 0.23).cgColor,
                 MissionMarks.selectionColor.withAlphaComponent(0.19).cgColor,
@@ -559,7 +565,7 @@ private final class MarkView: NSView {
         }
         glass?.isHidden = !enabled
 
-        // Only the pairing slot has a side. Move its tint, never the shared glass or its clip.
+        // Both gradients span the whole tile. Moving only the mask keeps the light continuous at the split.
         guard let side else { return }
         let surface = enabled ? glass : nil
         CATransaction.begin()
@@ -578,7 +584,9 @@ private final class MarkView: NSView {
             gold.backgroundColor = surface == nil ? NSColor.ponYellow.withAlphaComponent(0.50).cgColor : nil
             host.addSublayer(gold)
         }
-        gold.frame = bounds.divided(atDistance: bounds.width / 2, from: side == .left ? .minXEdge : .maxXEdge).slice
+        if gold.frame != bounds { gold.frame = bounds }
+        let edge: CGRectEdge = side == .left ? .minXEdge : .maxXEdge
+        gold.mask?.frame = gold.bounds.divided(atDistance: gold.bounds.width / 2, from: edge).slice
     }
 
     func update(_ next: Mark) {
