@@ -69,7 +69,8 @@ final class WindowDrag {
     var restoredSize: CGSize?
     var movingFrame: CGRect {
         if window.target?.isSettings == true, let frame = window.frame { return frame }
-        return start.restored(size: restoredSize ?? start.size, press: press, location: point, titleBar: !controlled)
+        return start.restored(
+            size: restoredSize ?? start.size, press: press, location: point, titleBar: !controlled)
     }
     var bypass = false
     var deadline: TimeInterval? { preview.landing.deadline }

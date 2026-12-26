@@ -139,9 +139,10 @@ struct LayoutHistory {
         }
         pairs.removeAll { pair in pair.keys.contains { restored[$0] != nil } }
         for pair in step.previousPairs where pair.keys.contains(where: { restored[$0] != nil }) {
-            guard pair.allSatisfy({ id, frame in
-                (restored[id] ?? id.currentFrame)?.matchesPlacement(frame, tolerance: 2) == true
-            }), !pairs.contains(where: { other in other.keys.contains { pair[$0] != nil } })
+            guard
+                pair.allSatisfy({ id, frame in
+                    (restored[id] ?? id.currentFrame)?.matchesPlacement(frame, tolerance: 2) == true
+                }), !pairs.contains(where: { other in other.keys.contains { pair[$0] != nil } })
             else { continue }
             connect(pair)
         }
