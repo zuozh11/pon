@@ -12,7 +12,7 @@ final class OverviewHUD {
         let display: CGDirectDisplayID?
         let external: Bool?
         let options: Preferences
-        let motion, dark, wallpaperOnly: Bool
+        let motion, dark, reduceTransparency, wallpaperOnly: Bool
         let backdropRevision: Int?
         let pointer: CGPoint?
     }
@@ -105,6 +105,7 @@ final class OverviewHUD {
             entries: entries, highlight: highlight, selection: selection, cross: cross,
             display: navigation?.display,
             external: navigation?.external, options: options, motion: motion, dark: dark,
+            reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
             wallpaperOnly: wallpaperOnly, backdropRevision: backdrop?.revision, pointer: pointer)
         if sameGeometry && next == layout { return }
         if layout?.dark != dark { hint = nil }
@@ -142,6 +143,10 @@ final class OverviewHUD {
                     return cover.offsetBy(dx: -rect.minX, dy: -rect.minY)
                 }
             }
+            func selectionMark(_ rect: CGRect, avoiding covers: [CGRect]) -> Mark {
+                let glass = !next.reduceTransparency && min(rect.width, rect.height) >= 56
+                return Mark(frame: rect, art: .selection(cuts(in: rect, by: covers), glass: glass))
+            }
             backdrop?.prepare(on: id, screen: area, items: items, entry: entries[id])
             if let backdrop, let pointer, let desktop = backdrop.screens[id], desktop.frame == area,
                 let weights = backdrop.blends[id], !weights.isEmpty
@@ -170,7 +175,7 @@ final class OverviewHUD {
                 let tile = local(item)
                 if let side = highlight.side {
                     let covers = otherWindows(item.target)
-                    marks[.pairBase] = Mark(frame: tile, art: .selection(cuts(in: tile, by: covers)))
+                    marks[.pairBase] = selectionMark(tile, avoiding: covers)
                     let half = tile.divided(atDistance: tile.width / 2, from: side == .left ? .minXEdge : .maxXEdge)
                     marks[.pairSide] = Mark(
                         frame: half.slice, art: .pairSide(side, cuts(in: half.slice, by: covers)))
@@ -183,7 +188,7 @@ final class OverviewHUD {
             if !wallpaperOnly, options.blueSelection, let selected {
                 let rect = local(selected)
                 var covers = otherWindows(selected.target)
-                marks[.selection] = Mark(frame: rect, art: .selection(cuts(in: rect, by: covers)))
+                marks[.selection] = selectionMark(rect, avoiding: covers)
                 // The close disk floats above the tint. Only the label needs to avoid it.
                 if let hovered {
                     covers.append(CGRect(x: hovered.minX - 12, y: hovered.minY - 13, width: 24, height: 24))
@@ -294,7 +299,7 @@ private struct Mark: Equatable {
         case partner
         case pair([CGRect])
         case pairSide(Direction, [CGRect])
-        case selection([CGRect])
+        case selection([CGRect], glass: Bool)
         case wallpaper(CGImage, CGRect, CGFloat, [CGRect])
         case caption(NSImage?, String)
         case badge(NSImage)
@@ -452,6 +457,7 @@ private final class MarkView: NSView {
     static let font = NSFont.systemFont(ofSize: 13, weight: .medium)
     private lazy var caption = NSTextField(labelWithString: "")
     private lazy var appIcon = NSImageView()
+    private var glass: NSView?
     private(set) var mark: Mark?
 
     // Filling a Retina-sized selection in draw(_:) can stall the first
@@ -486,7 +492,8 @@ private final class MarkView: NSView {
                 ? [.layerMinXMinYCorner, .layerMinXMaxYCorner] : [.layerMaxXMinYCorner, .layerMaxXMaxYCorner]
             layer.backgroundColor = NSColor.ponYellow.withAlphaComponent(0.50).cgColor
             cuts = covers
-        case .selection(let covers):
+        case .selection(let covers, _):
+            layer.masksToBounds = true
             layer.backgroundColor = MissionMarks.selectionColor.cgColor
             cuts = covers
         case .wallpaper(let image, let crop, _, let covers):
@@ -531,6 +538,29 @@ private final class MarkView: NSView {
         CATransaction.commit()
     }
 
+    private func updateGlass(_ enabled: Bool) {
+        if enabled, glass == nil, let pane = PanelMaterial.previewGlass(radius: 8, opacity: 0.18) {
+            // Match LandingSurface’s unflipped coordinates and keep white highlights independent of glass opacity.
+            let surface = NSView(frame: bounds)
+            surface.wantsLayer = true
+            surface.autoresizingMask = [.width, .height]
+            pane.frame = surface.bounds
+            pane.autoresizingMask = [.width, .height]
+            surface.addSubview(pane)
+            let shine = CAGradientLayer()
+            shine.frame = surface.bounds
+            shine.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+            shine.startPoint = CGPoint(x: 0.15, y: 1)
+            shine.endPoint = CGPoint(x: 0.85, y: 0)
+            shine.locations = [0, 0.26, 0.59, 1]
+            shine.colors = [0.34, 0.05, 0, 0.22].map { NSColor.white.withAlphaComponent($0).cgColor }
+            surface.layer?.addSublayer(shine)
+            addSubview(surface)
+            glass = surface
+        }
+        glass?.isHidden = !enabled
+    }
+
     func update(_ next: Mark) {
         // Moving a badge or cross reuses its backing layer.
         if mark?.art != next.art || mark?.frame.size != next.frame.size || mark?.progress != next.progress {
@@ -544,6 +574,8 @@ private final class MarkView: NSView {
         if frame != next.frame { frame = next.frame }
         // A slot has one role for its lifetime. Moving a caption reuses its glass.
         switch next.art {
+        case .selection(_, let enabled):
+            updateGlass(enabled)
         case .caption(let icon, let text):
             if fresh {
                 PanelMaterial.install(in: self, radius: 16, legacy: .popover)
@@ -576,7 +608,7 @@ private final class MarkView: NSView {
         switch mark.art {
         case .hint: break  // Shared keyboard guide, hosted as a subview.
         case .pairSide, .partner, .pair, .wallpaper: break  // Composited by updateLayer().
-        case .selection(let cuts):
+        case .selection(let cuts, _):
             MissionMarks.selectionColor.setFill()
             rounded(bounds, 8).fill()
             for cut in cuts { context.clear(cut) }

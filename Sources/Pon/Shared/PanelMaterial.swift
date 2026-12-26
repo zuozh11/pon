@@ -4,6 +4,16 @@ import AppKit
 /// hierarchy to find cards when a thumbnail arrives or a window disappears.
 @MainActor
 enum PanelMaterial {
+    static func previewGlass(radius: CGFloat, opacity: CGFloat) -> NSView? {
+        guard #available(macOS 26, *) else { return nil }
+        let pane = NSGlassEffectView()
+        pane.cornerRadius = radius
+        pane.style = .regular
+        pane.alphaValue = opacity
+        pane.wantsLayer = true
+        return pane
+    }
+
     static func background(radius: CGFloat, legacy: NSVisualEffectView.Material) -> NSView {
         if #available(macOS 26, *) {
             let glass = NSGlassEffectView()

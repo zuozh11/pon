@@ -293,16 +293,7 @@ final class LandingSurface: NSView {
 
     init(origin: Bool = false) {
         self.origin = origin
-        if #available(macOS 26, *) {
-            let pane = NSGlassEffectView()
-            pane.cornerRadius = 28
-            pane.style = .regular
-            pane.alphaValue = 0.4
-            pane.wantsLayer = true
-            glass = pane
-        } else {
-            glass = nil
-        }
+        glass = PanelMaterial.previewGlass(radius: 28, opacity: 0.4)
         super.init(frame: .zero)
         wantsLayer = true
         if let glass { addSubview(glass) }
