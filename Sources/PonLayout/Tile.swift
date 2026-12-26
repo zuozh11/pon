@@ -9,7 +9,7 @@ package enum Tile: CaseIterable, Sendable {
     package static let quarters: [Tile] = [.tl, .bl, .tr, .br]
 
     package static let defaultGap = 10.0
-    package static let defaultMargin = 10.0
+    package static let defaultMargin = 8.0
 
     package func frame(_ area: CGRect) -> CGRect {
         frame(area, gap: Self.defaultGap, margin: Self.defaultMargin)
