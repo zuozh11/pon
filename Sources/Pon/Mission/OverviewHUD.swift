@@ -494,7 +494,7 @@ private final class MarkView: NSView {
             cuts = covers
         case .selection(let covers, _):
             layer.masksToBounds = true
-            layer.backgroundColor = MissionMarks.selectionColor.cgColor
+            layer.backgroundColor = glass?.isHidden == false ? nil : MissionMarks.selectionColor.cgColor
             cuts = covers
         case .wallpaper(let image, let crop, _, let covers):
             if (layer.contents as AnyObject?) !== image { layer.contents = image }
@@ -540,7 +540,7 @@ private final class MarkView: NSView {
 
     private func updateGlass(_ enabled: Bool) {
         if enabled, glass == nil, let pane = PanelMaterial.previewGlass(radius: 8, opacity: 0.18) {
-            // Match LandingSurface’s unflipped coordinates and keep white highlights independent of glass opacity.
+            // Use unflipped coordinates like LandingSurface. Keep the tint independent of pane opacity.
             let surface = NSView(frame: bounds)
             surface.wantsLayer = true
             surface.autoresizingMask = [.width, .height]
@@ -553,7 +553,12 @@ private final class MarkView: NSView {
             shine.startPoint = CGPoint(x: 0.15, y: 1)
             shine.endPoint = CGPoint(x: 0.85, y: 0)
             shine.locations = [0, 0.26, 0.59, 1]
-            shine.colors = [0.34, 0.05, 0, 0.22].map { NSColor.white.withAlphaComponent($0).cgColor }
+            shine.colors = [
+                NSColor(srgbRed: 0.68, green: 0.87, blue: 1, alpha: 0.23).cgColor,
+                MissionMarks.selectionColor.withAlphaComponent(0.19).cgColor,
+                MissionMarks.selectionColor.withAlphaComponent(0.23).cgColor,
+                NSColor(srgbRed: 0.56, green: 0.77, blue: 1, alpha: 0.19).cgColor,
+            ]
             surface.layer?.addSublayer(shine)
             addSubview(surface)
             glass = surface
