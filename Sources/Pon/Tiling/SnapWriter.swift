@@ -15,6 +15,7 @@ final class SnapWriter: @unchecked Sendable {
     private let target: WindowTarget
     private let start: CGRect
     private let drop: Bool
+    private var retried = false  // AX queue only
     // Each interrupted attempt stays cancelled. All attempts for one drop
     // observe the same accepted geometry, even before a queued retry starts.
     private struct Progress {
@@ -63,12 +64,13 @@ final class SnapWriter: @unchecked Sendable {
             if let point, expected.contains(point) || prior.delayed?.contains(point) == true {
                 return reject(finished)
             }
-            guard !prior.invalid, window.ownsSnap(target) else { return reject(finished) }
+            guard !prior.invalid else { return reject(finished) }
+            guard window.ownsSnap(target) else { return recoverDrop(goal, finished) }
             // Capture the AX side of a released drag before preparing the app.
             // Allow a lagging source to converge only to one of the two initial
             // samples. Resumed clicks and menu actions keep their exact anchor.
             var release: CGRect?
-            if drop, prior.last == nil, let ax = window.frame, ax != expected {
+            if drop, !retried, prior.last == nil, let ax = window.frame, ax != expected {
                 guard ax.size == expected.size, window.rollbackFrame == expected else { return reject(finished) }
                 release = ax
             }
@@ -79,8 +81,12 @@ final class SnapWriter: @unchecked Sendable {
                 guard !cancelled else { return }
                 // Preparing immediate changes itself can block on the app.
                 // A stale read directly after a write can catch up one step later.
-                guard let live = window.frame else { return reject(finished) }
-                if live != expected && live != prior.delayed {
+                guard let live = window.frame else { return recoverDrop(goal, finished) }
+                if retried {
+                    guard live == start, target.currentFrame == start, NSEvent.pressedMouseButtons == 0 else {
+                        return reject(finished)
+                    }
+                } else if live != expected && live != prior.delayed {
                     guard live == release, window.rollbackFrame == live else { return reject(finished) }
                 }
                 guard !cancelled else { return }
@@ -148,8 +154,22 @@ final class SnapWriter: @unchecked Sendable {
             if live.size != rect.size { window.setSize(rect.size) }
             accepted = true
         }
-        guard accepted else { return reject(finished) }
+        guard accepted else { return recoverDrop(goal, finished) }
         settle(goal, from: before, submitted: true, finished: finished)
+    }
+
+    // A busy app may miss the AX timeout or ignore both writes while ending
+    // its drag. Retry once without replaying the Dock notification, only if
+    // both sources still agree on the exact release frame.
+    private func recoverDrop(
+        _ goal: WindowDestination, _ finished: @escaping @MainActor @Sendable (CGRect?) -> Void
+    ) {
+        guard drop, !retried, !cancelled else { return reject(finished) }
+        retried = true
+        AXFrameApplier.queue.asyncAfter(deadline: .now() + .milliseconds(50)) { [self] in
+            guard !cancelled else { return }
+            enqueue(goal, finished: finished)
+        }
     }
 
     private func reject(_ finished: @escaping @MainActor @Sendable (CGRect?) -> Void) {
@@ -186,6 +206,9 @@ final class SnapWriter: @unchecked Sendable {
                     observed = window.frame
                 }
             }
+        }
+        if drop, submitted, before == start, observed == nil || observed == start, !retried {
+            return recoverDrop(goal, finished)
         }
         let aligned = goal.align(window, observed: observed, from: before) {
             !cancelled && window.ownsSnap(target)

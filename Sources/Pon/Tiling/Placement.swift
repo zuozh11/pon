@@ -291,6 +291,31 @@ final class Placement {
             writer.enqueue(goal, motion: options.motion, sameScreenDrop: sameScreen, finished: finish)
             return true
         }
+        if let target, target.isSettings, options.motion, let frame = window.frame {
+            let end = goal.fitting(SettingsAccess.clamped(dest.size))
+            if frame != end {
+                let arc = PreviewSpring(from: frame, to: end, at: CACurrentMediaTime())
+                var expected = frame
+                MainLoop.timer(SnapMotion.interval, repeats: true) { [weak self] timer in
+                    guard let self, self.token == ticket else { return timer.invalidate() }
+                    guard self.settings.running, target.isSettings, window.frame == expected,
+                        NSEvent.pressedMouseButtons == 0
+                    else {
+                        timer.invalidate()
+                        return finish(nil)
+                    }
+                    let now = CACurrentMediaTime()
+                    if !self.options.motion || now - arc.time >= PreviewSpring.duration {
+                        timer.invalidate()
+                        window.apply(end)
+                        return finish(window.frame)
+                    }
+                    window.apply(arc.sample(now).rect)
+                    expected = window.frame ?? expected
+                }
+                return true
+            }
+        }
         // Local settings and unnumbered windows have no verified external AX target.
         DispatchQueue.main.async { [weak self] in
             guard let self, self.token == ticket else { return }
