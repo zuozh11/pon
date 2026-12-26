@@ -8,7 +8,6 @@ struct MissionPairing {
     struct Highlight: Equatable {
         let target: WindowTarget
         let side: Direction?
-        var cover: CGRect?
     }
 
     struct Drop {
@@ -74,7 +73,7 @@ struct MissionPairing {
         guard hits.count == 1, let hit = hits.first, !options.excludes(hit.target),
             !snapshot.helpers.pending.contains(hit.target)
         else { return nil }
-        return Highlight(target: hit.target, side: point.x < hit.frame.midX ? .left : .right, cover: item.live)
+        return Highlight(target: hit.target, side: point.x < hit.frame.midX ? .left : .right)
     }
 
     mutating func highlight(in snapshot: OverviewSnapshot, placement: Placement) -> Highlight? {

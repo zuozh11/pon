@@ -133,14 +133,14 @@ final class OverviewHUD {
             let hovered = items.first { $0.target == cross && options.closeControls }.map(local)
             let screenBounds = CGRect(origin: .zero, size: area.size)
             var marks: [Slot: Mark] = [:]
-            func obstacles(for target: WindowTarget) -> [CGRect] {
-                var others: [CGRect] = []
-                others.reserveCapacity(items.count + 1)
-                for item in items where item.target != target { others.append(local(item)) }
-                if let hovered {
-                    others.append(CGRect(x: hovered.minX - 12, y: hovered.minY - 13, width: 24, height: 24))
+            func otherWindows(_ target: WindowTarget) -> [CGRect] {
+                items.compactMap { $0.target == target ? nil : local($0) }
+            }
+            func cuts(in rect: CGRect, by windows: [CGRect]) -> [CGRect] {
+                windows.compactMap { cover in
+                    guard rect.intersects(cover) else { return nil }
+                    return cover.offsetBy(dx: -rect.minX, dy: -rect.minY)
                 }
-                return others
             }
             backdrop?.prepare(on: id, screen: area, items: items, entry: entries[id])
             if let backdrop, let pointer, let desktop = backdrop.screens[id], desktop.frame == area,
@@ -167,32 +167,27 @@ final class OverviewHUD {
                 }
             }
             if let highlight, let item = items.first(where: { $0.target == highlight.target }) {
-                var frame = local(item)
+                let tile = local(item)
                 if let side = highlight.side {
-                    frame.size.width /= 2
-                    if side == .right { frame.origin.x += frame.width }
-                    // The native drag surface stays above even the highest panel.
-                    // Keep the chosen edge visible when it hides the target half.
-                    if let cover = highlight.cover {
-                        var rim = cover.offsetBy(dx: -area.minX, dy: -area.minY)
-                        let overlap = frame.intersection(rim)
-                        if overlap.width * overlap.height > frame.width * frame.height * 0.75 {
-                            rim.size.width /= 2
-                            if side == .right { rim.origin.x += rim.width }
-                            marks[.pairEdge] = Mark(frame: rim.insetBy(dx: -4, dy: -4), art: .pair(weak: false))
-                        }
-                    }
+                    let covers = otherWindows(item.target)
+                    marks[.pairBase] = Mark(frame: tile, art: .selection(cuts(in: tile, by: covers)))
+                    let half = tile.divided(atDistance: tile.width / 2, from: side == .left ? .minXEdge : .maxXEdge)
+                    marks[.pairSide] = Mark(
+                        frame: half.slice, art: .pairSide(side, cuts(in: half.slice, by: covers)))
+                    let rim = tile.insetBy(dx: -MissionMarks.outset, dy: -MissionMarks.outset)
+                    marks[.pair] = Mark(frame: rim, art: .pair(cuts(in: rim, by: covers)))
+                } else {
+                    marks[.pair] = Mark(frame: tile, art: .partner)
                 }
-                marks[.pair] = Mark(frame: frame, art: .pair(weak: highlight.side == nil))
             }
             if !wallpaperOnly, options.blueSelection, let selected {
                 let rect = local(selected)
-                let covers = obstacles(for: selected.target)
-                let cuts = covers.compactMap { cover -> CGRect? in
-                    guard rect.intersects(cover) else { return nil }
-                    return cover.offsetBy(dx: -rect.minX, dy: -rect.minY)
+                var covers = otherWindows(selected.target)
+                marks[.selection] = Mark(frame: rect, art: .selection(cuts(in: rect, by: covers)))
+                // The close disk floats above the tint. Only the label needs to avoid it.
+                if let hovered {
+                    covers.append(CGRect(x: hovered.minX - 12, y: hovered.minY - 13, width: 24, height: 24))
                 }
-                marks[.selection] = Mark(frame: rect, art: .selection(cuts))
                 if let app = appName(for: selected.target),
                     let frame = MissionMarks.label(
                         on: rect, width: min(320, app.width + (badges ? 48 : 26)),
@@ -243,6 +238,10 @@ final class OverviewHUD {
 enum MissionMarks {
     static let selectionColor = NSColor(srgbRed: 0.10, green: 0.48, blue: 0.96, alpha: 0.20)
 
+    static let rim: CGFloat = 4.75
+    static let outset = rim + 1.5
+    static let rimColor = NSColor(srgbRed: 59 / 255, green: 153 / 255, blue: 252 / 255, alpha: 1)
+
     static func hint(size: CGSize, in screen: CGRect, avoiding covers: [CGRect]) -> CGRect? {
         let frame = CGRect(
             x: floor(screen.midX - size.width / 2), y: screen.maxY - size.height - 10,
@@ -266,15 +265,16 @@ enum MissionMarks {
 }
 
 private enum Slot: Hashable {
-    case selection, pair, pairEdge
+    case selection, pairBase, pairSide, pair
     case wallpaper(WindowTarget)
     case badge(WindowTarget)
     case caption, cross, hint
 
     var depth: CGFloat {
         switch self {
-        case .pair, .pairEdge: 1
-        case .selection: 0.5
+        case .pair: 1
+        case .pairSide: 0.75
+        case .selection, .pairBase: 0.5
         case .wallpaper: 0
         case .badge: 2
         case .caption: 3
@@ -291,7 +291,9 @@ private struct Mark: Equatable {
     var progress: CGFloat = 1
 
     enum Art: Equatable {
-        case pair(weak: Bool)
+        case partner
+        case pair([CGRect])
+        case pairSide(Direction, [CGRect])
         case selection([CGRect])
         case wallpaper(CGImage, CGRect, CGFloat, [CGRect])
         case caption(NSImage?, String)
@@ -413,7 +415,7 @@ private final class OverviewPanel: NSPanel {
             contentView?.addSubview(view)
             views[slot] = view
             view.layer?.zPosition = slot.depth
-            if motion && slot != .pair && slot != .pairEdge {
+            if motion && slot != .pair && slot != .pairBase && slot != .pairSide {
                 view.layer?.opacity = 0
                 appearing.append(view)
             } else if case .wallpaper(_, _, let weight, _) = mark.art {
@@ -456,7 +458,7 @@ private final class MarkView: NSView {
     // transaction for every display. Keep the fill on the compositor.
     override var wantsUpdateLayer: Bool {
         switch mark?.art {
-        case .selection, .wallpaper, .pair: true
+        case .selection, .wallpaper, .pair, .pairSide, .partner: true
         default: false
         }
     }
@@ -464,12 +466,26 @@ private final class MarkView: NSView {
     override func updateLayer() {
         guard let layer else { return }
         let cuts: [CGRect]
+        layer.cornerRadius = 8
         switch mark?.art {
-        case .pair(let weak):
-            layer.backgroundColor = NSColor.systemBlue.withAlphaComponent(weak ? 0.10 : 0.34).cgColor
-            layer.borderColor = NSColor.systemBlue.withAlphaComponent(weak ? 0.55 : 0.95).cgColor
-            layer.borderWidth = weak ? 1.5 : 3
+        case .partner:
+            layer.backgroundColor = NSColor.systemBlue.withAlphaComponent(0.10).cgColor
+            layer.borderColor = NSColor.systemBlue.withAlphaComponent(0.55).cgColor
+            layer.borderWidth = 1.5
             cuts = []
+        case .pair(let covers):
+            layer.backgroundColor = nil
+            layer.borderColor = MissionMarks.rimColor.cgColor
+            layer.cornerRadius += MissionMarks.outset
+            layer.borderWidth = MissionMarks.rim
+            cuts = covers
+        case .pairSide(let side, let covers):
+            // Round only the outer corners so the split stays straight at the midpoint.
+            layer.maskedCorners =
+                side == .left
+                ? [.layerMinXMinYCorner, .layerMinXMaxYCorner] : [.layerMaxXMinYCorner, .layerMaxXMaxYCorner]
+            layer.backgroundColor = NSColor.ponYellow.withAlphaComponent(0.50).cgColor
+            cuts = covers
         case .selection(let covers):
             layer.backgroundColor = MissionMarks.selectionColor.cgColor
             cuts = covers
@@ -480,7 +496,6 @@ private final class MarkView: NSView {
             cuts = covers
         default: return
         }
-        layer.cornerRadius = 8
         let progress = mark?.progress ?? 1
         guard !cuts.isEmpty || progress < 1 else {
             layer.mask = nil
@@ -560,7 +575,7 @@ private final class MarkView: NSView {
         context.clear(dirtyRect)
         switch mark.art {
         case .hint: break  // Shared keyboard guide, hosted as a subview.
-        case .pair, .wallpaper: break  // Composited by updateLayer().
+        case .pairSide, .partner, .pair, .wallpaper: break  // Composited by updateLayer().
         case .selection(let cuts):
             MissionMarks.selectionColor.setFill()
             rounded(bounds, 8).fill()
