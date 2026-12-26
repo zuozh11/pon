@@ -27,6 +27,7 @@ macOS 26 起，设置页开关和滑杆沿用系统交互，操作按钮、侧�
 |---|---|---|
 | 分屏比例、接缝、最小尺寸 | [PonLayout](../Sources/PonLayout) 的 [Tile](../Sources/PonLayout/Tile.swift)、[SplitSeam](../Sources/PonLayout/SplitSeam.swift)、[WindowDestination](../Sources/PonLayout/WindowDestination.swift) | 同一组屏幕坐标的计算可离线重放，实窗读写留在应用层 |
 | 拖动与松手 | [WindowDrag](../Sources/Pon/Tiling/WindowDrag.swift)、[SwapOffers](../Sources/Pon/Tiling/SwapOffers.swift)、[TilingEngine](../Sources/Pon/Tiling/TilingEngine.swift) | 换屏时清空原来的停留状态，松手后固定目标，后到的事件不重选窗口 |
+| 窗口转场、松手跳变、补位迟滞 | [SystemWindow](../Sources/Pon/Shared/SystemWindow.swift)、[SnapMotion](../Sources/Pon/Tiling/SnapMotion.swift)、[SnapWriter](../Sources/Pon/Tiling/SnapWriter.swift)、[Companion](../Sources/Pon/Tiling/Companion.swift) | 区分应用接受写入、画面开始移动和最终落位。改动时序前先看[原生转场实验与复测方法](Verification.md#pon-原生窗口转场与补位) |
 | 白色平铺把手 | [Divider](../Sources/Pon/Tiling/Divider.swift)、[DividerAppearance](../Sources/Pon/Tiling/DividerAppearance.swift)、[DividerHints](../Sources/Pon/Tiling/DividerHints.swift) | 只有交互把手接鼠标。动画结束不能覆盖新按下的操作 |
 | 窗口执行、菜单、撤回 | [Placement](../Sources/Pon/Tiling/Placement.swift)、[GroupPlacement](../Sources/Pon/Tiling/GroupPlacement.swift)、[LayoutCommands](../Sources/Pon/Tiling/LayoutCommands.swift)、[LayoutUndo](../Sources/Pon/Tiling/LayoutUndo.swift) | 按实际落位记账，换位复核两端，成功后置前拖动的窗口，撤销逐窗处理 |
 | 调度中心选窗 | [MissionSession](../Sources/Pon/Mission/MissionSession.swift)、[MissionController](../Sources/Pon/Mission/MissionController.swift) | 会话决定选谁，控制器独立处理事件投递和焦点转移 |
