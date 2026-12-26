@@ -48,7 +48,7 @@ final class SnapWriter: @unchecked Sendable {
     }
 
     func enqueue(
-        _ goal: WindowDestination, motion: Bool = false,
+        _ goal: WindowDestination, motion: Bool = false, sameScreenDrop: Bool = false,
         missAt point: CGPoint? = nil, finished: @escaping @MainActor @Sendable (CGRect?) -> Void
     ) {
         let rect = goal.rect
@@ -60,35 +60,28 @@ final class SnapWriter: @unchecked Sendable {
             let expected = prior.last ?? start
             // A missing hit is not proof of a different window. The AX queue
             // rechecks the source after any in-flight write, without blocking down.
-            func reject() {
-                stop()
-                progress.withLock {
-                    $0.invalid = true
-                    $0.last = nil
-                }
-                DispatchQueue.main.async { finished(nil) }
-            }
             if let point, expected.contains(point) || prior.delayed?.contains(point) == true {
-                return reject()
+                return reject(finished)
             }
-            guard !prior.invalid, window.ownsSnap(target) else { return reject() }
+            guard !prior.invalid, window.ownsSnap(target) else { return reject(finished) }
             // Capture the AX side of a released drag before preparing the app.
             // Allow a lagging source to converge only to one of the two initial
             // samples. Resumed clicks and menu actions keep their exact anchor.
             var release: CGRect?
             if drop, prior.last == nil, let ax = window.frame, ax != expected {
-                guard ax.size == expected.size, window.rollbackFrame == expected else { return reject() }
+                guard ax.size == expected.size, window.rollbackFrame == expected else { return reject(finished) }
                 release = ax
             }
             var before: CGRect?
+            var resizeDeadline: DispatchTime?
             var submitted = false
             window.withImmediateFrameChanges {
                 guard !cancelled else { return }
                 // Preparing immediate changes itself can block on the app.
                 // A stale read directly after a write can catch up one step later.
-                guard let live = window.frame else { return reject() }
+                guard let live = window.frame else { return reject(finished) }
                 if live != expected && live != prior.delayed {
-                    guard live == release, window.rollbackFrame == live else { return reject() }
+                    guard live == release, window.rollbackFrame == live else { return reject(finished) }
                 }
                 guard !cancelled else { return }
                 if live == rect {
@@ -101,47 +94,112 @@ final class SnapWriter: @unchecked Sendable {
                 }
                 before = live
                 guard let write = SnapMotion.Write(window, from: live, to: rect, in: goal.area) else {
-                    return reject()
+                    return reject(finished)
                 }
                 let animated = motion && SystemWindow.beginPlacement { !cancelled }
-                write.send(animated: animated) { !cancelled }
-                submitted = !cancelled
-            }
-            guard let before else { return }
-            // A different origin may be a native move during a slow AX call.
-            // Never use that observation as permission to settle a later frame.
-            var observed = window.frame
-            if !cancelled, observed?.matchesPlacement(rect) != true {
-                // A constrained app may accept only one attribute, or AX may
-                // still return the pre-write frame. Never repair an external move.
-                if observed == before || observed == nil { observed = window.frame }
-                if observed == before || observed == nil, window.rollbackFrame == rect { observed = rect }
-                if let live = observed, live != before, !live.matchesPlacement(rect),
-                    window.ownsSnap(target), window.rollbackFrame == live, !cancelled
-                {
-                    if live.origin == rect.origin && live.size == before.size {
-                        window.setSize(rect.size)
-                        observed = window.frame
-                    } else if live.size == rect.size && live.origin == before.origin {
-                        window.setPosition(rect.origin)
-                        observed = window.frame
-                    }
+                if animated && sameScreenDrop && live.origin != rect.origin && live.size != rect.size {
+                    guard !cancelled else { return }
+                    window.setPosition(rect.origin)
+                    resizeDeadline = .now() + .milliseconds(46)
+                    // A press can interrupt the gap between attributes. A resumed
+                    // click must recognize either side of this position write.
+                    let pending = CGRect(origin: rect.origin, size: live.size)
+                    progress.withLock { $0.delayed = pending }
+                } else {
+                    write.send(animated: animated) { !cancelled }
+                    submitted = !cancelled
                 }
             }
-            let aligned = goal.align(window, observed: observed, from: before) {
-                !cancelled && window.ownsSnap(target)
+            guard let before else { return }
+            if let resizeDeadline {
+                resizeWhenMoving(goal, from: before, until: resizeDeadline, finished: finished)
+            } else {
+                settle(goal, from: before, submitted: submitted, finished: finished)
             }
-            let actual = aligned.flatMap { frame in
-                frame.origin == before.origin || frame.origin == rect.origin || goal.accepts(frame) ? frame : nil
-            }
-            progress.withLock { [submitted] state in
-                state.last = actual
-                state.delayed = actual == before && submitted ? rect : nil
-                state.invalid = actual == nil
-            }
-            guard !cancelled else { return }
-            if actual == nil { stop() }
-            DispatchQueue.main.async { finished(actual) }
         }
+    }
+
+    // Yield the AX queue between samples so a new grab can run immediately.
+    private func resizeWhenMoving(
+        _ goal: WindowDestination, from before: CGRect, until deadline: DispatchTime,
+        finished: @escaping @MainActor @Sendable (CGRect?) -> Void
+    ) {
+        guard !cancelled else { return }
+        let rect = goal.rect
+        guard let visible = target.currentFrame, visible.size == start.size else { return reject(finished) }
+        if visible.origin == start.origin && DispatchTime.now() < deadline {
+            AXFrameApplier.queue.asyncAfter(deadline: min(deadline, .now() + .milliseconds(2))) { [self] in
+                resizeWhenMoving(goal, from: before, until: deadline, finished: finished)
+            }
+            return
+        }
+        // Presentation can be between endpoints. AX should already have the
+        // requested position, or still be at the source if the move was refused.
+        let path = CGRect(origin: start.origin, size: .zero)
+            .union(CGRect(origin: rect.origin, size: .zero)).insetBy(dx: -2, dy: -2)
+        guard path.contains(visible.origin), !cancelled else { return reject(finished) }
+        var accepted = false
+        window.withImmediateFrameChanges {
+            guard !cancelled, window.ownsSnap(target), let live = window.frame,
+                live == before
+                    || live.origin == rect.origin && (live.size == before.size || live.size == rect.size),
+                !cancelled
+            else { return }
+            if live.size != rect.size { window.setSize(rect.size) }
+            accepted = true
+        }
+        guard accepted else { return reject(finished) }
+        settle(goal, from: before, submitted: true, finished: finished)
+    }
+
+    private func reject(_ finished: @escaping @MainActor @Sendable (CGRect?) -> Void) {
+        guard !cancelled else { return }
+        stop()
+        progress.withLock {
+            $0.invalid = true
+            $0.last = nil
+        }
+        DispatchQueue.main.async { finished(nil) }
+    }
+
+    private func settle(
+        _ goal: WindowDestination, from before: CGRect, submitted: Bool,
+        finished: @escaping @MainActor @Sendable (CGRect?) -> Void
+    ) {
+        let rect = goal.rect
+        // A different origin may be a native move during a slow AX call.
+        // Never use that observation as permission to settle a later frame.
+        var observed = window.frame
+        if !cancelled, observed?.matchesPlacement(rect) != true {
+            // A constrained app may accept only one attribute, or AX may
+            // still return the pre-write frame. Never repair an external move.
+            if observed == before || observed == nil { observed = window.frame }
+            if observed == before || observed == nil, window.rollbackFrame == rect { observed = rect }
+            if let live = observed, live != before, !live.matchesPlacement(rect),
+                window.ownsSnap(target), window.rollbackFrame == live, !cancelled
+            {
+                if live.origin == rect.origin && live.size == before.size {
+                    window.setSize(rect.size)
+                    observed = window.frame
+                } else if live.size == rect.size && live.origin == before.origin {
+                    window.setPosition(rect.origin)
+                    observed = window.frame
+                }
+            }
+        }
+        let aligned = goal.align(window, observed: observed, from: before) {
+            !cancelled && window.ownsSnap(target)
+        }
+        let actual = aligned.flatMap { frame in
+            frame.origin == before.origin || frame.origin == rect.origin || goal.accepts(frame) ? frame : nil
+        }
+        progress.withLock { state in
+            state.last = actual
+            state.delayed = actual == before && submitted ? rect : nil
+            state.invalid = actual == nil
+        }
+        guard !cancelled else { return }
+        if actual == nil { stop() }
+        DispatchQueue.main.async { finished(actual) }
     }
 }

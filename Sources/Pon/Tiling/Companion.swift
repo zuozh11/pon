@@ -173,6 +173,7 @@ final class Companion {
         }
     }
     private var slots: [Slot] = []
+    private var selection = 0
     var active: Bool { !choices.isEmpty }
     private var choices: [Candidate] = []
     private var canPreview = false
@@ -298,6 +299,9 @@ final class Companion {
         guard slot.pending == nil, !slots.contains(where: { $0.pending == target }) else { return }
         if candidate.owner.isTerminated { return removeChoice(target) }
         if focus != nil { setFocus(nil) }
+        if !automatic { selection &+= 1 }
+        let request = selection
+        let front = automatic ? nil : SettingsWindow.focusedTarget ?? SystemWindow.frontmost()
         slot.pending = target
         if slot.panel != nil { refreshAvailability() }
         // Only an explicit selection follows the same window through an animation.
@@ -316,7 +320,8 @@ final class Companion {
                 else {
                     return self.retryManually(candidate, in: slot)
                 }
-                self.commit(candidate, in: slot, window: result.window, frame: result.frame)
+                self.commit(
+                    candidate, in: slot, result: result, automatic: automatic, request: request, front: front)
             })
     }
 
@@ -333,14 +338,31 @@ final class Companion {
         if slot.panel?.isVisible == true { NSSound.beep() } else { slot.panel?.orderFrontRegardless() }
     }
 
-    private func commit(_ candidate: Candidate, in slot: Slot, window: Window, frame: CGRect) {
+    private func commit(
+        _ candidate: Candidate, in slot: Slot, result: PlacementLookup,
+        automatic: Bool, request: Int, front: WindowTarget?
+    ) {
         guard let select else { return }
         slot.panel?.orderOut(nil)
-        candidate.owner.activate(options: [])
-        window.raise()
-        select(window, candidate.target, frame, slot.destination) { [weak self, weak slot] success in
+        let window = result.window
+        if automatic {
+            candidate.owner.activate(options: [])
+            window.raise()
+        }
+        select(window, candidate.target, result.frame, slot.destination) { [weak self, weak slot] success in
             guard let self, let slot, slot.pending == candidate.target else { return }
             guard success else { return self.retryManually(candidate, in: slot) }
+            // Several slots may finish out of order. Only the latest explicit
+            // choice can take focus, and only if the user hasn't switched away.
+            if !automatic, self.selection == request, let front,
+                !candidate.owner.isTerminated, !self.options.excludes(candidate.target),
+                window.identity == candidate.target, candidate.target.currentFrame != nil,
+                (SettingsWindow.focusedTarget ?? SystemWindow.frontmost()) == front,
+                NSEvent.pressedMouseButtons == 0
+            {
+                candidate.owner.activate(options: [])
+                window.raise()
+            }
             self.slots.removeAll { $0 === slot }
             self.removeChoice(candidate.target)
             if !self.slots.isEmpty {

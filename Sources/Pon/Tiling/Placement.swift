@@ -285,7 +285,10 @@ final class Placement {
             done(actual)
         }
         if let writer {
-            writer.enqueue(goal, motion: options.motion, finished: finish)
+            let sameScreen =
+                tileDrag && options.motion && goal.area.contains(dest)
+                && NSScreen.owning(start).map { $0 == NSScreen.owning(dest) } == true
+            writer.enqueue(goal, motion: options.motion, sameScreenDrop: sameScreen, finished: finish)
             return true
         }
         // Local settings and unnumbered windows have no verified external AX target.
@@ -359,6 +362,7 @@ final class Placement {
             {
                 connect(id, a, target, b)
             }
+            guard token == ticket else { return }
             completion(success)
         }
         var partial: CGRect?
